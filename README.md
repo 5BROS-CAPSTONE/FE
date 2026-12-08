@@ -185,48 +185,71 @@ Khi có API backend, thay các hàm trong store bằng lời gọi API, giữ ng
 
 Ranh giới, diện tích và tệp đính kèm hiện là mô phỏng: lưới chưa dùng bản đồ địa lý thực, tệp chỉ lưu tên, không được tải lên máy chủ. Bước bàn giao C1 ghi mã và kết quả thử luồng trên phiếu; chưa tạo mission thật trong backend. Khi tích hợp API cần kiểm tra quyền Customer ở backend và đồng bộ trạng thái ticket, Field, mission.
 
-## Triển khai trên Vercel
+## Triển khai trên Cloudflare
 
-`vercel.json` chuyển đường dẫn về `index.html` cho React Router xử lý. Thiếu file này thì
-router chỉ chạy khi người dùng bấm link trong trang: mở thẳng `/staff/dang-nhap` hay bấm F5
-sẽ ra 404, vì Vercel đi tìm một file tên như vậy và không thấy.
+FE chạy trên **Cloudflare Workers** (phần file tĩnh), cấu hình trong `wrangler.jsonc`.
 
-Ba thư mục `assets/`, `fonts/`, `images/` được loại khỏi luật này có chủ ý. Nếu rewrite cả
-chúng thì một file không còn tồn tại — ví dụ chunk cũ `assets/XyZ.js` sau khi deploy bản mới —
-sẽ trả về `index.html` kèm `content-type: text/html` thay vì 404. Trình duyệt nhận HTML ở chỗ
-chờ JavaScript và báo lỗi khó hiểu `Failed to fetch dynamically imported module`.
+Đường dẫn không có file thì Cloudflare trả `index.html` cho React Router xử lý
+(`not_found_handling: "single-page-application"`). Nhờ vậy mở thẳng `/staff/dang-nhap` hay bấm
+F5 vẫn chạy, thay vì ra 404.
+
+Ba thư mục `assets/`, `fonts/`, `images/` được loại khỏi luật này có chủ ý: chúng đi qua
+`worker/index.js`, file nào không tồn tại thì trả 404. Nếu không, một chunk cũ như
+`assets/XyZ.js` đã bị xoá sau lần deploy mới sẽ trả về `index.html` kèm
+`content-type: text/html`. Trình duyệt nhận HTML ở chỗ chờ JavaScript và báo lỗi khó hiểu
+`Failed to fetch dynamically imported module`.
 
 Người dùng đang mở tab cũ lúc deploy bản mới vẫn có thể gặp lỗi đó, vì `index.html` trong tab
 của họ trỏ tới chunk đã bị thay tên. Tải lại trang bỏ qua cache (Ctrl+Shift+R, hoặc Cmd+Shift+R
 trên máy Mac) là hết.
 
-Nhóm có ba môi trường, mỗi bản FE trỏ vào một backend khác nhau:
+Nhóm có ba môi trường. Trên Cloudflare có **hai Worker riêng**, mỗi cái build từ một nhánh và
+trỏ vào một backend:
 
-| Bản FE                  | Build từ                                         | `VITE_API_BASE_URL` trỏ vào                                                  |
-| ----------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Máy dev (`npm run dev`) | nhánh đang làm                                   | `http://localhost:8080/api/v1`, hoặc backend Staging nếu không chạy BE ở máy |
-| Vercel **Preview**      | mọi nhánh khác `main` (gồm `develop` và từng PR) | backend **Staging** trên Railway                                             |
-| Vercel **Production**   | `main`                                           | backend **Production** trên Railway                                          |
+| Bản FE                  | Build từ       | Worker trên Cloudflare     | `VITE_API_BASE_URL` trỏ vào                                                  |
+| ----------------------- | -------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| Máy dev (`npm run dev`) | nhánh đang làm | —                          | `http://localhost:8080/api/v1`, hoặc backend Staging nếu không chạy BE ở máy |
+| **Staging**             | `develop`      | `smartdronehub-fe-staging` | backend **Staging** trên Railway                                             |
+| **Production**          | `main`         | `smartdronehub-fe`         | backend **Production** trên Railway                                          |
 
-Đặt biến trong Vercel (Settings → Environment Variables), **mỗi môi trường một giá trị riêng**:
+Thiết lập mỗi Worker ở **Settings → Build**:
+
+| Mục                                | Worker `smartdronehub-fe`      | Worker `smartdronehub-fe-staging`   |
+| ---------------------------------- | ------------------------------ | ----------------------------------- |
+| Production branch                  | `main`                         | `develop`                           |
+| Build command                      | `npm run build`                | `npm run build`                     |
+| Deploy command                     | `npx wrangler deploy --env=""` | `npx wrangler deploy --env staging` |
+| Builds for non-production branches | **Tắt**                        | **Tắt**                             |
+
+Tắt build nhánh khác vì bản đó dùng chung biến của Worker: ở Worker Production nó sẽ đưa code
+chưa duyệt trỏ vào backend Production, mà dữ liệu Production là thật.
+
+Biến đặt ở **Settings → Build → Variables and secrets** (biến lúc build, không phải biến của
+Worker lúc chạy), mỗi Worker một giá trị:
 
 ```
-# Production
+# smartdronehub-fe (Production)
 VITE_AUTH_MODE=api
 VITE_API_BASE_URL=https://<domain-railway-production>/api/v1
 
-# Preview
+# smartdronehub-fe-staging (Staging)
 VITE_AUTH_MODE=api
 VITE_API_BASE_URL=https://<domain-railway-staging>/api/v1
 ```
 
-Đừng để Preview trỏ vào Production: bản preview chứa code chưa được duyệt, mà dữ liệu Production là thật.
+Tiền tố `VITE_` làm lộ giá trị ra trình duyệt — đúng vậy và không sao: Vite chỉ nhúng biến có
+tiền tố này, còn hai giá trị trên vốn đã công khai. Bí mật thật nằm ở backend, không bao giờ
+xuống trình duyệt.
 
-Vercel sẽ cảnh báo tiền tố `VITE_` làm lộ giá trị ra trình duyệt — đúng vậy và không sao:
-Vite chỉ nhúng biến có tiền tố này, còn hai giá trị trên vốn đã công khai. Chọn
-**Change to Config**. Bí mật thật nằm ở backend, không bao giờ xuống trình duyệt.
+Vite nhúng biến lúc build, nên đổi biến xong phải **build lại** (Deployments → Retry build,
+hoặc push một commit mới) mới có tác dụng.
 
-Vite nhúng biến lúc build, nên đổi biến xong phải **Redeploy** mới có tác dụng.
+Thử cấu hình Cloudflare ngay trên máy, không cần đăng nhập:
+
+```bash
+npm run build
+npx wrangler dev --env=""   # mở http://localhost:8787
+```
 
 Ở chế độ `api`, đăng nhập khách hàng bị khoá có chủ ý: backend hiện chỉ có tài khoản nội bộ.
 

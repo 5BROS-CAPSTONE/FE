@@ -1,0 +1,23 @@
+// Cấu hình deploy FE lên Cloudflare Workers. Hướng dẫn ở README, mục "Triển khai trên Cloudflare".
+// Không đặt VITE_API_BASE_URL ở đây: Vite nhúng biến lúc build, nên đặt trong
+// Build variables của từng Worker trên dashboard Cloudflare.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Worker Production, build từ nhánh main.
+  "name": "smartdronehub-fe",
+  "compatibility_date": "2026-12-08",
+  "main": "./worker/index.js",
+  "assets": {
+    "directory": "./dist/",
+    "binding": "ASSETS",
+    // Đường dẫn không có file thì trả index.html để React Router xử lý (F5 ở /staff/dang-nhap).
+    "not_found_handling": "single-page-application",
+    // Ba thư mục này đi qua worker/index.js để file thiếu trả 404 thay vì index.html.
+    "run_worker_first": ["/assets/*", "/fonts/*", "/images/*"],
+  },
+  "env": {
+    // Worker Staging, build từ nhánh develop bằng `npx wrangler deploy --env staging`.
+    // Wrangler tự đặt tên Worker là smartdronehub-fe-staging.
+    "staging": {},
+  },
+}

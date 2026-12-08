@@ -2,7 +2,7 @@
 
 ## Nhánh
 
-- `main` là bản **Production**, `develop` là bản **Staging** (Vercel Preview trỏ vào backend Staging). Cả hai luôn chạy được và build được. **Không push thẳng lên `main` hay `develop`**, mọi thay đổi đi qua Pull Request.
+- `main` là bản **Production**, `develop` là bản **Staging** (Worker Staging trên Cloudflare, trỏ vào backend Staging). Cả hai luôn chạy được và build được. **Không push thẳng lên `main` hay `develop`**, mọi thay đổi đi qua Pull Request.
 - Code đi một chiều: nhánh cá nhân → `develop` → `main`.
 
 ```text
@@ -57,12 +57,12 @@ git push
 2. Trên GitHub mở Pull Request **từ nhánh của mình vào `develop`** (không phải `main`), điền mẫu mô tả có sẵn.
 3. CI tự chạy `npm run check` và `npm run build`. Chỉ merge khi CI **xanh** và GitHub báo **không có xung đột**; nên nhờ một bạn xem qua trước khi merge.
    Khi bấm merge, chọn **"Create a merge commit"** (không chọn Squash/Rebase) để nhánh cá nhân và `develop` giữ chung lịch sử, lần sau không bị xung đột giả.
-4. Merge xong, bản Preview của `develop` tự build trên Vercel và gọi backend Staging. Thử lại luồng của mình trên đó.
+4. Merge xong, Cloudflare tự build `develop` lên Worker Staging, gọi backend Staging. Thử lại luồng của mình trên đó.
 5. Vẫn tiếp tục làm trên nhánh của mình; lần sau nhớ `git merge origin/develop` trước khi code tiếp.
 
 ## Đưa `develop` lên Production
 
-Chỉ dev lead làm, khi bản trên Staging đã được nhóm thử ổn: mở Pull Request **từ `develop` vào `main`**, chờ CI xanh, merge bằng **"Create a merge commit"**. Vercel tự deploy bản Production.
+Chỉ dev lead làm, khi bản trên Staging đã được nhóm thử ổn: mở Pull Request **từ `develop` vào `main`**, chờ CI xanh, merge bằng **"Create a merge commit"**. Cloudflare tự deploy bản Production.
 
 PR vào `main` từ nhánh khác `develop` sẽ bị check `main-source-guard` báo đỏ và không merge được. Lỡ mở nhầm thì đổi nhánh đích của PR sang `develop`.
 
