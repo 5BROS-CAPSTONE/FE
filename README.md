@@ -244,6 +244,10 @@ xuống trình duyệt.
 Vite nhúng biến lúc build, nên đổi biến xong phải **build lại** (Deployments → Retry build,
 hoặc push một commit mới) mới có tác dụng.
 
+Cloudflare chỉ build khi có commit mới đẩy vào nhánh đã chọn. Đổi **Production branch** của
+một Worker xong, nhánh đó cần thêm một commit (ví dụ merge một PR) thì mới có bản build đầu tiên.
+Ở trang **Deployments**, nhãn nhánh cạnh mỗi bản cho biết bản đó build từ nhánh nào.
+
 Thử cấu hình Cloudflare ngay trên máy, không cần đăng nhập:
 
 ```bash
