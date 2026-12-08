@@ -34,7 +34,7 @@ Hook là lưới an toàn, không thay cho việc tự chạy bốn lệnh ở t
 ## Tuyệt đối không
 
 - **Không sửa trực tiếp trên `main` hay `develop`.** Luôn làm trên nhánh mang tên thành viên (`phat`, `Thanh`, `quyen`). Hai nhánh này có ruleset chặn push thẳng.
-- **Không trỏ FE ở máy hay Vercel Preview vào backend Production.** Cần backend thật thì dùng `localhost` hoặc Staging.
+- **Không trỏ FE ở máy hay bản Staging trên Cloudflare vào backend Production.** Cần backend thật thì dùng `localhost` hoặc Staging.
 - **Không chạy `npm audit fix --force`.** Nó nâng major và làm vỡ build. Muốn vá lỗ hổng thì xử lý từng gói một và test.
 - **Không tự nâng major version** của dependency (`vite`, `react`, `react-router-dom`, `eslint`…) khi không được yêu cầu. Dependabot đã lo việc này.
 - **Không tắt rule eslint** bằng `eslint-disable` để cho code chạy qua. Rule báo là có lý do — sửa code, không bịt miệng rule. Trường hợp thật sự cần thì ghi comment giải thích vì sao.
