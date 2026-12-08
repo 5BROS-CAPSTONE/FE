@@ -64,6 +64,8 @@ git push
 
 Chỉ dev lead làm, khi bản trên Staging đã được nhóm thử ổn: mở Pull Request **từ `develop` vào `main`**, chờ CI xanh, merge bằng **"Create a merge commit"**. Vercel tự deploy bản Production.
 
+PR vào `main` từ nhánh khác `develop` sẽ bị check `main-source-guard` báo đỏ và không merge được. Lỡ mở nhầm thì đổi nhánh đích của PR sang `develop`.
+
 Không dùng `git push --force` trên nhánh của người khác, trên `develop` hay trên `main`.
 
 ## Tránh xung đột
