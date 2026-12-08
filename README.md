@@ -200,13 +200,27 @@ Người dùng đang mở tab cũ lúc deploy bản mới vẫn có thể gặp 
 của họ trỏ tới chunk đã bị thay tên. Tải lại trang bỏ qua cache (Ctrl+Shift+R, hoặc Cmd+Shift+R
 trên máy Mac) là hết.
 
-Nối vào backend thật thì đặt hai biến trong Vercel (Settings → Environment Variables),
-chọn cả **Production** lẫn **Preview**:
+Nhóm có ba môi trường, mỗi bản FE trỏ vào một backend khác nhau:
+
+| Bản FE                  | Build từ                                         | `VITE_API_BASE_URL` trỏ vào                                                  |
+| ----------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Máy dev (`npm run dev`) | nhánh đang làm                                   | `http://localhost:8080/api/v1`, hoặc backend Staging nếu không chạy BE ở máy |
+| Vercel **Preview**      | mọi nhánh khác `main` (gồm `develop` và từng PR) | backend **Staging** trên Railway                                             |
+| Vercel **Production**   | `main`                                           | backend **Production** trên Railway                                          |
+
+Đặt biến trong Vercel (Settings → Environment Variables), **mỗi môi trường một giá trị riêng**:
 
 ```
+# Production
 VITE_AUTH_MODE=api
-VITE_API_BASE_URL=https://<domain-railway>/api/v1
+VITE_API_BASE_URL=https://<domain-railway-production>/api/v1
+
+# Preview
+VITE_AUTH_MODE=api
+VITE_API_BASE_URL=https://<domain-railway-staging>/api/v1
 ```
+
+Đừng để Preview trỏ vào Production: bản preview chứa code chưa được duyệt, mà dữ liệu Production là thật.
 
 Vercel sẽ cảnh báo tiền tố `VITE_` làm lộ giá trị ra trình duyệt — đúng vậy và không sao:
 Vite chỉ nhúng biến có tiền tố này, còn hai giá trị trên vốn đã công khai. Chọn
@@ -218,4 +232,4 @@ Vite nhúng biến lúc build, nên đổi biến xong phải **Redeploy** mới
 
 ## Đóng góp
 
-Mỗi thành viên làm trên nhánh mang tên mình rồi mở Pull Request vào `main`. Chi tiết trong [CONTRIBUTING.md](CONTRIBUTING.md).
+Mỗi thành viên làm trên nhánh mang tên mình rồi mở Pull Request vào `develop`; dev lead đưa `develop` lên `main`. Chi tiết trong [CONTRIBUTING.md](CONTRIBUTING.md).

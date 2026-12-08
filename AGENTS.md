@@ -23,7 +23,7 @@ Nếu một lệnh fail và bạn không sửa được, **nói rõ lệnh nào 
 ## Hook kiểm tra tại máy
 
 `npm install` tự đặt `core.hooksPath` sang `.githooks`, nên hook `pre-commit` chạy sẵn: nó chặn commit nhầm
-lên `main` và chạy `npm run check` + `npm test` trước mỗi commit. Nếu hook không chạy, bật tay một lần:
+lên `main` hoặc `develop` và chạy `npm run check` + `npm test` trước mỗi commit. Nếu hook không chạy, bật tay một lần:
 
 ```bash
 git config core.hooksPath .githooks
@@ -33,7 +33,8 @@ Hook là lưới an toàn, không thay cho việc tự chạy bốn lệnh ở t
 
 ## Tuyệt đối không
 
-- **Không sửa trực tiếp trên `main`.** Luôn làm trên nhánh mang tên thành viên (`phat`, `Thanh`, `quyen`). `main` có ruleset chặn push thẳng.
+- **Không sửa trực tiếp trên `main` hay `develop`.** Luôn làm trên nhánh mang tên thành viên (`phat`, `Thanh`, `quyen`). Hai nhánh này có ruleset chặn push thẳng.
+- **Không trỏ FE ở máy hay Vercel Preview vào backend Production.** Cần backend thật thì dùng `localhost` hoặc Staging.
 - **Không chạy `npm audit fix --force`.** Nó nâng major và làm vỡ build. Muốn vá lỗ hổng thì xử lý từng gói một và test.
 - **Không tự nâng major version** của dependency (`vite`, `react`, `react-router-dom`, `eslint`…) khi không được yêu cầu. Dependabot đã lo việc này.
 - **Không tắt rule eslint** bằng `eslint-disable` để cho code chạy qua. Rule báo là có lý do — sửa code, không bịt miệng rule. Trường hợp thật sự cần thì ghi comment giải thích vì sao.
@@ -76,8 +77,8 @@ Helper dựng cảnh nằm ở `src/test/dom.tsx`: `renderWorkspace()` bọc s�
 ## Quy trình đưa code lên
 
 ```bash
-git switch phat           # hoặc nhánh của bạn; KHÔNG phải main
-git merge origin/main     # cập nhật trước khi code
+git switch phat           # hoặc nhánh của bạn; KHÔNG phải main hay develop
+git merge origin/develop  # cập nhật trước khi code
 # ... sửa code, viết test ...
 npm run format && npm run check && npm test && npm run build
 git add -A
@@ -85,10 +86,16 @@ git commit -m "feat(...): ..."
 git push
 ```
 
-Rồi mở Pull Request vào `main` trên GitHub. Khi merge chọn **"Create a merge commit"** (không Squash/Rebase) để nhánh cá nhân và `main` giữ chung lịch sử.
+Rồi mở Pull Request **vào `develop`** trên GitHub, không phải `main`. Khi merge chọn **"Create a merge commit"** (không Squash/Rebase) để các nhánh giữ chung lịch sử.
+
+```text
+nhánh cá nhân ──PR──▶ develop (Staging) ──PR──▶ main (Production)
+```
+
+Chỉ dev lead mở Pull Request từ `develop` vào `main`, sau khi bản trên Staging đã được thử.
 
 ## Môi trường
 
 - Node.js **22** (xem `.nvmrc`). Dùng Node khác có thể cho kết quả khác CI.
 - Mặc định chạy chế độ demo, mật khẩu chung `Demo@123`, tài khoản mẫu trong `src/auth/demoAccounts.ts`.
-- Muốn nối API BE thật: copy `.env.example` thành `.env.local`, đặt `VITE_AUTH_MODE=api` và `VITE_API_BASE_URL=http://localhost:8080/api/v1`, rồi khởi động lại Vite.
+- Muốn nối API BE thật: copy `.env.example` thành `.env.local`, đặt `VITE_AUTH_MODE=api` và `VITE_API_BASE_URL` là `http://localhost:8080/api/v1` (BE chạy ở máy) hoặc domain backend Staging, rồi khởi động lại Vite.
