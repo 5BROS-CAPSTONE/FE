@@ -203,6 +203,8 @@ Người dùng đang mở tab cũ lúc deploy bản mới vẫn có thể gặp 
 của họ trỏ tới chunk đã bị thay tên. Tải lại trang bỏ qua cache (Ctrl+Shift+R, hoặc Cmd+Shift+R
 trên máy Mac) là hết.
 
+Bản Staging đang chạy ở https://stg.smartdronehub.workers.dev.
+
 Nhóm có ba môi trường. Trên Cloudflare có **hai Worker riêng**, mỗi cái build từ một nhánh và
 trỏ vào một backend:
 
