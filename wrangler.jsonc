@@ -3,8 +3,8 @@
 // Build variables của từng Worker trên dashboard Cloudflare.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Worker Production, build từ nhánh main.
-  "name": "smartdronehub-fe",
+  // Worker Production, build từ nhánh main. Link: https://app.smartdronehub.workers.dev
+  "name": "app",
   "compatibility_date": "2026-12-08",
   "main": "./worker/index.js",
   "assets": {
@@ -17,7 +17,7 @@
   },
   "env": {
     // Worker Staging, build từ nhánh develop bằng `npx wrangler deploy --env staging`.
-    // Wrangler tự đặt tên Worker là smartdronehub-fe-staging.
-    "staging": {},
+    // Link: https://stg.smartdronehub.workers.dev
+    "staging": { "name": "stg" },
   },
 }

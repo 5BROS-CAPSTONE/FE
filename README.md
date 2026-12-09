@@ -206,15 +206,20 @@ trên máy Mac) là hết.
 Nhóm có ba môi trường. Trên Cloudflare có **hai Worker riêng**, mỗi cái build từ một nhánh và
 trỏ vào một backend:
 
-| Bản FE                  | Build từ       | Worker trên Cloudflare     | `VITE_API_BASE_URL` trỏ vào                                                  |
-| ----------------------- | -------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| Máy dev (`npm run dev`) | nhánh đang làm | —                          | `http://localhost:8080/api/v1`, hoặc backend Staging nếu không chạy BE ở máy |
-| **Staging**             | `develop`      | `smartdronehub-fe-staging` | backend **Staging** trên Railway                                             |
-| **Production**          | `main`         | `smartdronehub-fe`         | backend **Production** trên Railway                                          |
+| Bản FE                  | Build từ       | Worker trên Cloudflare | `VITE_API_BASE_URL` trỏ vào                                                  |
+| ----------------------- | -------------- | ---------------------- | ---------------------------------------------------------------------------- |
+| Máy dev (`npm run dev`) | nhánh đang làm | —                      | `http://localhost:8080/api/v1`, hoặc backend Staging nếu không chạy BE ở máy |
+| **Staging**             | `develop`      | `stg`                  | backend **Staging** trên Railway                                             |
+| **Production**          | `main`         | `app`                  | backend **Production** trên Railway                                          |
+
+Link của Worker có dạng `<tên Worker>.<subdomain tài khoản>.workers.dev`. Tài khoản đặt
+subdomain là `smartdronehub` (Workers & Pages → Account details → Subdomain), nên link là
+`stg.smartdronehub.workers.dev` và `app.smartdronehub.workers.dev`. Tên Worker trên dashboard
+phải trùng tên trong `wrangler.jsonc`, sai là build báo lỗi.
 
 Thiết lập mỗi Worker ở **Settings → Build**:
 
-| Mục                                | Worker `smartdronehub-fe`      | Worker `smartdronehub-fe-staging`   |
+| Mục                                | Worker `app`                   | Worker `stg`                        |
 | ---------------------------------- | ------------------------------ | ----------------------------------- |
 | Production branch                  | `main`                         | `develop`                           |
 | Build command                      | `npm run build`                | `npm run build`                     |
@@ -228,11 +233,11 @@ Biến đặt ở **Settings → Build → Variables and secrets** (biến lúc 
 Worker lúc chạy), mỗi Worker một giá trị:
 
 ```
-# smartdronehub-fe (Production)
+# app (Production)
 VITE_AUTH_MODE=api
 VITE_API_BASE_URL=https://<domain-railway-production>/api/v1
 
-# smartdronehub-fe-staging (Staging)
+# stg (Staging)
 VITE_AUTH_MODE=api
 VITE_API_BASE_URL=https://<domain-railway-staging>/api/v1
 ```
