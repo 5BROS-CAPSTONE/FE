@@ -21,7 +21,7 @@ export const staffNavigation: NavItem[] = [
   { to: '/staff/pin', label: 'Pin', icon: 'battery_charging_full', roles: ['TECHNICIAN'] },
   { to: '/staff/khu-vuc-canh-tac', label: 'Khu vực canh tác', icon: 'crop_free', permission: 'area:read' },
   { to: '/staff/quan-ly-phieu', label: 'Quản lý phiếu', icon: 'description', roles: ['MANAGER'] },
-  { to: '/staff/du-lieu-moi-truong', label: 'Dữ liệu môi trường', icon: 'thermostat', roles: ['EXPERT', 'ANALYST'] },
-  { to: '/staff/bao-cao', label: 'Báo cáo', icon: 'bar_chart', roles: ['MANAGER', 'ANALYST'] },
+  { to: '/staff/du-lieu-moi-truong', label: 'Dữ liệu môi trường', icon: 'thermostat', roles: ['EXPERT'] },
+  { to: '/staff/bao-cao', label: 'Báo cáo', icon: 'bar_chart', roles: ['MANAGER'] },
   { to: '/staff/ho-so', label: 'Hồ sơ của tôi', icon: 'person' },
 ]

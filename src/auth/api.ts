@@ -18,6 +18,11 @@ const errorMessages: Record<string, string> = {
   USER_NOT_FOUND: 'Không tìm thấy tài khoản. Có thể ai đó vừa xoá hoặc đổi email.',
   LAST_ADMIN_REQUIRED: 'Hệ thống phải còn ít nhất một Quản trị viên đang hoạt động.',
   ACCOUNT_ROLES_REQUIRED: 'Tài khoản phải có một vai trò mới kích hoạt được.',
+  ACTIVATION_TOKEN_INVALID: 'Link không hợp lệ hoặc đã được dùng. Hãy nhờ quản trị viên gửi link mới.',
+  ACTIVATION_TOKEN_EXPIRED: 'Link đã hết hạn. Hãy nhờ quản trị viên gửi link mới.',
+  CUSTOMER_PASSWORD_BY_LINK: 'Khách hàng tự đặt mật khẩu qua link. Hãy tạo link mới cho khách.',
+  NOT_A_CUSTOMER: 'Tài khoản này không phải khách hàng.',
+  CUSTOMER_ROLE_LOCKED: 'Không đổi được giữa vai trò khách hàng và nhân viên. Hãy tạo tài khoản mới.',
 }
 
 export async function apiRequest<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {

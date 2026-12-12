@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  activationUrl,
+  assignRoles,
   backendRoles,
   createAccount,
+  customerProfileProblem,
   listAccounts,
   newAccountProblem,
   passwordMaxBytes,
@@ -9,6 +12,7 @@ import {
   passwordProblem,
   resetDemoStore,
   updateAccount,
+  updateCustomerProfile,
 } from './accountsApi'
 
 const good = {
@@ -48,7 +52,7 @@ describe('newAccountProblem', () => {
     ['email sai định dạng', { email: 'khong-phai-email' }, 'định dạng'],
     ['thiếu họ tên', { fullName: '   ' }, 'họ và tên'],
     ['chưa chọn vai trò', { roles: [] }, 'vai trò'],
-    ['chọn hai vai trò', { roles: ['MANAGER' as const, 'ANALYST' as const] }, 'vai trò'],
+    ['chọn hai vai trò', { roles: ['MANAGER' as const, 'EXPERT' as const] }, 'vai trò'],
     ['mật khẩu quá ngắn', { password: 'abc' }, 'ký tự'],
   ])('bắt được %s', (_name, patch, phrase) => {
     const problem = newAccountProblem({ ...good, roles: [...good.roles], ...patch })
@@ -58,6 +62,23 @@ describe('newAccountProblem', () => {
   it('báo lỗi email trước khi báo lỗi mật khẩu', () => {
     const problem = newAccountProblem({ ...good, roles: [...good.roles], email: '', password: 'x' })
     expect(problem?.toLowerCase()).toContain('email')
+  })
+})
+
+describe('mật khẩu khi cấp tài khoản', () => {
+  // AUTH-02: Admin không đặt mật khẩu cho khách; khách tự đặt qua link kích hoạt.
+  it('khách hàng không cần mật khẩu', () => {
+    expect(newAccountProblem({ ...good, roles: ['CUSTOMER'], password: '' })).toBeNull()
+  })
+
+  it('nhân viên vẫn bắt buộc mật khẩu', () => {
+    expect(newAccountProblem({ ...good, roles: ['OPERATOR'], password: '' })).toContain('ký tự')
+  })
+})
+
+describe('activationUrl', () => {
+  it('đặt token sau dấu # để không bị gửi lên máy chủ', () => {
+    expect(activationUrl('abc_-123')).toBe(`${window.location.origin}/kich-hoat#token=abc_-123`)
   })
 })
 
@@ -73,17 +94,83 @@ describe('đúng một vai trò mỗi tài khoản', () => {
 })
 
 describe('backendRoles', () => {
-  it('liệt kê đúng sáu vai trò backend và không có CUSTOMER', () => {
-    expect(backendRoles).toEqual(['ADMIN', 'MANAGER', 'EXPERT', 'OPERATOR', 'TECHNICIAN', 'ANALYST'])
+  // TECH-08: backend có CUSTOMER và đã bỏ ANALYST.
+  it('liệt kê đúng sáu vai trò backend, có CUSTOMER và không còn ANALYST', () => {
+    expect(backendRoles).toEqual(['ADMIN', 'MANAGER', 'EXPERT', 'OPERATOR', 'TECHNICIAN', 'CUSTOMER'])
+  })
+})
+
+describe('customerProfileProblem', () => {
+  it('cho để trống tên khi tạo, nhưng bắt buộc khi sửa', () => {
+    expect(customerProfileProblem({ displayName: ' ', phone: '' }, false)).toBeNull()
+    expect(customerProfileProblem({ displayName: ' ', phone: '' }, true)).toContain('tên khách hàng')
+  })
+
+  it.each(['0901234567', '0901 234 567', '+84 90-123.4567'])('nhận số điện thoại %s', (phone) => {
+    expect(customerProfileProblem({ displayName: 'HTX', phone }, true)).toBeNull()
+  })
+
+  it.each(['goi-toi', '123', '09012345678901234567890'])('từ chối số điện thoại %s', (phone) => {
+    expect(customerProfileProblem({ displayName: 'HTX', phone }, true)).toContain('Số điện thoại')
+  })
+
+  it('giới hạn tên khách hàng 160 ký tự như backend', () => {
+    expect(customerProfileProblem({ displayName: 'x'.repeat(161), phone: '' }, true)).toContain('160')
   })
 })
 
 describe('chế độ demo', () => {
   beforeEach(resetDemoStore)
 
-  it('không liệt kê tài khoản khách hàng', async () => {
-    const result = await listAccounts('demo', undefined, { search: '', status: '', page: 0, size: 20 })
-    expect(result.items.every((user) => !user.roles.includes('CUSTOMER'))).toBe(true)
+  it('lọc được tài khoản khách hàng theo vai trò', async () => {
+    const result = await listAccounts('demo', undefined, {
+      search: '',
+      status: '',
+      role: 'CUSTOMER',
+      page: 0,
+      size: 20,
+    })
+    expect(result.items.length).toBeGreaterThan(0)
+    expect(result.items.every((user) => user.roles.includes('CUSTOMER'))).toBe(true)
+  })
+
+  it('tạo khách hàng kèm hồ sơ; để trống tên thì lấy họ và tên', async () => {
+    const created = await createAccount('demo', undefined, {
+      ...good,
+      email: 'khach@5bros.local',
+      roles: ['CUSTOMER'],
+      customerProfile: { displayName: '  ', phone: '0901234567' },
+    })
+    expect(created.customerProfile).toEqual({ displayName: good.fullName, phone: '0901234567' })
+
+    const staff = await createAccount('demo', undefined, { ...good, roles: [...good.roles] })
+    expect(staff.customerProfile).toBeNull()
+  })
+
+  it('tìm được khách hàng theo tên khách hàng', async () => {
+    await createAccount('demo', undefined, {
+      ...good,
+      email: 'htx@5bros.local',
+      roles: ['CUSTOMER'],
+      customerProfile: { displayName: 'HTX Phú Thạnh', phone: '' },
+    })
+    const result = await listAccounts('demo', undefined, { search: 'phú thạnh', status: '', page: 0, size: 20 })
+    expect(result.items.map((user) => user.email)).toEqual(['htx@5bros.local'])
+  })
+
+  it('sửa hồ sơ khách hàng, xoá số điện thoại khi để trống', async () => {
+    const updated = await updateCustomerProfile('demo', undefined, 'demo-customer', {
+      displayName: ' HTX Mới ',
+      phone: '',
+    })
+    expect(updated.customerProfile).toEqual({ displayName: 'HTX Mới', phone: null })
+  })
+
+  it('không đổi qua lại giữa vai trò khách hàng và nhân viên', async () => {
+    await expect(assignRoles('demo', undefined, 'demo-customer', ['OPERATOR'])).rejects.toThrow(/tạo tài khoản mới/)
+    await expect(assignRoles('demo', undefined, 'demo-operator', ['CUSTOMER'])).rejects.toThrow(/tạo tài khoản mới/)
+    const moved = await assignRoles('demo', undefined, 'demo-operator', ['TECHNICIAN'])
+    expect(moved.roles).toEqual(['TECHNICIAN'])
   })
 
   it('tài khoản vừa tạo xuất hiện trong danh sách', async () => {
