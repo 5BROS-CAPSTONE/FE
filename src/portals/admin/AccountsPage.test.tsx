@@ -16,10 +16,102 @@ describe('AccountsPage', () => {
     resetDemoStore()
   })
 
-  it('hiện danh sách tài khoản nội bộ và không có khách hàng', async () => {
+  it('hiện cả nhân viên và khách hàng, khách kèm tên khách hàng', async () => {
     render(renderWorkspace(<AccountsPage />))
     expect(await screen.findByText('admin@5bros.demo')).toBeTruthy()
-    expect(screen.queryByText(/khachhang/i)).toBeNull()
+    const row = screen.getByText('customer@5bros.demo').closest('tr') as HTMLElement
+    expect(within(row).getByText('Khách hàng')).toBeTruthy()
+    expect(within(row).getAllByText('Nguyễn Văn An')).toHaveLength(2)
+  })
+
+  it('chỉ hiện ô hồ sơ khách hàng khi chọn vai trò Khách hàng', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    await screen.findByText('admin@5bros.demo')
+
+    const dialog = await openCreateDialog(user)
+    await user.click(within(dialog).getByLabelText('Điều khiển drone'))
+    expect(within(dialog).queryByLabelText('Tên khách hàng')).toBeNull()
+
+    await user.click(within(dialog).getByLabelText('Khách hàng'))
+    expect(within(dialog).getByLabelText('Tên khách hàng')).toBeTruthy()
+    expect(within(dialog).getByLabelText('Số điện thoại')).toBeTruthy()
+  })
+
+  it('cấp tài khoản khách hàng không cần mật khẩu, rồi đưa link kích hoạt để gửi khách', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    await screen.findByText('admin@5bros.demo')
+
+    const dialog = await openCreateDialog(user)
+    await user.type(within(dialog).getByLabelText('Email'), 'htx@5bros.local')
+    await user.type(within(dialog).getByLabelText('Họ và tên'), 'Lê Văn Bình')
+    await user.click(within(dialog).getByLabelText('Khách hàng'))
+    expect(within(dialog).queryByLabelText('Mật khẩu')).toBeNull()
+    await user.type(within(dialog).getByLabelText('Tên khách hàng'), 'HTX Phú Thạnh')
+    await user.type(within(dialog).getByLabelText('Số điện thoại'), '0901234567')
+    await user.click(within(dialog).getByRole('button', { name: 'Cấp tài khoản' }))
+
+    const linkDialog = await screen.findByRole('dialog', { name: /Link kích hoạt/ })
+    const link = within(linkDialog).getByLabelText(/Link gửi cho htx@5bros.local/) as HTMLInputElement
+    expect(link.value).toMatch(/\/kich-hoat#token=/)
+    await user.click(within(linkDialog).getAllByRole('button', { name: 'Đóng' }).at(-1) as HTMLElement)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const row = (await screen.findByText('HTX Phú Thạnh · 0901234567')).closest('tr') as HTMLElement
+    expect(within(row).getByText('Chờ kích hoạt')).toBeTruthy()
+  })
+
+  it('khách hàng không có nút đặt mật khẩu, chỉ có nút tạo link', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    const row = (await screen.findByText('customer@5bros.demo')).closest('tr') as HTMLElement
+    expect(within(row).queryByRole('button', { name: 'Mật khẩu' })).toBeNull()
+
+    await user.click(within(row).getByRole('button', { name: /Link/ }))
+    const linkDialog = await screen.findByRole('dialog', { name: /Link kích hoạt/ })
+    expect(within(linkDialog).getByText(/chỉ dùng một lần/)).toBeTruthy()
+
+    const staffRow = screen.getByText('operator@5bros.demo').closest('tr') as HTMLElement
+    expect(within(staffRow).getByRole('button', { name: 'Mật khẩu' })).toBeTruthy()
+  })
+
+  it('báo số điện thoại sai trước khi gọi máy chủ', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    await screen.findByText('admin@5bros.demo')
+
+    const dialog = await openCreateDialog(user)
+    await user.type(within(dialog).getByLabelText('Email'), 'sai-sdt@5bros.local')
+    await user.type(within(dialog).getByLabelText('Họ và tên'), 'Sai Số')
+    await user.click(within(dialog).getByLabelText('Khách hàng'))
+    await user.type(within(dialog).getByLabelText('Số điện thoại'), 'goi-toi')
+    await user.click(within(dialog).getByRole('button', { name: 'Cấp tài khoản' }))
+
+    expect(within(dialog).getByText(/Số điện thoại chỉ gồm/)).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('không cho đổi vai trò của tài khoản khách hàng', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    const row = (await screen.findByText('customer@5bros.demo')).closest('tr') as HTMLElement
+
+    await user.click(within(row).getByRole('button', { name: 'Vai trò' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/không đổi sang vai trò nhân viên/)).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Lưu vai trò' })).toBeNull()
+  })
+
+  it('nhân viên không được chọn vai trò Khách hàng khi đổi vai trò', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    const row = (await screen.findByText('operator@5bros.demo')).closest('tr') as HTMLElement
+
+    await user.click(within(row).getByRole('button', { name: 'Vai trò' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText('Khách hàng')).toBeNull()
+    expect(within(dialog).getByLabelText('Kỹ thuật viên bảo trì')).toBeTruthy()
   })
 
   it('chặn gửi khi chưa chọn vai trò, và không đóng hộp thoại', async () => {

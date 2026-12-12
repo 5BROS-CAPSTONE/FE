@@ -15,6 +15,10 @@ const siteRoutes: RouteObject[] = [
         path: '/dang-nhap',
         lazy: async () => ({ Component: (await import('@/portals/customer/CustomerLoginPage')).default }),
       },
+      {
+        path: '/kich-hoat',
+        lazy: async () => ({ Component: (await import('@/portals/customer/ActivationPage')).default }),
+      },
       { element: <RequirePortal portal="customer" />, children: [customerRoute] },
       { path: '/quan-ly-phieu', element: <PortalRedirect legacy /> },
       { path: '/khu-vuc-canh-tac', element: <PortalRedirect legacy /> },

@@ -31,6 +31,35 @@ const steps = [
     status: 'Rõ ràng đến khi hoàn tất',
   },
 ]
+
+const values = [
+  {
+    number: '01',
+    icon: 'crop_free',
+    title: 'Hiểu rõ từng cánh đồng',
+    description: 'Bản đồ số hóa chi tiết ranh giới, diện tích và hồ sơ canh tác riêng cho từng thửa đất của bạn.',
+  },
+  {
+    number: '02',
+    icon: 'edit_note',
+    title: 'Yêu cầu trong tầm tay',
+    description: 'Gửi đề xuất hỗ trợ hoặc khảo sát chỉ với vài thao tác giản dị, không đòi hỏi kiến thức kỹ thuật.',
+  },
+  {
+    number: '03',
+    icon: 'sync_alt',
+    title: 'Kết nối đội ngũ vận hành',
+    description: 'Đội ngũ chuyên nghiệp tiếp nhận, xác minh thực địa và đồng hành trên từng chặng mùa vụ.',
+  },
+  {
+    number: '04',
+    icon: 'verified',
+    title: 'Minh bạch từng bước',
+    description:
+      'Mọi trạng thái, lịch sử xử lý và phản hồi đều được cập nhật rõ ràng, tập trung trên một nơi duy nhất.',
+  },
+]
+
 const questions = [
   [
     'Tôi có thể gửi những loại yêu cầu nào?',
@@ -98,6 +127,8 @@ function WorkflowPreview({ step }: { step: number }) {
         <span>
           <Icon name="location_on" size={14} />
           Không gian canh tác của bạn
+          <Icon name={step === 0 ? 'location_on' : step === 1 ? 'edit_note' : 'task_alt'} size={14} />
+          {step === 0 ? 'Thửa ruộng mẫu: 16.4 ha' : step === 1 ? 'Biểu mẫu sẵn sàng gửi' : 'Đã xác nhận & đồng bộ'}
         </span>
       </div>
       <div className="workflow-preview-body">
@@ -282,37 +313,90 @@ export default function HomePage() {
             </div>
           </div>
           <svg className="hero-flight-map" viewBox="0 0 520 440" aria-hidden="true">
+            {/* Topographic elevation contours */}
             <path
-              className="hero-route"
-              d="M60 285 180 60 380 100 450 290 260 385Z"
+              d="M40 320 Q 180 260 300 290 T 500 260"
               fill="none"
               stroke="currentColor"
               strokeWidth="1"
+              strokeDasharray="4 6"
+              strokeOpacity=".2"
+            />
+            <path
+              d="M30 220 Q 200 160 340 180 T 510 140"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1"
+              strokeDasharray="3 5"
+              strokeOpacity=".25"
+            />
+            <path
+              d="M80 120 Q 240 70 380 90 T 490 60"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1"
+              strokeDasharray="2 4"
+              strokeOpacity=".2"
+            />
+
+            {/* Field surveying route */}
+            <path
+              className="hero-route"
+              d="M70 290 L 175 75 L 390 115 L 460 295 L 270 380 Z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
               strokeDasharray="700"
             />
             <path
-              d="M60 285 450 290M180 60l80 325M380 100 60 285"
+              d="M70 290 L 460 295 M175 75 L 270 380 M390 115 L 70 290"
               fill="none"
               stroke="currentColor"
-              strokeOpacity=".22"
+              strokeOpacity=".18"
             />
             <circle cx="380" cy="100" r="6" fill="currentColor" />
             <circle cx="380" cy="100" r="22" fill="none" stroke="currentColor" strokeOpacity=".6" />
             <path d="m372 100 8-8 8 8-8 8Z" fill="#173c2d" />
+
+            {/* Survey Waypoint Markers */}
+            {[
+              [70, 290, 'A'],
+              [175, 75, 'B'],
+              [390, 115, 'C'],
+              [460, 295, 'D'],
+              [270, 380, 'E'],
+            ].map(([x, y, label]) => (
+              <g key={label as string} transform={`translate(${x}, ${y})`}>
+                <circle r="4" fill="currentColor" />
+                <circle r="14" fill="none" stroke="currentColor" strokeOpacity=".3" />
+                <text x="8" y="-6" fill="currentColor" fontSize="10" fontWeight="600" opacity="0.8">
+                  {label}
+                </text>
+              </g>
+            ))}
           </svg>
-          <div className="hero-field-note">
-            <span>
-              <Icon name="explore" size={19} />
-              TỪ MỘT GÓC NHÌN MỚI
-            </span>
+          <div className="hero-field-note" data-reveal>
+            <div className="hero-field-note-top">
+              <span>
+                <Icon name="explore" size={16} />
+                THỰC ĐỊA · RUỘNG BẬC THANG
+              </span>
+              <span className="hero-field-note-badge">18.4 ha</span>
+            </div>
             <p>
               Mọi cánh đồng.
               <br />
               Trong một tầm nhìn.
             </p>
-            <div>
-              <span className="status-dot" />
-              Kết nối để cùng vun trồng
+            <p className="hero-field-note-desc">
+              Khảo sát trên cao kết hợp ranh giới số, mang lại sự thấu hiểu trọn vẹn cho từng thửa đất.
+            </p>
+            <div className="hero-field-note-bottom">
+              <div>
+                <span className="status-dot" />
+                Vun trồng cùng nhà nông
+              </div>
+              <span className="hero-field-note-coord">MÙ CANG CHẢI · +850M</span>
             </div>
           </div>
           <div className="hero-bottom">
@@ -324,16 +408,19 @@ export default function HomePage() {
           </div>
         </section>
         <div className="public-values" data-reveal>
-          {[
-            ['crop_free', 'Hiểu rõ từng cánh đồng'],
-            ['description', 'Yêu cầu trong tầm tay'],
-            ['sync_alt', 'Kết nối đội ngũ vận hành'],
-            ['verified', 'Minh bạch từng bước'],
-          ].map(([icon, label]) => (
-            <span key={label}>
-              <Icon name={icon} size={21} />
-              {label}
-            </span>
+          {values.map((item) => (
+            <div key={item.number} className="value-card">
+              <div className="value-card-top">
+                <span className="value-card-icon">
+                  <Icon name={item.icon} size={20} />
+                </span>
+                <span className="value-card-number">{item.number}</span>
+              </div>
+              <div className="value-card-body">
+                <strong>{item.title}</strong>
+                <p>{item.description}</p>
+              </div>
+            </div>
           ))}
         </div>
         <section id="giai-phap" className="public-section solutions-section">
@@ -497,6 +584,35 @@ export default function HomePage() {
               <Icon name="hub" size={18} />
               Từ đồng ruộng đến đội ngũ, luôn kết nối.
             </p>
+          </div>
+        </section>
+        <section className="public-section editorial-quote-section" data-reveal>
+          <div className="editorial-quote-card">
+            <span className="quote-watermark" aria-hidden="true">
+              “
+            </span>
+            <p className="site-eyebrow editorial-quote-eyebrow">
+              <span className="status-dot" />
+              TRIẾT LÝ ĐỒNG HÀNH
+            </p>
+            <p className="editorial-quote-text">
+              “Công nghệ tốt nhất là công nghệ phục vụ con người một cách nhẹ nhàng nhất. Chúng tôi mang góc nhìn từ bầu
+              trời về gần gũi với đôi bàn tay người làm nông.”
+            </p>
+            <div className="editorial-stats-row">
+              <div className="editorial-stat-item">
+                <strong>100%</strong>
+                <span>Tự chủ ranh giới & dữ liệu cánh đồng của riêng bạn</span>
+              </div>
+              <div className="editorial-stat-item">
+                <strong>24h</strong>
+                <span>Thời gian đội ngũ tiếp nhận và phản hồi từng phiếu yêu cầu</span>
+              </div>
+              <div className="editorial-stat-item">
+                <strong>03 Cổng</strong>
+                <span>Không gian tối ưu riêng cho Khách hàng · Nhân sự · Quản trị</span>
+              </div>
+            </div>
           </div>
         </section>
         <section id="cau-hoi" className="public-section faq-section">

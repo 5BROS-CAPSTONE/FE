@@ -18,11 +18,10 @@ export default function LoginForm({ portal }: { portal: Portal }) {
   const location = useLocation()
   const accounts = demoAccounts.filter((account) => canUsePortal(account, portal))
   const demoAccount = accounts.find((account) => account.email === demoEmail) ?? accounts[0]
-  const unavailable = authMode === 'api' && portal === 'customer'
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (busy || unavailable) return
+    if (busy) return
     setBusy(true)
     setError('')
     try {
@@ -45,11 +44,6 @@ export default function LoginForm({ portal }: { portal: Portal }) {
           {notice}
         </p>
       )}
-      {unavailable && (
-        <p role="status" className="auth-notice">
-          Đăng nhập khách hàng đang có ở bản demo. Máy chủ hiện chỉ hỗ trợ tài khoản nội bộ.
-        </p>
-      )}
       <form onSubmit={submit} className="auth-form">
         <div className="auth-field">
           <label htmlFor="login-email">Địa chỉ email</label>
@@ -61,7 +55,7 @@ export default function LoginForm({ portal }: { portal: Portal }) {
               autoComplete="username"
               required
               maxLength={254}
-              disabled={busy || unavailable}
+              disabled={busy}
               placeholder="Email của bạn"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -77,7 +71,7 @@ export default function LoginForm({ portal }: { portal: Portal }) {
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               required
-              disabled={busy || unavailable}
+              disabled={busy}
               placeholder="Nhập mật khẩu"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -92,13 +86,13 @@ export default function LoginForm({ portal }: { portal: Portal }) {
             </button>
           </div>
         </div>
-        <p className="auth-help">Quên mật khẩu? Liên hệ quản trị viên để được hỗ trợ.</p>
+        <p className="auth-help">Quên mật khẩu? Liên hệ quản trị viên để nhận link đặt lại mật khẩu.</p>
         {error && (
           <p role="alert" className="auth-error">
             {error}
           </p>
         )}
-        <button type="submit" className="site-button auth-submit" disabled={busy || unavailable}>
+        <button type="submit" className="site-button auth-submit" disabled={busy}>
           <span>{busy ? 'Đang xác thực…' : 'Đăng nhập'}</span>
           <Icon name={busy ? 'hourglass_top' : 'arrow_forward'} size={20} />
         </button>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import Brand from '@/components/brand/Brand'
 import Icon from '@/components/ui/Icon'
@@ -34,13 +34,21 @@ const content = {
   },
 }
 
-export default function AuthScreen({ portal }: { portal: Portal }) {
+/** Bố cục chung của trang đăng nhập. Truyền `form` để dùng cho trang khác như kích hoạt tài khoản. */
+export default function AuthScreen({
+  portal,
+  form,
+}: {
+  portal: Portal
+  form?: { pageTitle: string; title: string; description: string; body: ReactNode }
+}) {
   const { session, loading } = useAuth()
   const container = useRef<HTMLElement>(null)
-  const text = content[portal]
+  const text = form ? { ...content[portal], title: form.title, description: form.description } : content[portal]
+  const pageTitle = form?.pageTitle
   useEffect(() => {
-    document.title = `${portal === 'customer' ? 'Đăng nhập khách hàng' : portal === 'staff' ? 'Đăng nhập nhân viên' : 'Đăng nhập quản trị'} · SmartDroneHub`
-  }, [portal])
+    document.title = `${pageTitle ?? (portal === 'customer' ? 'Đăng nhập khách hàng' : portal === 'staff' ? 'Đăng nhập nhân viên' : 'Đăng nhập quản trị')} · SmartDroneHub`
+  }, [portal, pageTitle])
   useGSAP(
     () => {
       if (!container.current) return
@@ -75,7 +83,7 @@ export default function AuthScreen({ portal }: { portal: Portal }) {
         Đang chuẩn bị không gian của bạn…
       </div>
     )
-  if (session) return <Navigate to={`/${portal}`} replace />
+  if (session && !form) return <Navigate to={`/${portal}`} replace />
 
   return (
     <main ref={container} className={`auth-site auth-site--${portal}`}>
@@ -196,7 +204,7 @@ export default function AuthScreen({ portal }: { portal: Portal }) {
           <p className="site-eyebrow">{text.eyebrow}</p>
           <h2>{text.title}</h2>
           <p className="auth-description">{text.description}</p>
-          <LoginForm portal={portal} />
+          {form ? form.body : <LoginForm portal={portal} />}
         </div>
         <div className="auth-panel-bottom">
           <span>© {new Date().getFullYear()} SmartDroneHub</span>

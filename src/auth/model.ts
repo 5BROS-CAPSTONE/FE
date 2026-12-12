@@ -1,6 +1,6 @@
 export type Portal = 'admin' | 'staff' | 'customer'
 export const loginPath = (portal: Portal) => (portal === 'customer' ? '/dang-nhap' : `/${portal}/dang-nhap`)
-export const staffRoles = ['MANAGER', 'EXPERT', 'OPERATOR', 'TECHNICIAN', 'ANALYST'] as const
+export const staffRoles = ['MANAGER', 'EXPERT', 'OPERATOR', 'TECHNICIAN'] as const
 export type BackendRole = 'ADMIN' | (typeof staffRoles)[number]
 export type AppRole = BackendRole | 'CUSTOMER'
 export type Permission =
@@ -17,6 +17,13 @@ export type Permission =
   | 'drone:read'
   | 'drone:create'
   | 'drone:update'
+  | 'audit:read'
+
+/** Hồ sơ khách hàng của tài khoản CUSTOMER (bảng customer_profiles); null với tài khoản nhân viên. */
+export interface CustomerProfile {
+  displayName: string
+  phone: string | null
+}
 
 export interface AuthUser {
   id: string
@@ -27,6 +34,9 @@ export interface AuthUser {
   createdAt: string
   updatedAt: string
   customerId?: string
+  customerProfile?: CustomerProfile | null
+  /** Khách hàng chưa dùng link kích hoạt để tự đặt mật khẩu. */
+  activationPending?: boolean
 }
 
 export interface AuthSession {
@@ -72,7 +82,6 @@ export const roleLabels: Record<AppRole, string> = {
   EXPERT: 'Chuyên gia an toàn',
   OPERATOR: 'Điều khiển drone',
   TECHNICIAN: 'Kỹ thuật viên bảo trì',
-  ANALYST: 'Chuyên viên phân tích',
   CUSTOMER: 'Khách hàng',
 }
 
@@ -91,12 +100,12 @@ export const rolePermissions: Record<BackendRole, Permission[]> = {
     'drone:read',
     'drone:create',
     'drone:update',
+    'audit:read',
   ],
   MANAGER: ['area:read', 'area:create', 'area:update', 'uav-profile:read', 'drone:read'],
   EXPERT: ['uav-profile:read', 'uav-profile:create', 'uav-profile:update'],
   OPERATOR: [],
   TECHNICIAN: ['uav-profile:read', 'drone:read', 'drone:create', 'drone:update'],
-  ANALYST: [],
 }
 
 export function canUsePortal(user: AuthUser, portal: Portal) {

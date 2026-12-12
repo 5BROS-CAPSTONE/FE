@@ -2,13 +2,19 @@ import { useState } from 'react'
 import Button from '@/components/ui/Button'
 import Modal, { InfoNote, ModalSectionLabel } from '@/components/ui/Modal'
 import { Notice, inputClass, labelClass } from '@/features/operations/OperationUi'
-import { roleLabels, type AuthUser, type BackendRole } from '@/auth/model'
+import { roleLabels, type AppRole, type AuthUser } from '@/auth/model'
 import {
+  activationUrl,
   backendRoles,
+  customerNameMaxLength,
+  customerProfileProblem,
+  isCustomer,
   newAccountProblem,
   passwordMinLength,
   passwordProblem,
   type AccountEdit,
+  type ActivationLink,
+  type CustomerProfileInput,
   type NewAccount,
 } from './accountsApi'
 
@@ -18,16 +24,18 @@ function RolePicker({
   name,
   selected,
   onChange,
+  roles = backendRoles,
 }: {
   name: string
-  selected: BackendRole | null
-  onChange: (role: BackendRole) => void
+  selected: AppRole | null
+  onChange: (role: AppRole) => void
+  roles?: AppRole[]
 }) {
   return (
     <fieldset className="mt-4">
       <legend className={labelClass}>Vai trò</legend>
       <div className="flex flex-col gap-2">
-        {backendRoles.map((role) => (
+        {roles.map((role) => (
           <label key={role} className="flex items-center gap-2 text-sm">
             <input
               type="radio"
@@ -45,6 +53,47 @@ function RolePicker({
   )
 }
 
+// Tên khách hàng hiện trên phiếu và trang trại; họ và tên là người đăng nhập (AUTH-02).
+function CustomerProfileFields({
+  value,
+  onChange,
+  nameHint,
+}: {
+  value: CustomerProfileInput
+  onChange: (value: CustomerProfileInput) => void
+  nameHint?: string
+}) {
+  return (
+    <fieldset className="mt-4">
+      <legend className={labelClass}>Hồ sơ khách hàng</legend>
+      <label className="block">
+        <span className={labelClass}>Tên khách hàng</span>
+        <input
+          className={inputClass}
+          maxLength={customerNameMaxLength}
+          placeholder={nameHint}
+          value={value.displayName}
+          onChange={(event) => onChange({ ...value, displayName: event.target.value })}
+        />
+      </label>
+      <label className="mt-3 block">
+        <span className={labelClass}>Số điện thoại</span>
+        <input
+          className={inputClass}
+          type="tel"
+          inputMode="tel"
+          maxLength={20}
+          placeholder="Không bắt buộc"
+          value={value.phone}
+          onChange={(event) => onChange({ ...value, phone: event.target.value })}
+        />
+      </label>
+    </fieldset>
+  )
+}
+
+const emptyProfile: CustomerProfileInput = { displayName: '', phone: '' }
+
 export function CreateAccountDialog({
   busy,
   onClose,
@@ -57,11 +106,18 @@ export function CreateAccountDialog({
   const [email, setEmail] = useState('')
   const [fullName, setFullName] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState<BackendRole | null>(null)
+  const [role, setRole] = useState<AppRole | null>(null)
+  const [profile, setProfile] = useState<CustomerProfileInput>(emptyProfile)
   const [problem, setProblem] = useState('')
 
   const submit = () => {
-    const account: NewAccount = { email, fullName, password, roles: role ? [role] : [] }
+    const account: NewAccount = {
+      email,
+      fullName,
+      password,
+      roles: role ? [role] : [],
+      ...(role === 'CUSTOMER' ? { password: '', customerProfile: profile } : {}),
+    }
     const found = newAccountProblem(account)
     if (found) {
       setProblem(found)
@@ -74,7 +130,7 @@ export function CreateAccountDialog({
   return (
     <Modal
       tone="info"
-      title="Cấp tài khoản nội bộ"
+      title="Cấp tài khoản"
       description="Người được cấp dùng ngay email và mật khẩu này để đăng nhập."
       onClose={onClose}
       footer={
@@ -109,22 +165,37 @@ export function CreateAccountDialog({
           onChange={(event) => setFullName(event.target.value)}
         />
       </label>
-      <label className="mt-3 block">
-        <span className={labelClass}>Mật khẩu</span>
-        <input
-          className={inputClass}
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </label>
+      {role !== 'CUSTOMER' && (
+        <label className="mt-3 block">
+          <span className={labelClass}>Mật khẩu</span>
+          <input
+            className={inputClass}
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+      )}
       <RolePicker name="vai-tro-moi" selected={role} onChange={setRole} />
+      {role === 'CUSTOMER' && (
+        <CustomerProfileFields
+          value={profile}
+          onChange={setProfile}
+          nameHint="Để trống thì dùng họ và tên, ví dụ HTX Nông nghiệp Phú Thạnh"
+        />
+      )}
       <div className="mt-4">
-        <InfoNote>
-          Mật khẩu cần ít nhất {passwordMinLength} ký tự. Hãy gửi cho người dùng qua kênh riêng và nhắc họ đổi lại trong
-          mục Hồ sơ.
-        </InfoNote>
+        {role === 'CUSTOMER' ? (
+          <InfoNote icon="link">
+            Khách hàng tự đặt mật khẩu. Tạo xong, hệ thống sinh một link kích hoạt dùng một lần để bạn gửi cho khách.
+          </InfoNote>
+        ) : (
+          <InfoNote>
+            Mật khẩu cần ít nhất {passwordMinLength} ký tự. Hãy gửi cho người dùng qua kênh riêng và nhắc họ đổi lại
+            trong mục Hồ sơ.
+          </InfoNote>
+        )}
       </div>
     </Modal>
   )
@@ -144,6 +215,24 @@ export function EditAccountDialog({
   const [email, setEmail] = useState(user.email)
   const [fullName, setFullName] = useState(user.fullName)
   const [status, setStatus] = useState<AuthUser['status']>(user.status)
+  const customer = isCustomer(user)
+  const [profile, setProfile] = useState<CustomerProfileInput>({
+    displayName: user.customerProfile?.displayName ?? '',
+    phone: user.customerProfile?.phone ?? '',
+  })
+  const [problem, setProblem] = useState('')
+
+  const submit = () => {
+    if (customer) {
+      const found = customerProfileProblem(profile, true)
+      if (found) {
+        setProblem(found)
+        return
+      }
+    }
+    setProblem('')
+    onSubmit({ email, fullName, status, ...(customer ? { customerProfile: profile } : {}) })
+  }
 
   return (
     <Modal
@@ -156,13 +245,14 @@ export function EditAccountDialog({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Huỷ
           </Button>
-          <Button onClick={() => onSubmit({ email, fullName, status })} disabled={busy}>
+          <Button onClick={submit} disabled={busy}>
             {busy ? 'Đang lưu…' : 'Lưu'}
           </Button>
         </>
       }
     >
-      <label className="block">
+      {problem && <Notice tone="error">{problem}</Notice>}
+      <label className="mt-3 block">
         <span className={labelClass}>Email</span>
         <input
           className={inputClass}
@@ -192,6 +282,7 @@ export function EditAccountDialog({
           <option value="DISABLED">Đã khóa</option>
         </select>
       </label>
+      {customer && <CustomerProfileFields value={profile} onChange={setProfile} />}
       <div className="mt-4">
         <InfoNote icon="lock">Khóa tài khoản sẽ thu hồi mọi phiên đăng nhập hiện có của người đó.</InfoNote>
       </div>
@@ -208,10 +299,10 @@ export function RolesDialog({
   user: AuthUser
   busy: boolean
   onClose: () => void
-  onSubmit: (roles: BackendRole[]) => void
+  onSubmit: (roles: AppRole[]) => void
 }) {
-  const current = user.roles.filter((item) => item !== 'CUSTOMER') as BackendRole[]
-  const [role, setRole] = useState<BackendRole | null>(current[0] ?? null)
+  const customer = isCustomer(user)
+  const [role, setRole] = useState<AppRole | null>(user.roles[0] ?? null)
   const [problem, setProblem] = useState('')
 
   const submit = () => {
@@ -234,15 +325,81 @@ export function RolesDialog({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu vai trò'}
-          </Button>
+          {!customer && (
+            <Button onClick={submit} disabled={busy}>
+              {busy ? 'Đang lưu…' : 'Lưu vai trò'}
+            </Button>
+          )}
         </>
       }
     >
       {problem && <Notice tone="error">{problem}</Notice>}
-      <ModalSectionLabel>Thay vai trò hiện tại</ModalSectionLabel>
-      <RolePicker name="vai-tro-thay-the" selected={role} onChange={setRole} />
+      {customer ? (
+        <InfoNote icon="lock">
+          Tài khoản khách hàng không đổi sang vai trò nhân viên được, vì phiếu và trang trại của khách gắn với tài khoản
+          này. Cần tài khoản nhân viên thì cấp tài khoản mới.
+        </InfoNote>
+      ) : (
+        <>
+          <ModalSectionLabel>Thay vai trò hiện tại</ModalSectionLabel>
+          <RolePicker
+            name="vai-tro-thay-the"
+            selected={role}
+            onChange={setRole}
+            roles={backendRoles.filter((item) => item !== 'CUSTOMER')}
+          />
+        </>
+      )}
+    </Modal>
+  )
+}
+
+// AUTH-02: link dùng một lần để khách tự đặt mật khẩu. Admin gửi link, không biết mật khẩu khách đặt.
+export function ActivationLinkDialog({
+  user,
+  link,
+  onClose,
+}: {
+  user: AuthUser
+  link: ActivationLink
+  onClose: () => void
+}) {
+  const url = activationUrl(link.token)
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+  return (
+    <Modal
+      tone="info"
+      title="Link kích hoạt cho khách hàng"
+      description={user.customerProfile?.displayName ?? user.fullName}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
+          <Button onClick={copy}>{copied ? 'Đã sao chép' : 'Sao chép link'}</Button>
+        </>
+      }
+    >
+      <label className="block">
+        <span className={labelClass}>Link gửi cho {user.email}</span>
+        <input className={inputClass} readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
+      </label>
+      <div className="mt-4">
+        <InfoNote icon="schedule">
+          Gửi link này cho khách qua Zalo, SMS hoặc email. Link chỉ dùng một lần và hết hạn lúc{' '}
+          {new Date(link.expiresAt).toLocaleString('vi-VN')}. Đóng hộp thoại này thì không xem lại được; cần thì tạo
+          link mới, link cũ sẽ hết hiệu lực.
+        </InfoNote>
+      </div>
     </Modal>
   )
 }
@@ -305,5 +462,41 @@ export function PasswordDialog({
         </InfoNote>
       </div>
     </Modal>
+  )
+}
+
+export function LockAccountDialog({
+  user,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  user: AuthUser
+  busy: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  const locking = user.status === 'ACTIVE'
+  return (
+    <Modal
+      tone={locking ? 'warning' : 'info'}
+      title={locking ? `Khóa ${user.email}?` : `Mở khóa ${user.email}?`}
+      description={
+        locking
+          ? 'Người này bị đăng xuất và không đăng nhập được nữa. Dữ liệu của tài khoản vẫn giữ nguyên.'
+          : 'Người này đăng nhập lại được bằng mật khẩu hiện có.'
+      }
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" disabled={busy} onClick={onClose}>
+            Huỷ
+          </Button>
+          <Button variant={locking ? 'danger' : 'primary'} disabled={busy} onClick={onConfirm}>
+            {locking ? 'Khóa tài khoản' : 'Mở khóa'}
+          </Button>
+        </>
+      }
+    />
   )
 }
