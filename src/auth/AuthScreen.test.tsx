@@ -45,6 +45,8 @@ describe('Chuyển hướng sau đăng nhập theo state.from', () => {
   it('quay lại /admin/vai-tro khi chưa đăng nhập mà vào thẳng đường dẫn này', async () => {
     const user = userEvent.setup()
     const router = createMemoryRouter(routes, { initialEntries: ['/admin/vai-tro'] })
+    const visited: string[] = []
+    const unsubscribe = router.subscribe((state) => visited.push(state.location.pathname))
     render(<RouterProvider router={router} />)
 
     expect(await screen.findByRole('heading', { name: 'Chào quản trị viên.' })).toBeTruthy()
@@ -56,6 +58,8 @@ describe('Chuyển hướng sau đăng nhập theo state.from', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Vai trò và quyền' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/admin/vai-tro')
+    expect(visited).not.toContain('/admin')
+    unsubscribe()
   })
 
   it('về trang chủ /admin khi đăng nhập thẳng từ /admin/dang-nhap', async () => {
@@ -76,6 +80,8 @@ describe('Chuyển hướng sau đăng nhập theo state.from', () => {
   it('quay lại /staff/drones khi chưa đăng nhập mà vào thẳng route staff này', async () => {
     const user = userEvent.setup()
     const router = createMemoryRouter(routes, { initialEntries: ['/staff/drones'] })
+    const visited: string[] = []
+    const unsubscribe = router.subscribe((state) => visited.push(state.location.pathname))
     render(<RouterProvider router={router} />)
 
     expect(await screen.findByRole('heading', { name: 'Bắt đầu ca làm việc.' })).toBeTruthy()
@@ -87,5 +93,7 @@ describe('Chuyển hướng sau đăng nhập theo state.from', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Danh sách drone' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/staff/drones')
+    expect(visited).not.toContain('/staff')
+    unsubscribe()
   })
 })
