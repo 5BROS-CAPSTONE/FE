@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { canUsePortal, hasPermission, loginPath, portalPath, staffRoles } from './model'
+import { canUsePortal, filterPermissions, hasPermission, loginPath, portalPath, staffRoles } from '@/auth/model'
+import { demoPermissionsFor } from '@/mocks/rolePermissions'
 import { makeUser } from '@/test/dom'
 
 describe('canUsePortal', () => {
@@ -39,28 +40,48 @@ describe('canUsePortal', () => {
 
 describe('hasPermission', () => {
   it('grants admins the account permissions', () => {
-    const admin = makeUser({ roles: ['ADMIN'] })
+    const admin = demoPermissionsFor(['ADMIN'])
     expect(hasPermission(admin, 'user:create')).toBe(true)
     expect(hasPermission(admin, 'user:assign-roles')).toBe(true)
   })
 
   it('keeps account management away from staff roles', () => {
-    expect(hasPermission(makeUser({ roles: ['MANAGER'] }), 'user:create')).toBe(false)
-    expect(hasPermission(makeUser({ roles: ['TECHNICIAN'] }), 'user:assign-roles')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'user:create')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'area:create')).toBe(true)
+    expect(hasPermission(demoPermissionsFor(['TECHNICIAN']), 'user:assign-roles')).toBe(false)
   })
 
   it('reads a permission from any one of several roles', () => {
-    const hybrid = makeUser({ roles: ['OPERATOR', 'TECHNICIAN'] })
+    const hybrid = demoPermissionsFor(['OPERATOR', 'TECHNICIAN'])
     expect(hasPermission(hybrid, 'drone:update')).toBe(true)
     expect(hasPermission(hybrid, 'area:create')).toBe(false)
   })
 
   it('never grants anything through the CUSTOMER role', () => {
-    expect(hasPermission(makeUser({ roles: ['CUSTOMER'] }), 'area:read')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['CUSTOMER']), 'area:read')).toBe(false)
   })
 
-  it('treats a missing user as unauthorised instead of throwing', () => {
+  it('treats missing permissions as unauthorised instead of throwing', () => {
     expect(hasPermission(undefined, 'user:read')).toBe(false)
+  })
+
+  it('checks directly against the given permission list', () => {
+    expect(hasPermission(['drone:read'], 'drone:read')).toBe(true)
+    expect(hasPermission(['drone:read'], 'drone:update')).toBe(false)
+  })
+})
+
+describe('filterPermissions', () => {
+  it('keeps known permissions, drops unknown values and removes duplicates', () => {
+    expect(filterPermissions(['user:read', 'unknown:perm', 123, null, 'drone:create', 'user:read'])).toEqual([
+      'user:read',
+      'drone:create',
+    ])
+  })
+
+  it('returns an empty list when input is not an array', () => {
+    expect(filterPermissions(undefined)).toEqual([])
+    expect(filterPermissions('user:read')).toEqual([])
   })
 })
 

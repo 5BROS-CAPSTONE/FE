@@ -61,7 +61,7 @@ export default function Sidebar({ portal, onNavigate }: { portal: Portal; onNavi
   const { session, logout } = useAuth()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
-  const navigation = navigationFor(portal, session?.user)
+  const navigation = navigationFor(portal, session)
   const signOut = async () => {
     if (loggingOut) return
     setLoggingOut(true)

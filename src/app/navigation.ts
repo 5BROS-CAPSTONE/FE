@@ -1,7 +1,7 @@
 import { adminNavigation } from '@/portals/admin/navigation'
 import { staffNavigation } from '@/portals/staff/navigation'
 import { customerNavigation } from '@/portals/customer/navigation'
-import { hasPermission, type AppRole, type AuthUser, type Permission, type Portal } from '@/auth/model'
+import { hasPermission, type AppRole, type AuthSession, type Permission, type Portal } from '@/auth/model'
 
 export interface NavLeaf {
   to: string
@@ -25,11 +25,11 @@ export const isGroup = (item: NavItem): item is NavGroup => 'children' in item
 
 export const flattenNavigation = (items: NavItem[]) => items.flatMap((item) => (isGroup(item) ? item.children : [item]))
 
-export function navigationFor(portal: Portal, user?: AuthUser): NavItem[] {
+export function navigationFor(portal: Portal, session?: Pick<AuthSession, 'user' | 'permissions'> | null): NavItem[] {
   const items = { admin: adminNavigation, staff: staffNavigation, customer: customerNavigation }[portal]
   const allowed = (item: NavLeaf) =>
-    (!item.roles || user?.roles.some((role) => item.roles!.includes(role))) &&
-    (!item.permission || hasPermission(user, item.permission))
+    (!item.roles || session?.user.roles.some((role) => item.roles!.includes(role))) &&
+    (!item.permission || hasPermission(session?.permissions, item.permission))
   return items.reduce<NavItem[]>((result, item) => {
     if (isGroup(item)) {
       const children = item.children.filter(allowed)
