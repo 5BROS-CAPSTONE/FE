@@ -3,21 +3,39 @@ export const loginPath = (portal: Portal) => (portal === 'customer' ? '/dang-nha
 export const staffRoles = ['MANAGER', 'EXPERT', 'OPERATOR', 'TECHNICIAN'] as const
 export type BackendRole = 'ADMIN' | (typeof staffRoles)[number]
 export type AppRole = BackendRole | 'CUSTOMER'
-export type Permission =
-  | 'user:read'
-  | 'user:create'
-  | 'user:update'
-  | 'user:assign-roles'
-  | 'area:read'
-  | 'area:create'
-  | 'area:update'
-  | 'uav-profile:read'
-  | 'uav-profile:create'
-  | 'uav-profile:update'
-  | 'drone:read'
-  | 'drone:create'
-  | 'drone:update'
-  | 'audit:read'
+export const allPermissions = [
+  'user:read',
+  'user:create',
+  'user:update',
+  'user:assign-roles',
+  'area:read',
+  'area:create',
+  'area:update',
+  'uav-profile:read',
+  'uav-profile:create',
+  'uav-profile:update',
+  'drone:read',
+  'drone:create',
+  'drone:update',
+  'audit:read',
+] as const
+
+export type Permission = (typeof allPermissions)[number]
+
+const permissionSet: ReadonlySet<string> = new Set(allPermissions)
+
+export function isPermission(value: unknown): value is Permission {
+  return typeof value === 'string' && permissionSet.has(value)
+}
+
+export function filterPermissions(values: unknown): Permission[] {
+  if (!Array.isArray(values)) return []
+  const unique = new Set<Permission>()
+  for (const value of values) {
+    if (isPermission(value)) unique.add(value)
+  }
+  return [...unique]
+}
 
 /** Hồ sơ khách hàng của tài khoản CUSTOMER (bảng customer_profiles); null với tài khoản nhân viên. */
 export interface CustomerProfile {
@@ -43,6 +61,7 @@ export interface AuthSession {
   accessToken: string
   expiresAt: string
   user: AuthUser
+  permissions: Permission[]
   portal: Portal
   mode: 'demo' | 'api'
 }
@@ -115,8 +134,8 @@ export function canUsePortal(user: AuthUser, portal: Portal) {
   return user.roles.some((role) => (staffRoles as readonly string[]).includes(role))
 }
 
-export function hasPermission(user: AuthUser | undefined, permission: Permission) {
-  return user?.roles.some((role) => role !== 'CUSTOMER' && rolePermissions[role]?.includes(permission)) ?? false
+export function hasPermission(permissions: readonly Permission[] | undefined, permission: Permission) {
+  return permissions?.includes(permission) ?? false
 }
 
 export function portalPath(portal: Portal, path = '') {

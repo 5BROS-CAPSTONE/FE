@@ -5,6 +5,7 @@ import { AuthContext, type AuthStore } from '@/auth/authContext'
 import { FleetContext } from '@/store/fleetContext'
 import type { FleetStore } from '@/store/fleetContext'
 import type { AuthSession, AuthUser, Portal } from '@/auth/model'
+import { demoPermissionsFor } from '@/mocks/rolePermissions'
 
 let matches = false
 const listeners = new Set<() => void>()
@@ -50,10 +51,12 @@ export function makeUser(overrides: Partial<AuthUser> = {}): AuthUser {
 }
 
 function makeSession(portal: Portal): AuthSession {
+  const user = makeUser()
   return {
     accessToken: 'test-token',
     expiresAt: '2099-01-01T00:00:00.000Z',
-    user: makeUser(),
+    user,
+    permissions: demoPermissionsFor(user.roles),
     portal,
     mode: 'demo',
   }
