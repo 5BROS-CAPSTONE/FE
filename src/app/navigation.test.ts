@@ -25,6 +25,9 @@ describe('navigationFor', () => {
     expect(paths).not.toContain('/staff/drones')
     expect(paths).not.toContain('/staff/uav-profiles')
     expect(paths).not.toContain('/staff/khu-vuc-canh-tac')
+    // Chủ ý theo quyết định của dev lead ngày 2026-12-13: các mục staff Pin, Nhiệm vụ,
+    // Lập kế hoạch, Quản lý phiếu, Dữ liệu môi trường, Báo cáo hiện chỉ lọc theo role
+    // vì BE chưa có permission tương ứng; khi BE bổ sung permission thì đổi test này.
     expect(paths).toContain('/staff/pin')
   })
 
