@@ -128,11 +128,9 @@ describe('AppLayout menu theo quyền phiên', () => {
     expect(within(nav).queryByRole('link', { name: 'Khu vực canh tác' })).toBeNull()
   })
 
-  // Ghi chú QA: adminNavigation hiện chưa gắn field `permission` cho các mục quản trị
-  // (cổng admin đang chặn ở tầng RequirePortal theo role ADMIN, và allPermissions chưa có
-  // quyền riêng cho /admin/vai-tro). Do đó test này kiểm tra hiển thị menu cho phiên admin
-  // đủ quyền; nếu sau này cần ẩn Tài khoản / Nhật ký khi thiếu user:read / audit:read thì
-  // phải bổ sung `permission` trong src/portals/admin/navigation.ts và test nhánh rỗng.
+  // Chủ ý theo quyết định của dev lead ngày 2026-12-13: cổng Admin chặn theo role ADMIN ở
+  // RequirePortal; menu và route Admin không gắn `permission` ở FE vì BE đã kiểm tra quyền
+  // trên API, nên test này không có nhánh permissions rỗng.
   it('hiện các mục Tài khoản, Vai trò và Nhật ký cho phiên admin đủ quyền', () => {
     render(
       renderWorkspace(<AppLayout portal="admin" />, {
