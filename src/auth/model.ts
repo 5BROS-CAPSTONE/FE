@@ -104,29 +104,6 @@ export const roleLabels: Record<AppRole, string> = {
   CUSTOMER: 'Khách hàng',
 }
 
-export const rolePermissions: Record<BackendRole, Permission[]> = {
-  ADMIN: [
-    'user:read',
-    'user:create',
-    'user:update',
-    'user:assign-roles',
-    'area:read',
-    'area:create',
-    'area:update',
-    'uav-profile:read',
-    'uav-profile:create',
-    'uav-profile:update',
-    'drone:read',
-    'drone:create',
-    'drone:update',
-    'audit:read',
-  ],
-  MANAGER: ['area:read', 'area:create', 'area:update', 'uav-profile:read', 'drone:read'],
-  EXPERT: ['uav-profile:read', 'uav-profile:create', 'uav-profile:update'],
-  OPERATOR: [],
-  TECHNICIAN: ['uav-profile:read', 'drone:read', 'drone:create', 'drone:update'],
-}
-
 export function canUsePortal(user: AuthUser, portal: Portal) {
   if (user.status !== 'ACTIVE') return false
   if (portal === 'admin') return user.roles.includes('ADMIN')

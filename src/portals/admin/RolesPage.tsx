@@ -1,17 +1,13 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useAuth } from '@/auth/authContext'
-import { ApiError, apiRequest, errorMessage } from '@/auth/api'
-import { roleLabels, rolePermissions, type AppRole, type BackendRole } from '@/auth/model'
+import { ApiError, errorMessage } from '@/auth/api'
+import { roleLabels } from '@/auth/model'
 import { Notice, PageIntro, Panel, tableClass, tdClass, thClass } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
+import { listRoles, type RoleRecord } from './accountsApi'
 import { actionText, resourceLabels, roleDescriptions } from './roleInfo'
 
-interface RoleRecord {
-  name: AppRole
-  label: string
-  permissions: string[]
-}
 export default function RolesPage() {
   const { session, expire } = useAuth()
   const [roles, setRoles] = useState<RoleRecord[]>([])
@@ -19,25 +15,14 @@ export default function RolesPage() {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const token = session?.accessToken
-  const mode = session?.mode
+  const mode = session?.mode ?? 'demo'
   useEffect(() => {
     let active = true
     const load = async () => {
       setLoading(true)
       setError('')
       try {
-        const next =
-          mode === 'demo'
-            ? [
-                ...(Object.keys(rolePermissions) as BackendRole[]).map((name) => ({
-                  name,
-                  label: roleLabels[name],
-                  permissions: rolePermissions[name],
-                })),
-                // Khách hàng không có quyền nội bộ; quyền sở hữu dữ liệu được kiểm theo từng API.
-                { name: 'CUSTOMER' as const, label: roleLabels.CUSTOMER, permissions: [] },
-              ]
-            : await apiRequest<RoleRecord[]>('/roles', token)
+        const next = await listRoles(mode, token)
         if (active) setRoles(next)
       } catch (failure) {
         if (active) {
