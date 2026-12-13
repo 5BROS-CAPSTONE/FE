@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { allPermissions } from '@/auth/model'
 import AppLayout from './AppLayout'
 import { installMatchMedia, renderWorkspace, setDesktop } from '@/test/dom'
 
@@ -83,5 +84,83 @@ describe('AppLayout drawer', () => {
 
     expect(isClosed()).toBe(true)
     expect(overlay()).toBeNull()
+  })
+})
+
+describe('AppLayout menu theo quyền phiên', () => {
+  beforeEach(() => installMatchMedia(true))
+
+  it('ẩn mục cần drone:read khi phiên mang vai trò TECHNICIAN nhưng quyền từ BE rỗng', () => {
+    render(
+      renderWorkspace(<AppLayout portal="staff" />, {
+        portal: 'staff',
+        route: '/staff',
+        mode: 'api',
+        user: { roles: ['TECHNICIAN'] },
+        permissions: [],
+      }),
+    )
+
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).queryByRole('link', { name: 'Danh sách drone' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'UAV Profile' })).toBeNull()
+    expect(within(nav).queryByRole('button', { name: 'Đội drone' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Khu vực canh tác' })).toBeNull()
+    expect(within(nav).getByRole('link', { name: 'Tổng quan' })).toBeTruthy()
+    expect(within(nav).getByRole('link', { name: 'Pin' })).toBeTruthy()
+  })
+
+  it('hiện mục Đội drone và Danh sách drone khi phiên có quyền drone:read', () => {
+    render(
+      renderWorkspace(<AppLayout portal="staff" />, {
+        portal: 'staff',
+        route: '/staff',
+        mode: 'api',
+        user: { roles: ['OPERATOR'] },
+        permissions: ['drone:read'],
+      }),
+    )
+
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).getByRole('button', { name: 'Đội drone' })).toBeTruthy()
+    expect(within(nav).getByRole('link', { name: 'Danh sách drone' }).getAttribute('href')).toBe('/staff/drones')
+    expect(within(nav).queryByRole('link', { name: 'UAV Profile' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Khu vực canh tác' })).toBeNull()
+  })
+
+  it('hiện các mục Tài khoản, Vai trò và Nhật ký cho phiên admin đủ quyền', () => {
+    render(
+      renderWorkspace(<AppLayout portal="admin" />, {
+        portal: 'admin',
+        route: '/admin',
+        mode: 'api',
+        user: { roles: ['ADMIN'] },
+        permissions: [...allPermissions],
+      }),
+    )
+
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).getByRole('button', { name: 'Người dùng' })).toBeTruthy()
+    expect(within(nav).getByRole('link', { name: 'Tài khoản' }).getAttribute('href')).toBe('/admin/tai-khoan')
+    expect(within(nav).getByRole('link', { name: 'Vai trò và quyền' }).getAttribute('href')).toBe('/admin/vai-tro')
+    expect(within(nav).getByRole('link', { name: 'Nhật ký thao tác' }).getAttribute('href')).toBe('/admin/nhat-ky')
+  })
+
+  it('ẩn toàn bộ mục cần quyền hoặc vai trò khi chưa đăng nhập', () => {
+    render(
+      renderWorkspace(<AppLayout portal="staff" />, {
+        portal: 'staff',
+        route: '/staff',
+        session: null,
+      }),
+    )
+
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).getByRole('link', { name: 'Tổng quan' })).toBeTruthy()
+    expect(within(nav).getByRole('link', { name: 'Hồ sơ của tôi' })).toBeTruthy()
+    expect(within(nav).queryByRole('button', { name: 'Đội drone' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Danh sách drone' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Khu vực canh tác' })).toBeNull()
+    expect(within(nav).queryByRole('link', { name: 'Pin' })).toBeNull()
   })
 })

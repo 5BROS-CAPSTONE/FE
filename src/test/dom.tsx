@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { AuthContext, type AuthStore } from '@/auth/authContext'
 import { FleetContext } from '@/store/fleetContext'
 import type { FleetStore } from '@/store/fleetContext'
-import type { AuthSession, AuthUser, Portal } from '@/auth/model'
+import { hasPermission, type AuthSession, type AuthUser, type Permission, type Portal } from '@/auth/model'
 import { demoPermissionsFor } from '@/mocks/rolePermissions'
 
 let matches = false
@@ -50,16 +50,29 @@ export function makeUser(overrides: Partial<AuthUser> = {}): AuthUser {
   }
 }
 
-function makeSession(portal: Portal): AuthSession {
-  const user = makeUser()
+export interface SessionOverrides {
+  user?: Partial<AuthUser>
+  permissions?: Permission[]
+  mode?: 'demo' | 'api'
+}
+
+export function makeSession(portal: Portal, overrides: SessionOverrides = {}): AuthSession {
+  const user = makeUser(overrides.user)
   return {
     accessToken: 'test-token',
     expiresAt: '2099-01-01T00:00:00.000Z',
     user,
-    permissions: demoPermissionsFor(user.roles),
+    permissions: overrides.permissions ?? demoPermissionsFor(user.roles),
     portal,
-    mode: 'demo',
+    mode: overrides.mode ?? 'demo',
   }
+}
+
+export interface RenderWorkspaceOptions extends SessionOverrides {
+  portal?: Portal
+  route?: string
+  session?: AuthSession | null
+  loading?: boolean
 }
 
 /**
@@ -67,16 +80,28 @@ function makeSession(portal: Portal): AuthSession {
  * Only the fields under test are real; the rest of each store stays absent on
  * purpose, so a component quietly growing a new dependency fails loudly here.
  */
-export function renderWorkspace(ui: ReactNode, { portal = 'admin' as Portal, route = '/admin' } = {}) {
+export function renderWorkspace(
+  ui: ReactNode,
+  {
+    portal = 'admin' as Portal,
+    route = `/${portal}`,
+    session,
+    user,
+    permissions,
+    mode,
+    loading = false,
+  }: RenderWorkspaceOptions = {},
+) {
+  const resolvedSession = session !== undefined ? session : makeSession(portal, { user, permissions, mode })
   const auth = {
     portal,
-    session: makeSession(portal),
-    loading: false,
+    session: resolvedSession,
+    loading,
     notice: '',
-    login: async () => makeSession(portal),
+    login: async () => resolvedSession ?? makeSession(portal),
     logout: async () => {},
     expire: () => {},
-    can: () => true,
+    can: (permission: Permission) => hasPermission(resolvedSession?.permissions, permission),
   } satisfies AuthStore
 
   const fleet = { toast: null } as unknown as FleetStore
