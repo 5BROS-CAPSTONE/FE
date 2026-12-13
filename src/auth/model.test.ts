@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { canUsePortal, filterPermissions, hasPermission, loginPath, portalPath, staffRoles } from '@/auth/model'
+import {
+  canUsePortal,
+  filterPermissions,
+  hasPermission,
+  loginPath,
+  portalPath,
+  returnPathAfterLogin,
+  staffRoles,
+} from '@/auth/model'
 import { demoPermissionsFor } from '@/mocks/rolePermissions'
 import { makeUser } from '@/test/dom'
 
@@ -108,5 +116,38 @@ describe('portalPath', () => {
 
   it('still prefixes a path that merely starts with similar letters', () => {
     expect(portalPath('staff', '/administration')).toBe('/staff/administration')
+  })
+})
+
+describe('returnPathAfterLogin', () => {
+  it('giữ nguyên đường dẫn hợp lệ thuộc cùng cổng', () => {
+    expect(returnPathAfterLogin('/admin/vai-tro', 'admin')).toBe('/admin/vai-tro')
+    expect(returnPathAfterLogin('/admin/vai-tro?tab=1', 'admin')).toBe('/admin/vai-tro?tab=1')
+    expect(returnPathAfterLogin('/admin', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/staff/drones', 'staff')).toBe('/staff/drones')
+    expect(returnPathAfterLogin('/customer/quan-ly-phieu', 'customer')).toBe('/customer/quan-ly-phieu')
+  })
+
+  it('về trang chủ cổng khi from thuộc cổng khác hoặc trùng tiền tố giả', () => {
+    expect(returnPathAfterLogin('/staff/drones', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/admin/vai-tro', 'staff')).toBe('/staff')
+    expect(returnPathAfterLogin('/administration', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('https://evil.example/admin/vai-tro', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('//evil.example/admin', 'admin')).toBe('/admin')
+  })
+
+  it('về trang chủ cổng khi from là trang đăng nhập của cổng đó', () => {
+    expect(returnPathAfterLogin('/admin/dang-nhap', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/admin/dang-nhap?next=1', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/staff/dang-nhap', 'staff')).toBe('/staff')
+    expect(returnPathAfterLogin('/dang-nhap', 'customer')).toBe('/customer')
+  })
+
+  it('về trang chủ cổng khi from là undefined hoặc không phải chuỗi', () => {
+    expect(returnPathAfterLogin(undefined, 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin(null, 'staff')).toBe('/staff')
+    expect(returnPathAfterLogin(123, 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin({ pathname: '/admin/vai-tro' }, 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin(true, 'customer')).toBe('/customer')
   })
 })

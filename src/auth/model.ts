@@ -119,3 +119,14 @@ export function portalPath(portal: Portal, path = '') {
   if (/^\/(admin|staff|customer|dang-nhap)(\/|\?|$)/.test(path)) return path
   return `/${portal}${path.startsWith('/') ? path : `/${path}`}`
 }
+
+export function returnPathAfterLogin(from: unknown, portal: Portal): string {
+  const home = `/${portal}`
+  if (typeof from !== 'string') return home
+  const login = loginPath(portal)
+  if (from === login || from.startsWith(`${login}?`) || from.startsWith(`${login}#`) || from.startsWith(`${login}/`)) {
+    return home
+  }
+  if (from === home || from.startsWith(`${home}/`)) return from
+  return home
+}
