@@ -1,6 +1,7 @@
 import { apiRequest } from '@/auth/api'
 import { demoAccounts } from '@/auth/demoAccounts'
-import { staffRoles, type AppRole, type AuthUser, type CustomerProfile } from '@/auth/model'
+import { roleLabels, staffRoles, type AppRole, type AuthUser, type CustomerProfile } from '@/auth/model'
+import { demoPermissionsFor } from '@/mocks/rolePermissions'
 
 /** Sáu vai trò backend nhận, đúng thứ tự hiển thị. Mỗi tài khoản giữ đúng một vai trò. */
 export const backendRoles: AppRole[] = ['ADMIN', ...staffRoles, 'CUSTOMER']
@@ -243,6 +244,24 @@ export async function resetAccountPassword(
 ): Promise<AuthUser> {
   if (mode === 'demo') return demoReplace(id, {})
   return apiRequest<AuthUser>(`/users/${id}/password`, token, { method: 'PUT', body: JSON.stringify({ password }) })
+}
+
+export interface RoleRecord {
+  name: AppRole
+  label: string
+  permissions: string[]
+}
+
+/** Danh sách vai trò và quyền kèm theo; chế độ demo dựng từ src/mocks, chế độ api lấy từ GET /roles. */
+export async function listRoles(mode: string, token: string | undefined): Promise<RoleRecord[]> {
+  if (mode === 'demo') {
+    return backendRoles.map((name) => ({
+      name,
+      label: roleLabels[name],
+      permissions: demoPermissionsFor([name]),
+    }))
+  }
+  return apiRequest<RoleRecord[]>('/roles', token)
 }
 
 /** Xem một tài khoản (S5.2.3). */
