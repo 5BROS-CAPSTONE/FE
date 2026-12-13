@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { allPermissions } from '@/auth/model'
 import { flattenNavigation, isGroup, navigationFor } from '@/app/navigation'
 import { makeUser } from '@/test/dom'
 
@@ -29,14 +28,16 @@ describe('navigationFor', () => {
     expect(paths).toContain('/staff/pin')
   })
 
-  it('trả về các mục Tài khoản, Vai trò và quyền, Nhật ký thao tác cho phiên ADMIN đủ quyền', () => {
-    const admin = makeUser({ roles: ['ADMIN'] })
-    const items = flattenNavigation(navigationFor('admin', { user: admin, permissions: [...allPermissions] }))
-    const labels = items.map((item) => item.label)
+  it('hiện nhóm Đội drone chỉ với Danh sách drone khi phiên OPERATOR có quyền drone:read từ BE', () => {
+    const operator = makeUser({ roles: ['OPERATOR'] })
+    const tree = navigationFor('staff', { user: operator, permissions: ['drone:read'] })
+    const paths = flattenNavigation(tree).map((item) => item.to)
+    const groups = tree.filter(isGroup).map((group) => group.label)
 
-    expect(labels).toContain('Tài khoản')
-    expect(labels).toContain('Vai trò và quyền')
-    expect(labels).toContain('Nhật ký thao tác')
+    expect(groups).toContain('Đội drone')
+    expect(paths).toContain('/staff/drones')
+    expect(paths).not.toContain('/staff/uav-profiles')
+    expect(paths).not.toContain('/staff/khu-vuc-canh-tac')
   })
 
   it('ẩn toàn bộ mục cần permission hoặc roles khi chưa có phiên', () => {

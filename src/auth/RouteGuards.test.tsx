@@ -1,8 +1,31 @@
+import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
-import { Route, Routes, useLocation } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { Route, Routes, useLocation, useRoutes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PortalRedirect, RequireAccess, RequirePortal } from '@/auth/RouteGuards'
-import { renderWorkspace } from '@/test/dom'
+import { staffRoute } from '@/portals/staff/routes'
+import { FleetProvider } from '@/store/FleetProvider'
+import { installMatchMedia, renderWorkspace, type RenderWorkspaceOptions } from '@/test/dom'
+
+// GSAP cần layout thật; jsdom không có nên bỏ qua hiệu ứng chuyển trang khi dựng staffRoute thật.
+vi.mock('@/motion/PageTransition', () => ({
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}))
+
+function StaffRouter() {
+  return useRoutes([staffRoute])
+}
+
+function renderStaffRoute(options: RenderWorkspaceOptions) {
+  return render(
+    renderWorkspace(
+      <FleetProvider>
+        <StaffRouter />
+      </FleetProvider>,
+      { portal: 'staff', mode: 'api', ...options },
+    ),
+  )
+}
 
 function LocationProbe({ heading }: { heading: string }) {
   const location = useLocation()
@@ -296,5 +319,72 @@ describe('PortalRedirect', () => {
 
     expect(screen.getByRole('heading', { name: 'Trang drone nhân viên' })).toBeTruthy()
     expect(screen.getByLabelText('Đường dẫn hiện tại').textContent).toBe('/staff/drones?page=2#top')
+  })
+})
+
+describe('staffRoute với RequireAccess thật', () => {
+  beforeEach(() => installMatchMedia(true))
+
+  it('chặn /staff/drones khi phiên mang role TECHNICIAN nhưng permissions BE rỗng', () => {
+    renderStaffRoute({
+      route: '/staff/drones',
+      user: { roles: ['TECHNICIAN'] },
+      permissions: [],
+    })
+
+    expect(screen.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Danh sách drone' })).toBeNull()
+  })
+
+  it('cho phép vào /staff/drones khi phiên có quyền drone:read từ BE', () => {
+    renderStaffRoute({
+      route: '/staff/drones',
+      user: { roles: ['OPERATOR'] },
+      permissions: ['drone:read'],
+    })
+
+    expect(screen.getByRole('heading', { name: 'Danh sách drone' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Thêm drone' })).toBeNull()
+  })
+
+  it('chặn /staff/drones/new khi phiên chỉ có drone:read mà thiếu drone:update', () => {
+    renderStaffRoute({
+      route: '/staff/drones/new',
+      user: { roles: ['TECHNICIAN'] },
+      permissions: ['drone:read'],
+    })
+
+    expect(screen.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeTruthy()
+  })
+
+  it('chặn /staff/uav-profiles khi phiên thiếu quyền uav-profile:read', () => {
+    renderStaffRoute({
+      route: '/staff/uav-profiles',
+      user: { roles: ['TECHNICIAN'] },
+      permissions: ['drone:read'],
+    })
+
+    expect(screen.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeTruthy()
+  })
+
+  it('chặn /staff/khu-vuc-canh-tac khi phiên MANAGER nhưng thiếu quyền area:read', () => {
+    renderStaffRoute({
+      route: '/staff/khu-vuc-canh-tac',
+      user: { roles: ['MANAGER'] },
+      permissions: [],
+    })
+
+    expect(screen.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeTruthy()
+  })
+
+  it('chặn /staff/quan-ly-phieu khi phiên không mang vai trò MANAGER', () => {
+    renderStaffRoute({
+      route: '/staff/quan-ly-phieu',
+      user: { roles: ['TECHNICIAN'] },
+      permissions: ['drone:read', 'area:read'],
+    })
+
+    expect(screen.getByRole('heading', { name: 'Bạn không có quyền truy cập' })).toBeTruthy()
   })
 })
