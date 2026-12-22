@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/auth/api'
+import { demoPermissionsFor } from '@/mocks/rolePermissions'
 import {
   activationUrl,
   assignRoles,
@@ -6,6 +8,7 @@ import {
   createAccount,
   customerProfileProblem,
   listAccounts,
+  listRoles,
   newAccountProblem,
   passwordMaxBytes,
   passwordMinLength,
@@ -197,5 +200,62 @@ describe('chế độ demo', () => {
     expect(disabled.items.map((user) => user.id)).toContain(created.id)
     const active = await listAccounts('demo', undefined, { search: '', status: 'ACTIVE', page: 0, size: 20 })
     expect(active.items.map((user) => user.id)).not.toContain(created.id)
+  })
+})
+
+describe('listRoles', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('chế độ demo dựng đủ 6 vai trò với quyền lấy từ src/mocks và không gọi fetch', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const roles = await listRoles('demo', undefined)
+    expect(roles.map((role) => role.name)).toEqual(backendRoles)
+    for (const role of roles) {
+      expect(role.permissions).toEqual(demoPermissionsFor([role.name]))
+    }
+    expect(roles.find((role) => role.name === 'CUSTOMER')?.permissions).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('chế độ api gọi GET /roles kèm Bearer token và trả về đúng dữ liệu máy chủ', async () => {
+    const serverRoles = [
+      { name: 'ADMIN', label: 'Quản trị hệ thống', permissions: ['user:read', 'user:assign-roles'] },
+      { name: 'TECHNICIAN', label: 'Kỹ thuật viên bảo trì', permissions: ['drone:read'] },
+    ]
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify(serverRoles), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const roles = await listRoles('api', 'tok-admin')
+    expect(roles).toEqual(serverRoles)
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/roles$/),
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer tok-admin' }),
+      }),
+    )
+  })
+
+  it('chế độ api ném ApiError kèm mã lỗi khi GET /roles thất bại', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ detail: 'Máy chủ đang bận.' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(listRoles('api', 'tok-admin')).rejects.toThrow(ApiError)
+    await expect(listRoles('api', 'tok-admin')).rejects.toMatchObject({ status: 500, message: 'Máy chủ đang bận.' })
   })
 })

@@ -20,7 +20,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data)
   const { session } = useAuth()
   const role: Role = session?.portal === 'customer' ? 'customer' : 'manager'
-  const customerId = session?.user.customerId ?? ''
+  const customerId = session?.user.customerId ?? session?.user.id ?? ''
   const actor = session?.user.fullName ?? ''
 
   useEffect(() => {

@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
-import { useAuth } from './authContext'
-import { authMode, errorMessage } from './api'
-import { demoAccounts, demoPassword } from './demoAccounts'
-import { canUsePortal, roleLabels, type Portal } from './model'
+import { useAuth } from '@/auth/authContext'
+import { authMode, errorMessage } from '@/auth/api'
+import { demoAccounts, demoPassword } from '@/auth/demoAccounts'
+import { canUsePortal, returnPathAfterLogin, roleLabels, type Portal } from '@/auth/model'
 
 export default function LoginForm({ portal }: { portal: Portal }) {
   const { notice, login } = useAuth()
@@ -26,10 +26,8 @@ export default function LoginForm({ portal }: { portal: Portal }) {
     setError('')
     try {
       const next = await login(email, password, portal)
-      const from = (location.state as { from?: string } | null)?.from
-      navigate(from?.startsWith(`/${next.portal}/`) || from === `/${next.portal}` ? from : `/${next.portal}`, {
-        replace: true,
-      })
+      const from = (location.state as { from?: unknown } | null)?.from
+      navigate(returnPathAfterLogin(from, next.portal), { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

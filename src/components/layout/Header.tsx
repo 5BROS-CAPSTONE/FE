@@ -8,7 +8,7 @@ import { roleLabels, type Portal } from '@/auth/model'
 function HeaderCrumbs({ portal }: { portal: Portal }) {
   const { pathname } = useLocation()
   const { session } = useAuth()
-  const trail = findNavTrail(pathname, navigationFor(portal, session?.user))
+  const trail = findNavTrail(pathname, navigationFor(portal, session))
   if (!trail) return null
   return (
     <div className="hidden items-center gap-space-sm font-label-lg text-label-lg text-on-surface-variant sm:flex">

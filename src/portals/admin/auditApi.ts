@@ -9,6 +9,9 @@ export interface AuditRecord {
   actorId: string | null
   actorEmail: string | null
   actorName: string | null
+  /** Vai trò lúc thao tác; trống với dòng ghi trước khi BE lưu trường này. */
+  actorRole?: AppRole | null
+  /** Vai trò hiện tại của tài khoản. */
   actorRoles: AppRole[]
   entityType: string
   entityKey: string
@@ -26,10 +29,30 @@ export interface AuditFilter {
   /** Ngày theo giờ máy, dạng YYYY-MM-DD; rỗng là không lọc. */
   from: string
   to: string
+  /** Vai trò lúc thao tác. */
+  actorRole?: AppRole | ''
   actorId?: string
   /** Việc tài khoản này làm và việc người khác làm trên tài khoản này. */
   involving?: string
 }
+
+/** Loại đối tượng người chỉ có quyền audit:read-operations xem được; khớp AuditCodes.Entity.OPERATIONS bên BE. */
+export const operationEntityTypes = ['FARM', 'FIELD', 'UAV_PROFILE', 'DRONE', 'TICKET']
+
+/** Hành động chỉ xảy ra trên tài khoản, nên không đưa vào bộ lọc của người chỉ xem phần nghiệp vụ. */
+export const accountActionCodes = [
+  'ACCESS_DENIED',
+  'LOGIN',
+  'LOGIN_FAILED',
+  'LOGOUT',
+  'CHANGE_PASSWORD',
+  'ACTIVATE_ACCOUNT',
+  'LOCK',
+  'UNLOCK',
+  'ASSIGN_ROLES',
+  'RESET_PASSWORD',
+  'ISSUE_ACTIVATION_LINK',
+]
 
 export interface AuditPage {
   items: AuditRecord[]
@@ -37,7 +60,14 @@ export interface AuditPage {
   totalPages: number
 }
 
-export const emptyAuditFilter: AuditFilter = { search: '', entityType: '', actionCode: '', from: '', to: '' }
+export const emptyAuditFilter: AuditFilter = {
+  search: '',
+  entityType: '',
+  actionCode: '',
+  from: '',
+  to: '',
+  actorRole: '',
+}
 
 /** Nhãn loại đối tượng: mã của BE cộng mã của các màn cấu hình còn chạy dữ liệu tạm. */
 export const auditEntityLabels: Record<string, string> = {
@@ -48,6 +78,7 @@ export const auditEntityLabels: Record<string, string> = {
   UAV_PROFILE: 'UAV Profile',
   DRONE: 'Drone',
   TICKET: 'Phiếu yêu cầu',
+  API: 'Chức năng bị từ chối',
   ...entityTypeLabels,
 }
 
@@ -55,6 +86,7 @@ export const auditActionLabels: Record<string, string> = {
   LOGIN: 'Đăng nhập',
   LOGIN_FAILED: 'Đăng nhập thất bại',
   LOGOUT: 'Đăng xuất',
+  ACCESS_DENIED: 'Bị từ chối quyền',
   CHANGE_PASSWORD: 'Tự đổi mật khẩu',
   ACTIVATE_ACCOUNT: 'Kích hoạt tài khoản',
   LOCK: 'Khóa',
@@ -64,6 +96,24 @@ export const auditActionLabels: Record<string, string> = {
   ISSUE_ACTIVATION_LINK: 'Cấp link kích hoạt',
   REPLACE_BOUNDARY: 'Thay ranh giới',
   MIGRATE_MISSION_FIELDS: 'Chuyển dữ liệu phiếu',
+  SUBMIT: 'Gửi phiếu',
+  START_REVIEW: 'Bắt đầu xem xét',
+  REQUEST_INFORMATION: 'Yêu cầu bổ sung thông tin',
+  PROVIDE_INFORMATION: 'Bổ sung thông tin',
+  ACCEPT: 'Tiếp nhận phiếu',
+  REJECT: 'Từ chối phiếu',
+  ASSIGN: 'Giao phiếu',
+  PROPOSE_CHANGE: 'Đề xuất thay đổi',
+  ACCEPT_CHANGE: 'Đồng ý thay đổi',
+  REQUEST_CHANGES: 'Yêu cầu chỉnh lại đề xuất',
+  RESOLVE: 'Trả kết quả',
+  CLOSE: 'Đóng phiếu',
+  REOPEN: 'Mở lại phiếu',
+  START_REWORK: 'Bắt đầu làm lại',
+  CANCEL: 'Hủy phiếu',
+  COMMENT: 'Bình luận',
+  UPLOAD_DOCUMENT: 'Tải tài liệu lên',
+  REMOVE_DOCUMENT: 'Gỡ tài liệu',
   ...actionLabels,
 }
 
@@ -71,6 +121,13 @@ export const auditActionLabels: Record<string, string> = {
 export const auditReasonLabels: Record<string, string> = {
   BAD_CREDENTIALS: 'Sai email hoặc mật khẩu',
   ACCOUNT_DISABLED: 'Tài khoản đã bị khóa',
+  ACCESS_DENIED: 'Vai trò không có quyền này',
+  TICKET_NOT_ASSIGNED: 'Phiếu không được giao cho người này',
+  TICKET_ACCESS_DENIED: 'Không có quyền trên phiếu này',
+  TICKET_NOT_OWNED: 'Phiếu không thuộc khách hàng này',
+  RECORD_NOT_ASSIGNED: 'Lượt bay không được phân công cho người này',
+  BOOTSTRAP_ADMIN: 'Hệ thống tạo tài khoản quản trị đầu tiên',
+  TOO_MANY_LOGIN_ATTEMPTS: 'Tạm chặn vì sai mật khẩu quá nhiều lần',
 }
 
 /** Nhãn cho các trường trong bảng so sánh trước/sau. */
@@ -95,6 +152,16 @@ export const auditFieldLabels: Record<string, string> = {
   areaSource: 'Nguồn diện tích',
   expiresAt: 'Hết hạn lúc',
   version: 'Phiên bản',
+  code: 'Mã phiếu',
+  kind: 'Loại phiếu',
+  assignedManagerId: 'Quản lý phụ trách',
+  currentAssigneeId: 'Người đang xử lý',
+  resolutionOutcome: 'Kết quả xử lý',
+  savedField: 'Có lưu thông tin cánh đồng',
+  savedMission: 'Có lưu yêu cầu nhiệm vụ',
+  commentId: 'Mã bình luận',
+  attachmentId: 'Mã tài liệu',
+  sizeBytes: 'Dung lượng (byte)',
 }
 
 export const actionLabel = (code: string) => auditActionLabels[code] ?? code
@@ -109,6 +176,12 @@ export function actorLabel(record: Pick<AuditRecord, 'actorName' | 'actorEmail' 
 }
 
 export const actorRoleLabel = (roles: AppRole[]) => roles.map((role) => roleLabels[role] ?? role).join(', ')
+
+/** Vai trò lúc thao tác; dòng cũ không lưu thì nói rõ đang hiện vai trò hiện tại. */
+export function recordRoleLabel(record: Pick<AuditRecord, 'actorRole' | 'actorRoles'>) {
+  if (record.actorRole) return actorRoleLabel([record.actorRole])
+  return record.actorRoles.length ? `${actorRoleLabel(record.actorRoles)} (vai trò hiện tại)` : ''
+}
 
 /** Các trường đổi giữa before và after; sự kiện chỉ có after (tạo mới) thì liệt kê hết. */
 export function recordChanges(record: Pick<AuditRecord, 'before' | 'after'>) {
@@ -158,6 +231,7 @@ export async function listAuditRecords(
   if (filter.actionCode) params.set('actionCode', filter.actionCode)
   if (filter.from) params.set('from', dayBoundary(filter.from, 'start'))
   if (filter.to) params.set('to', dayBoundary(filter.to, 'end'))
+  if (filter.actorRole) params.set('actorRole', filter.actorRole)
   if (filter.actorId) params.set('actorId', filter.actorId)
   if (filter.involving) params.set('involving', filter.involving)
   return apiRequest<AuditPage>(`/audit-events?${params}`, token)

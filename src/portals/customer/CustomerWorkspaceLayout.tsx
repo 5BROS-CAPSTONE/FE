@@ -54,7 +54,10 @@ export default function CustomerWorkspaceLayout() {
       </header>
       <main className="customer-main">
         <div className="workspace-demo-note">
-          <span>Bản trải nghiệm</span>Dữ liệu canh tác và phiếu yêu cầu hiện là dữ liệu demo.
+          <span>Bản trải nghiệm</span>
+          {session?.mode === 'api'
+            ? 'Tài khoản của bạn là thật. Khu vực canh tác và phiếu yêu cầu mới lưu thử trên trình duyệt này, chưa gửi tới đội vận hành.'
+            : 'Dữ liệu canh tác và phiếu yêu cầu hiện là dữ liệu demo.'}
         </div>
         <PageTransition>
           <Outlet />

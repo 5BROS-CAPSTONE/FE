@@ -2,15 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
-import {
-  canUsePortal,
-  portalInfo,
-  roleLabels,
-  rolePermissions,
-  type AppRole,
-  type AuthUser,
-  type Portal,
-} from '@/auth/model'
+import { canUsePortal, portalInfo, roleLabels, type AppRole, type AuthUser, type Portal } from '@/auth/model'
 import { Notice, Panel } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
@@ -27,11 +19,13 @@ import {
   getAccount,
   isCustomer,
   issueActivationLink,
+  listRoles,
   resetAccountPassword,
   updateAccount,
   updateCustomerProfile,
   type AccountEdit,
   type ActivationLink,
+  type RoleRecord,
 } from './accountsApi'
 import { formatDateTime, formatRelative, initials } from './adminHelpers'
 import { groupPermissions, roleDescriptions } from './roleInfo'
@@ -66,7 +60,31 @@ export default function AccountDetailPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [rolesState, setRolesState] = useState<{ roles: RoleRecord[]; loading: boolean; error: string }>({
+    roles: [],
+    loading: true,
+    error: '',
+  })
   const now = useNow(60_000)
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      setRolesState((current) => ({ ...current, loading: true, error: '' }))
+      try {
+        const roles = await listRoles(mode, token)
+        if (active) setRolesState({ roles, loading: false, error: '' })
+      } catch (failure) {
+        if (!active) return
+        if (failure instanceof ApiError && failure.status === 401) expire()
+        else setRolesState({ roles: [], loading: false, error: errorMessage(failure) })
+      }
+    }
+    void load()
+    return () => {
+      active = false
+    }
+  }, [mode, token, reload, expire])
 
   useEffect(() => {
     let active = true
@@ -139,7 +157,8 @@ export default function AccountDetailPage() {
   const self = user.id === session?.user.id
   const active = user.status === 'ACTIVE'
   const role = user.roles[0] as AppRole | undefined
-  const permissions = role && role !== 'CUSTOMER' ? rolePermissions[role] : []
+  const roleRecord = role ? rolesState.roles.find((item) => item.name === role) : undefined
+  const permissions = roleRecord?.permissions ?? []
 
   const copyId = async () => {
     try {
@@ -285,10 +304,19 @@ export default function AccountDetailPage() {
       </div>
 
       <div className="mb-5 grid gap-5 xl:grid-cols-[3fr_2fr]">
-        <Panel title="Quyền theo vai trò" aside={role ? `${permissions.length} quyền` : undefined}>
+        <Panel
+          title="Quyền theo vai trò"
+          aside={role && !rolesState.loading && !rolesState.error ? `${permissions.length} quyền` : undefined}
+        >
           <div className="p-5">
             {role && <p className="mb-4 text-sm text-on-surface-variant">{roleDescriptions[role]}</p>}
-            {permissions.length ? (
+            {rolesState.error ? (
+              <Notice tone="error">{rolesState.error}</Notice>
+            ) : rolesState.loading ? (
+              <p role="status" className="text-sm text-on-surface-variant">
+                Đang tải quyền theo vai trò…
+              </p>
+            ) : permissions.length ? (
               <dl className="space-y-3">
                 {groupPermissions(permissions).map((group) => (
                   <div key={group.resource} className="grid gap-2 sm:grid-cols-[10rem_1fr] sm:items-center">
@@ -386,13 +414,14 @@ export default function AccountDetailPage() {
           user={user}
           busy={busy}
           onClose={() => setDialog(null)}
-          onConfirm={() =>
+          onConfirm={(reason) =>
             run(
               async () =>
                 void (await updateAccount(mode, token, user.id, {
                   email: user.email,
                   fullName: user.fullName,
                   status: active ? 'DISABLED' : 'ACTIVE',
+                  reason,
                 })),
               active ? `Đã khóa ${user.email}.` : `Đã mở khóa ${user.email}.`,
             )

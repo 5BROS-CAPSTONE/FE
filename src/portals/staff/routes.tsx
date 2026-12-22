@@ -5,6 +5,7 @@ import ProfilePage from '@/auth/ProfilePage'
 import { droneRoutes } from '@/features/drones/routes'
 import { operationsRoutes } from '@/features/operations/routes'
 import { uavProfileRoutes } from '@/features/uav-profiles/routes'
+import AuditLogPage from '@/portals/admin/AuditLogPage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import StaffLayout from './StaffLayout'
@@ -12,7 +13,7 @@ import StaffHomePage from './StaffHomePage'
 import { staffNavigation } from './navigation'
 
 const isForm = (route: RouteObject) => route.path?.endsWith('/new') || route.path?.endsWith('/edit')
-const implemented = new Set(['uav-profiles', 'drones', 'khu-vuc-canh-tac', 'quan-ly-phieu', 'ho-so'])
+const implemented = new Set(['uav-profiles', 'drones', 'khu-vuc-canh-tac', 'quan-ly-phieu', 'nhat-ky', 'ho-so'])
 const placeholders: RouteObject[] = flattenNavigation(staffNavigation)
   .filter((item) => !item.exact && !implemented.has(item.to.split('/')[2]))
   .map((item) => ({
@@ -46,6 +47,10 @@ export const staffRoute: RouteObject = {
     {
       element: <RequireAccess roles={['MANAGER']} />,
       children: operationsRoutes.filter((route) => route.path === 'quan-ly-phieu'),
+    },
+    {
+      element: <RequireAccess permission="audit:read-operations" />,
+      children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],
     },
     ...placeholders,
     { path: 'ho-so', element: <ProfilePage /> },

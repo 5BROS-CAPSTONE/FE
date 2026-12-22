@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { canUsePortal, hasPermission, loginPath, portalPath, staffRoles } from './model'
+import {
+  canUsePortal,
+  filterPermissions,
+  hasPermission,
+  loginPath,
+  portalPath,
+  returnPathAfterLogin,
+  staffRoles,
+} from '@/auth/model'
+import { demoPermissionsFor } from '@/mocks/rolePermissions'
 import { makeUser } from '@/test/dom'
 
 describe('canUsePortal', () => {
@@ -39,28 +48,50 @@ describe('canUsePortal', () => {
 
 describe('hasPermission', () => {
   it('grants admins the account permissions', () => {
-    const admin = makeUser({ roles: ['ADMIN'] })
+    const admin = demoPermissionsFor(['ADMIN'])
     expect(hasPermission(admin, 'user:create')).toBe(true)
     expect(hasPermission(admin, 'user:assign-roles')).toBe(true)
   })
 
   it('keeps account management away from staff roles', () => {
-    expect(hasPermission(makeUser({ roles: ['MANAGER'] }), 'user:create')).toBe(false)
-    expect(hasPermission(makeUser({ roles: ['TECHNICIAN'] }), 'user:assign-roles')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'user:create')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'area:create')).toBe(true)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'audit:read')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'audit:read-operations')).toBe(true)
+    expect(hasPermission(demoPermissionsFor(['TECHNICIAN']), 'user:assign-roles')).toBe(false)
   })
 
   it('reads a permission from any one of several roles', () => {
-    const hybrid = makeUser({ roles: ['OPERATOR', 'TECHNICIAN'] })
+    const hybrid = demoPermissionsFor(['OPERATOR', 'TECHNICIAN'])
     expect(hasPermission(hybrid, 'drone:update')).toBe(true)
     expect(hasPermission(hybrid, 'area:create')).toBe(false)
   })
 
   it('never grants anything through the CUSTOMER role', () => {
-    expect(hasPermission(makeUser({ roles: ['CUSTOMER'] }), 'area:read')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['CUSTOMER']), 'area:read')).toBe(false)
   })
 
-  it('treats a missing user as unauthorised instead of throwing', () => {
+  it('treats missing permissions as unauthorised instead of throwing', () => {
     expect(hasPermission(undefined, 'user:read')).toBe(false)
+  })
+
+  it('checks directly against the given permission list', () => {
+    expect(hasPermission(['drone:read'], 'drone:read')).toBe(true)
+    expect(hasPermission(['drone:read'], 'drone:update')).toBe(false)
+  })
+})
+
+describe('filterPermissions', () => {
+  it('keeps known permissions, drops unknown values and removes duplicates', () => {
+    expect(filterPermissions(['user:read', 'unknown:perm', 123, null, 'drone:create', 'user:read'])).toEqual([
+      'user:read',
+      'drone:create',
+    ])
+  })
+
+  it('returns an empty list when input is not an array', () => {
+    expect(filterPermissions(undefined)).toEqual([])
+    expect(filterPermissions('user:read')).toEqual([])
   })
 })
 
@@ -87,5 +118,38 @@ describe('portalPath', () => {
 
   it('still prefixes a path that merely starts with similar letters', () => {
     expect(portalPath('staff', '/administration')).toBe('/staff/administration')
+  })
+})
+
+describe('returnPathAfterLogin', () => {
+  it('giữ nguyên đường dẫn hợp lệ thuộc cùng cổng', () => {
+    expect(returnPathAfterLogin('/admin/vai-tro', 'admin')).toBe('/admin/vai-tro')
+    expect(returnPathAfterLogin('/admin/vai-tro?tab=1', 'admin')).toBe('/admin/vai-tro?tab=1')
+    expect(returnPathAfterLogin('/admin', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/staff/drones', 'staff')).toBe('/staff/drones')
+    expect(returnPathAfterLogin('/customer/quan-ly-phieu', 'customer')).toBe('/customer/quan-ly-phieu')
+  })
+
+  it('về trang chủ cổng khi from thuộc cổng khác hoặc trùng tiền tố giả', () => {
+    expect(returnPathAfterLogin('/staff/drones', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/admin/vai-tro', 'staff')).toBe('/staff')
+    expect(returnPathAfterLogin('/administration', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('https://evil.example/admin/vai-tro', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('//evil.example/admin', 'admin')).toBe('/admin')
+  })
+
+  it('về trang chủ cổng khi from là trang đăng nhập của cổng đó', () => {
+    expect(returnPathAfterLogin('/admin/dang-nhap', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/admin/dang-nhap?next=1', 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin('/staff/dang-nhap', 'staff')).toBe('/staff')
+    expect(returnPathAfterLogin('/dang-nhap', 'customer')).toBe('/customer')
+  })
+
+  it('về trang chủ cổng khi from là undefined hoặc không phải chuỗi', () => {
+    expect(returnPathAfterLogin(undefined, 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin(null, 'staff')).toBe('/staff')
+    expect(returnPathAfterLogin(123, 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin({ pathname: '/admin/vai-tro' }, 'admin')).toBe('/admin')
+    expect(returnPathAfterLogin(true, 'customer')).toBe('/customer')
   })
 })

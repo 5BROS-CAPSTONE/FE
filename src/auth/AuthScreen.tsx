@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import Brand from '@/components/brand/Brand'
 import Icon from '@/components/ui/Icon'
 import { gsap, useGSAP } from '@/motion/gsap'
-import { useAuth } from './authContext'
-import { loginPath, type Portal } from './model'
-import LoginForm from './LoginForm'
+import { useAuth } from '@/auth/authContext'
+import { loginPath, returnPathAfterLogin, type Portal } from '@/auth/model'
+import LoginForm from '@/auth/LoginForm'
 
 const content = {
   customer: {
@@ -43,6 +43,8 @@ export default function AuthScreen({
   form?: { pageTitle: string; title: string; description: string; body: ReactNode }
 }) {
   const { session, loading } = useAuth()
+  const location = useLocation()
+  const from = (location.state as { from?: unknown } | null)?.from
   const container = useRef<HTMLElement>(null)
   const text = form ? { ...content[portal], title: form.title, description: form.description } : content[portal]
   const pageTitle = form?.pageTitle
@@ -83,7 +85,7 @@ export default function AuthScreen({
         Đang chuẩn bị không gian của bạn…
       </div>
     )
-  if (session && !form) return <Navigate to={`/${portal}`} replace />
+  if (session && !form) return <Navigate to={returnPathAfterLogin(from, portal)} replace />
 
   return (
     <main ref={container} className={`auth-site auth-site--${portal}`}>

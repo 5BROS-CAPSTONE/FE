@@ -25,7 +25,7 @@ export default function StaffHomePage() {
         title="Không gian làm việc"
         description="Các công cụ được sắp xếp theo vai trò và quyền truy cập của bạn."
       />
-      <WorkspaceLinks items={navigationFor('staff', session?.user)} />
+      <WorkspaceLinks items={navigationFor('staff', session)} />
     </>
   )
 }
