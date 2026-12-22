@@ -18,6 +18,7 @@ export const allPermissions = [
   'drone:create',
   'drone:update',
   'audit:read',
+  'audit:read-operations',
 ] as const
 
 export type Permission = (typeof allPermissions)[number]
@@ -60,6 +61,10 @@ export interface AuthUser {
 export interface AuthSession {
   accessToken: string
   expiresAt: string
+  /** Chỉ có ở chế độ api. Mỗi refresh token dùng một lần. */
+  refreshToken?: string
+  /** Mốc tối đa của phiên; qua mốc này phải đăng nhập lại. */
+  refreshExpiresAt?: string
   user: AuthUser
   permissions: Permission[]
   portal: Portal
@@ -71,6 +76,8 @@ export interface LoginResponse {
   tokenType: string
   expiresIn: number
   expiresAt: string
+  refreshToken?: string
+  refreshExpiresAt?: string
   user: AuthUser
 }
 

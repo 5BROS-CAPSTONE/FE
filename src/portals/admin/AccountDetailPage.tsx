@@ -414,13 +414,14 @@ export default function AccountDetailPage() {
           user={user}
           busy={busy}
           onClose={() => setDialog(null)}
-          onConfirm={() =>
+          onConfirm={(reason) =>
             run(
               async () =>
                 void (await updateAccount(mode, token, user.id, {
                   email: user.email,
                   fullName: user.fullName,
                   status: active ? 'DISABLED' : 'ACTIVE',
+                  reason,
                 })),
               active ? `Đã khóa ${user.email}.` : `Đã mở khóa ${user.email}.`,
             )

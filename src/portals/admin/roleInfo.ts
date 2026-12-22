@@ -14,6 +14,7 @@ export const actionText: Record<string, string> = {
   create: 'Tạo mới',
   update: 'Sửa',
   'assign-roles': 'Đổi vai trò',
+  'read-operations': 'Xem phần nghiệp vụ',
 }
 
 export const roleDescriptions: Partial<Record<AppRole, string>> = {

@@ -46,6 +46,7 @@ const openApiDetail = (id: string, expire = vi.fn()) => {
     login: async () => session,
     logout: async () => {},
     expire,
+    updateUser: () => {},
     can: () => true,
   }
   const fleet = { toast: null } as unknown as FleetStore
@@ -101,7 +102,9 @@ describe('AccountDetailPage', () => {
     openDetail('demo-operator')
     await screen.findByRole('heading', { name: 'Phạm Quốc Huy' })
     await user.click(screen.getByRole('button', { name: 'Khóa' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Khóa tài khoản' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.type(dialog.getByLabelText('Lý do khóa'), 'Nghỉ việc')
+    await user.click(dialog.getByRole('button', { name: 'Khóa tài khoản' }))
     expect(await screen.findByText('Đã khóa operator@5bros.demo.')).toBeTruthy()
     expect(await screen.findByRole('button', { name: 'Mở khóa' })).toBeTruthy()
     expect(screen.getByText('Tài khoản đang khóa nên không vào được cổng nào.')).toBeTruthy()

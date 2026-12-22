@@ -130,6 +130,9 @@ describe('cổng Admin', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(row).getByText('Đang hoạt động')).toBeTruthy()
     await user.click(within(dialog).getByRole('button', { name: 'Khóa tài khoản' }))
+    expect(within(dialog).getByText('Nhập lý do khóa tài khoản.')).toBeTruthy()
+    await user.type(within(dialog).getByLabelText('Lý do khóa'), 'Khách ngưng dịch vụ')
+    await user.click(within(dialog).getByRole('button', { name: 'Khóa tài khoản' }))
     expect(await screen.findByText('Đã khóa customer@5bros.demo.')).toBeTruthy()
     await waitFor(() => {
       const updated = screen.getByText('customer@5bros.demo').closest('tr') as HTMLElement

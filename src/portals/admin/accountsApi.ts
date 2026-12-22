@@ -52,6 +52,8 @@ export interface AccountEdit {
   email: string
   fullName: string
   status: AuthUser['status']
+  /** Lý do khóa hoặc mở khóa, ghi vào nhật ký. */
+  reason?: string
   /** Chỉ có với tài khoản khách hàng. */
   customerProfile?: CustomerProfileInput
 }
@@ -183,7 +185,12 @@ export async function updateAccount(
     })
   return apiRequest<AuthUser>(`/users/${id}`, token, {
     method: 'PUT',
-    body: JSON.stringify({ email: edit.email.trim(), fullName: edit.fullName.trim(), status: edit.status }),
+    body: JSON.stringify({
+      email: edit.email.trim(),
+      fullName: edit.fullName.trim(),
+      status: edit.status,
+      ...(edit.reason?.trim() ? { reason: edit.reason.trim() } : {}),
+    }),
   })
 }
 

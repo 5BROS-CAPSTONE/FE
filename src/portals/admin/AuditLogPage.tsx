@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
+import { roleLabels } from '@/auth/model'
 import { inputClass, Notice, PageIntro, Panel, tableClass, tdClass, thClass } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
@@ -10,15 +11,17 @@ import { formatDateTime } from './adminHelpers'
 import {
   actionLabel,
   actorLabel,
-  actorRoleLabel,
+  accountActionCodes,
   auditActionLabels,
   auditEntityLabels,
   auditFieldLabels,
   emptyAuditFilter,
   entityLabel,
   listAuditRecords,
+  operationEntityTypes,
   reasonLabel,
   recordChanges,
+  recordRoleLabel,
   type AuditFilter,
   type AuditPage,
   type AuditRecord,
@@ -40,6 +43,7 @@ const actionTone: Record<string, BadgeTone> = {
   RESET_PASSWORD: 'warning',
   RETIRE: 'warning',
   LOGIN_FAILED: 'danger',
+  ACCESS_DENIED: 'danger',
   LOCK: 'danger',
   DEACTIVATE: 'danger',
 }
@@ -58,7 +62,9 @@ const show = (value: unknown): string =>
         : String(value)
 
 export default function AuditLogPage() {
-  const { session, expire } = useAuth()
+  const { session, expire, can } = useAuth()
+  // Manager chỉ được BE trả sự kiện nghiệp vụ, nên bộ lọc và lời giới thiệu cũng chỉ nói phần đó.
+  const everything = can('audit:read')
   const token = session?.accessToken
   const mode = session?.mode ?? 'demo'
   const [filter, setFilter] = useState<AuditFilter>(emptyAuditFilter)
@@ -74,7 +80,10 @@ export default function AuditLogPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const next = await listAuditRecords(mode, token, filter, page, pageSize)
+        const next =
+          mode === 'demo' && !everything
+            ? { items: [], totalElements: 0, totalPages: 0 }
+            : await listAuditRecords(mode, token, filter, page, pageSize)
         if (active) {
           setResult(next)
           setError('')
@@ -92,20 +101,30 @@ export default function AuditLogPage() {
       active = false
       window.clearTimeout(timer)
     }
-  }, [filter, page, mode, token, reload, expire])
+  }, [filter, page, mode, token, reload, expire, everything])
 
   const update = (patch: Partial<AuditFilter>) => {
     setFilter((value) => ({ ...value, ...patch }))
     setPage(0)
   }
   const pages = Math.max(1, result.totalPages)
+  const actionOptions = Object.entries(auditActionLabels).filter(
+    ([value]) => everything || !accountActionCodes.includes(value),
+  )
+  const entityOptions = Object.entries(auditEntityLabels).filter(
+    ([value]) => everything || operationEntityTypes.includes(value),
+  )
 
   return (
     <>
       <PageIntro
-        eyebrow="Người dùng và truy cập"
-        title="Nhật ký thao tác"
-        description="Ai đã làm gì, lúc nào, trên đối tượng nào, ở mọi vai trò. Nhật ký chỉ đọc, không sửa hay xoá được."
+        eyebrow={everything ? 'Người dùng và truy cập' : 'Vận hành'}
+        title={everything ? 'Nhật ký thao tác' : 'Nhật ký nghiệp vụ'}
+        description={
+          everything
+            ? 'Ai đã làm gì, lúc nào, trên đối tượng nào, ở mọi vai trò. Nhật ký chỉ đọc, không sửa hay xoá được.'
+            : 'Thay đổi trên cánh đồng, đội drone và phiếu: ai làm, lúc nào, trước và sau. Nhật ký chỉ đọc.'
+        }
         actions={
           <Button variant="outline" icon="refresh" onClick={() => setReload((value) => value + 1)}>
             Tải lại
@@ -114,13 +133,14 @@ export default function AuditLogPage() {
       />
       {mode === 'demo' && (
         <Notice tone="warning">
-          Chế độ demo không có máy chủ ghi nhật ký, nên ở đây chỉ có các thao tác cấu hình bạn làm trong phiên này. Chạy
-          với BE thật để xem đăng nhập, tài khoản, khu vực canh tác và đội bay của mọi vai trò.
+          {everything
+            ? 'Chế độ demo không có máy chủ ghi nhật ký, nên ở đây chỉ có các thao tác cấu hình bạn làm trong phiên này. Chạy với BE thật để xem đăng nhập, tài khoản, khu vực canh tác và đội bay của mọi vai trò.'
+            : 'Chế độ demo không có máy chủ ghi nhật ký. Chạy với BE thật để xem.'}
         </Notice>
       )}
       {error && <Notice tone="error">{error}</Notice>}
       <Panel title="Sự kiện" aside={`${result.totalElements} sự kiện`}>
-        <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto_auto_auto]">
+        <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto_auto_auto]">
           <input
             aria-label="Tìm trong nhật ký"
             className={inputClass}
@@ -130,13 +150,26 @@ export default function AuditLogPage() {
             onChange={(event) => update({ search: event.target.value })}
           />
           <select
+            aria-label="Lọc vai trò"
+            className={inputClass}
+            value={filter.actorRole}
+            onChange={(event) => update({ actorRole: event.target.value as AuditFilter['actorRole'] })}
+          >
+            <option value="">Mọi vai trò</option>
+            {Object.entries(roleLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
             aria-label="Lọc loại đối tượng"
             className={inputClass}
             value={filter.entityType}
             onChange={(event) => update({ entityType: event.target.value })}
           >
             <option value="">Mọi đối tượng</option>
-            {Object.entries(auditEntityLabels).map(([value, label]) => (
+            {entityOptions.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -149,7 +182,7 @@ export default function AuditLogPage() {
             onChange={(event) => update({ actionCode: event.target.value })}
           >
             <option value="">Mọi hành động</option>
-            {Object.entries(auditActionLabels).map(([value, label]) => (
+            {actionOptions.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -196,7 +229,7 @@ export default function AuditLogPage() {
                   <tr key={record.id}>
                     <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(record.occurredAt)}</td>
                     <td className={tdClass}>
-                      {record.actorId ? (
+                      {record.actorId && can('user:read') ? (
                         <Link
                           to={`/admin/tai-khoan/${record.actorId}`}
                           className="font-semibold text-primary hover:underline"
@@ -206,8 +239,8 @@ export default function AuditLogPage() {
                       ) : (
                         <span className="text-on-surface-variant">{actorLabel(record)}</span>
                       )}
-                      {record.actorRoles.length > 0 && (
-                        <small className="block text-on-surface-variant">{actorRoleLabel(record.actorRoles)}</small>
+                      {recordRoleLabel(record) && (
+                        <small className="block text-on-surface-variant">{recordRoleLabel(record)}</small>
                       )}
                     </td>
                     <td className={tdClass}>
@@ -232,7 +265,9 @@ export default function AuditLogPage() {
           </div>
         ) : (
           <EmptyState icon="history" title="Chưa có sự kiện phù hợp">
-            Đăng nhập, thay đổi tài khoản, khu vực canh tác và đội bay của mọi vai trò đều được ghi ở đây.
+            {everything
+              ? 'Đăng nhập, thay đổi tài khoản, khu vực canh tác và đội bay của mọi vai trò đều được ghi ở đây.'
+              : 'Thay đổi trên cánh đồng, đội drone và phiếu sẽ hiện ở đây.'}
           </EmptyState>
         )}
         <div className="flex items-center justify-end gap-3 border-t border-outline-variant/30 p-4">
@@ -282,7 +317,7 @@ export function AuditDetail({ record, onClose }: { record: AuditRecord; onClose:
         </div>
         <div>
           <dt className="text-xs text-on-surface-variant">Vai trò</dt>
-          <dd>{actorRoleLabel(record.actorRoles) || '—'}</dd>
+          <dd>{recordRoleLabel(record) || '—'}</dd>
         </div>
         <div>
           <dt className="text-xs text-on-surface-variant">Mã đối tượng</dt>

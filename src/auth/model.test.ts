@@ -56,6 +56,8 @@ describe('hasPermission', () => {
   it('keeps account management away from staff roles', () => {
     expect(hasPermission(demoPermissionsFor(['MANAGER']), 'user:create')).toBe(false)
     expect(hasPermission(demoPermissionsFor(['MANAGER']), 'area:create')).toBe(true)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'audit:read')).toBe(false)
+    expect(hasPermission(demoPermissionsFor(['MANAGER']), 'audit:read-operations')).toBe(true)
     expect(hasPermission(demoPermissionsFor(['TECHNICIAN']), 'user:assign-roles')).toBe(false)
   })
 

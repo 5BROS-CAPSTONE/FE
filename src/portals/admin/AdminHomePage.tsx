@@ -23,10 +23,10 @@ import { activeConfig, deploymentStatus, listConfigVersions, listMissionTypes, l
 import {
   actionLabel,
   actorLabel,
-  actorRoleLabel,
   emptyAuditFilter,
   entityLabel,
   listAuditRecords,
+  recordRoleLabel,
   type AuditRecord,
 } from './auditApi'
 
@@ -486,8 +486,8 @@ export default function AdminHomePage() {
                   </div>
                   <p className="mt-1 text-xs">
                     <span className="font-semibold">{actorLabel(event)}</span>
-                    {event.actorRoles.length > 0 && (
-                      <span className="text-on-surface-variant"> · {actorRoleLabel(event.actorRoles)}</span>
+                    {recordRoleLabel(event) && (
+                      <span className="text-on-surface-variant"> · {recordRoleLabel(event)}</span>
                     )}
                   </p>
                   <p className="text-xs text-on-surface-variant">{formatRelative(event.occurredAt, now)}</p>

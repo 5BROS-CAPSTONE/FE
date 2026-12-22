@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AuthContext } from '@/auth/authContext'
-import { apiRequest, authMode, errorMessage } from '@/auth/api'
+import { ApiError, apiRequest, authMode, errorMessage, registerSessionRefresher } from '@/auth/api'
 import { demoLogin } from '@/auth/demoAccounts'
 import {
   canUsePortal,
@@ -19,6 +19,19 @@ interface MePermissionsResponse {
   permissions: string[]
 }
 
+/** Gia hạn trước khi access token hết hạn chừng này. */
+const refreshLeadMs = 60_000
+/** Mất mạng lúc gia hạn thì thử lại sau chừng này. */
+const refreshRetryMs = 30_000
+
+const isFuture = (value: string | undefined) => !!value && Date.parse(value) > Date.now()
+
+/** Phiên còn gia hạn thêm được, tức access token hiện tại chưa chạm mốc tối đa của phiên. */
+const canRenew = (session: AuthSession) =>
+  !!session.refreshToken &&
+  isFuture(session.refreshExpiresAt) &&
+  Date.parse(session.expiresAt) < Date.parse(session.refreshExpiresAt!)
+
 function readSession(portal: Portal): AuthSession | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(`smartdronehub-auth-v2-${portal}`) ?? 'null') as AuthSession | null
@@ -29,7 +42,7 @@ function readSession(portal: Portal): AuthSession | null {
       saved.portal === portal &&
       Array.isArray(saved.user?.roles) &&
       Array.isArray(saved.permissions) &&
-      Date.parse(saved.expiresAt) > Date.now() &&
+      (isFuture(saved.expiresAt) || canRenew(saved)) &&
       canUsePortal(saved.user, saved.portal)
     )
       return { ...saved, permissions: filterPermissions(saved.permissions) }
@@ -58,6 +71,54 @@ export function AuthProvider({ portal: activePortal, children }: { portal: Porta
       /* The active session can still work without persistence. */
     }
   }, [session, storageKey])
+
+  const sessionRef = useRef(session)
+  useEffect(() => {
+    sessionRef.current = session
+  }, [session])
+  const renewing = useRef<Promise<string | null> | null>(null)
+
+  /** Nhiều lời gọi cùng gặp token hết hạn thì dùng chung một lần gia hạn, vì refresh token chỉ dùng được một lần. */
+  const renew = useCallback((staleToken: string): Promise<string | null> => {
+    const current = sessionRef.current
+    if (!current) return Promise.resolve(null)
+    if (current.accessToken !== staleToken) return Promise.resolve(current.accessToken)
+    if (!canRenew(current)) return Promise.resolve(null)
+    renewing.current ??= (async () => {
+      try {
+        const response = await apiRequest<LoginResponse>('/auth/refresh', undefined, {
+          method: 'POST',
+          body: JSON.stringify({ refreshToken: current.refreshToken }),
+        })
+        // Người dùng đã đăng xuất hoặc đăng nhập lại trong lúc chờ.
+        if (sessionRef.current?.accessToken !== staleToken) return null
+        const next: AuthSession = {
+          ...sessionRef.current,
+          accessToken: response.accessToken,
+          expiresAt: response.expiresAt,
+          refreshToken: response.refreshToken,
+          refreshExpiresAt: response.refreshExpiresAt,
+          user: response.user,
+        }
+        sessionRef.current = next
+        setSession(next)
+        return next.accessToken
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) return null
+        throw error
+      } finally {
+        renewing.current = null
+      }
+    })()
+    return renewing.current
+  }, [])
+
+  const updateUser = useCallback(
+    (user: AuthUser) => setSession((current) => (current?.user.id === user.id ? { ...current, user } : current)),
+    [],
+  )
+
+  useEffect(() => registerSessionRefresher(renew), [renew])
 
   const token = session?.accessToken
   const portal = session?.portal
@@ -102,9 +163,28 @@ export function AuthProvider({ portal: activePortal, children }: { portal: Porta
   useEffect(() => {
     if (!session) return
     const remaining = Date.parse(session.expiresAt) - Date.now()
-    const timer = window.setTimeout(() => expire(), Math.max(0, remaining))
-    return () => window.clearTimeout(timer)
-  }, [session, expire])
+    if (!canRenew(session)) {
+      const timer = window.setTimeout(() => expire(), Math.max(0, remaining))
+      return () => window.clearTimeout(timer)
+    }
+    let timer = 0
+    let active = true
+    const run = async () => {
+      try {
+        const renewed = await renew(session.accessToken)
+        if (active && !renewed) expire()
+      } catch {
+        if (!active) return
+        if (canRenew(session)) timer = window.setTimeout(run, refreshRetryMs)
+        else expire()
+      }
+    }
+    timer = window.setTimeout(run, Math.max(1000, remaining - refreshLeadMs))
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [session, expire, renew])
 
   const login = async (email: string, password: string, selectedPortal: Portal) => {
     if (selectedPortal !== activePortal) throw new Error('Vui lòng sử dụng đúng trang đăng nhập của khu vực này.')
@@ -120,7 +200,6 @@ export function AuthProvider({ portal: activePortal, children }: { portal: Porta
         mode: 'demo',
       }
     } else {
-      if (selectedPortal === 'customer') throw new Error('BE hiện chưa hỗ trợ tài khoản khách hàng.')
       const response = await apiRequest<LoginResponse>('/auth/login', undefined, {
         method: 'POST',
         body: JSON.stringify({ email: email.trim(), password }),
@@ -150,6 +229,8 @@ export function AuthProvider({ portal: activePortal, children }: { portal: Porta
       next = {
         accessToken: response.accessToken,
         expiresAt: response.expiresAt,
+        refreshToken: response.refreshToken,
+        refreshExpiresAt: response.refreshExpiresAt,
         user: response.user,
         permissions,
         portal: selectedPortal,
@@ -183,6 +264,7 @@ export function AuthProvider({ portal: activePortal, children }: { portal: Porta
         login,
         logout,
         expire,
+        updateUser,
         can: (permission) => hasPermission(session?.permissions, permission),
       }}
     >

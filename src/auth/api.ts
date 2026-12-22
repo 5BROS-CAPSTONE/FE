@@ -9,9 +9,24 @@ export class ApiError extends Error {
   }
 }
 
+/** Đổi access token đã hết hạn lấy token mới; null khi phiên không gia hạn được nữa. */
+type SessionRefresher = (staleToken: string) => Promise<string | null>
+let sessionRefresher: SessionRefresher | null = null
+
+/** AuthProvider đăng ký cách gia hạn phiên, để mọi lời gọi API tự thử lại một lần khi access token hết hạn. */
+export function registerSessionRefresher(refresher: SessionRefresher) {
+  sessionRefresher = refresher
+  return () => {
+    if (sessionRefresher === refresher) sessionRefresher = null
+  }
+}
+
 const errorMessages: Record<string, string> = {
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không chính xác.',
   ACCOUNT_DISABLED: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
+  TOO_MANY_LOGIN_ATTEMPTS: 'Bạn đã nhập sai quá nhiều lần. Hãy đợi 15 phút rồi thử lại, hoặc nhờ quản trị viên hỗ trợ.',
+  REFRESH_TOKEN_INVALID: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  SELF_LOCK_NOT_ALLOWED: 'Bạn không thể tự khóa tài khoản đang đăng nhập.',
   CURRENT_PASSWORD_INCORRECT: 'Mật khẩu hiện tại không đúng.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   EMAIL_ALREADY_EXISTS: 'Email này đã được cấp cho một tài khoản khác.',
@@ -26,6 +41,18 @@ const errorMessages: Record<string, string> = {
 }
 
 export async function apiRequest<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
+  try {
+    return await send<T>(path, token, options)
+  } catch (error) {
+    if (!token || !(error instanceof ApiError) || error.status !== 401) throw error
+    const renewed = await sessionRefresher?.(token)
+    if (renewed) return send<T>(path, renewed, options)
+    window.dispatchEvent(new CustomEvent('smartdronehub:unauthorized', { detail: token }))
+    throw error
+  }
+}
+
+async function send<T>(path: string, token: string | undefined, options: RequestInit): Promise<T> {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), 12000)
   try {
@@ -40,9 +67,6 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
       },
     })
     if (!response.ok) {
-      if (response.status === 401 && token) {
-        window.dispatchEvent(new CustomEvent('smartdronehub:unauthorized', { detail: token }))
-      }
       const problem = (await response.json().catch(() => ({}))) as { code?: string; detail?: string }
       throw new ApiError(
         errorMessages[problem.code ?? ''] ??

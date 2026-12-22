@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Button from '@/components/ui/Button'
 import Modal, { InfoNote, ModalSectionLabel } from '@/components/ui/Modal'
-import { Notice, inputClass, labelClass } from '@/features/operations/OperationUi'
+import { Notice, inputClass, labelClass, textareaClass } from '@/features/operations/OperationUi'
 import { roleLabels, type AppRole, type AuthUser } from '@/auth/model'
 import {
   activationUrl,
@@ -214,7 +214,6 @@ export function EditAccountDialog({
 }) {
   const [email, setEmail] = useState(user.email)
   const [fullName, setFullName] = useState(user.fullName)
-  const [status, setStatus] = useState<AuthUser['status']>(user.status)
   const customer = isCustomer(user)
   const [profile, setProfile] = useState<CustomerProfileInput>({
     displayName: user.customerProfile?.displayName ?? '',
@@ -231,7 +230,7 @@ export function EditAccountDialog({
       }
     }
     setProblem('')
-    onSubmit({ email, fullName, status, ...(customer ? { customerProfile: profile } : {}) })
+    onSubmit({ email, fullName, status: user.status, ...(customer ? { customerProfile: profile } : {}) })
   }
 
   return (
@@ -271,20 +270,9 @@ export function EditAccountDialog({
           onChange={(event) => setFullName(event.target.value)}
         />
       </label>
-      <label className="mt-3 block">
-        <span className={labelClass}>Trạng thái</span>
-        <select
-          className={inputClass}
-          value={status}
-          onChange={(event) => setStatus(event.target.value as AuthUser['status'])}
-        >
-          <option value="ACTIVE">Đang hoạt động</option>
-          <option value="DISABLED">Đã khóa</option>
-        </select>
-      </label>
       {customer && <CustomerProfileFields value={profile} onChange={setProfile} />}
       <div className="mt-4">
-        <InfoNote icon="lock">Khóa tài khoản sẽ thu hồi mọi phiên đăng nhập hiện có của người đó.</InfoNote>
+        <InfoNote icon="lock">Muốn khóa hoặc mở khóa tài khoản, dùng nút Khóa bên ngoài và ghi lý do.</InfoNote>
       </div>
     </Modal>
   )
@@ -474,9 +462,15 @@ export function LockAccountDialog({
   user: AuthUser
   busy: boolean
   onClose: () => void
-  onConfirm: () => void
+  onConfirm: (reason: string) => void
 }) {
   const locking = user.status === 'ACTIVE'
+  const [reason, setReason] = useState('')
+  const [problem, setProblem] = useState('')
+  const submit = () => {
+    if (locking && !reason.trim()) return setProblem('Nhập lý do khóa tài khoản.')
+    onConfirm(reason)
+  }
   return (
     <Modal
       tone={locking ? 'warning' : 'info'}
@@ -492,11 +486,23 @@ export function LockAccountDialog({
           <Button variant="outline" disabled={busy} onClick={onClose}>
             Huỷ
           </Button>
-          <Button variant={locking ? 'danger' : 'primary'} disabled={busy} onClick={onConfirm}>
+          <Button variant={locking ? 'danger' : 'primary'} disabled={busy} onClick={submit}>
             {locking ? 'Khóa tài khoản' : 'Mở khóa'}
           </Button>
         </>
       }
-    />
+    >
+      {problem && <Notice tone="error">{problem}</Notice>}
+      <label className="block">
+        <span className={labelClass}>{locking ? 'Lý do khóa' : 'Lý do mở khóa (không bắt buộc)'}</span>
+        <textarea
+          className={textareaClass}
+          maxLength={500}
+          required={locking}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </label>
+    </Modal>
   )
 }

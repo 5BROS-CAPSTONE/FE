@@ -23,5 +23,6 @@ export const staffNavigation: NavItem[] = [
   { to: '/staff/quan-ly-phieu', label: 'Quản lý phiếu', icon: 'description', roles: ['MANAGER'] },
   { to: '/staff/du-lieu-moi-truong', label: 'Dữ liệu môi trường', icon: 'thermostat', roles: ['EXPERT'] },
   { to: '/staff/bao-cao', label: 'Báo cáo', icon: 'bar_chart', roles: ['MANAGER'] },
+  { to: '/staff/nhat-ky', label: 'Nhật ký nghiệp vụ', icon: 'history', permission: 'audit:read-operations' },
   { to: '/staff/ho-so', label: 'Hồ sơ của tôi', icon: 'person' },
 ]

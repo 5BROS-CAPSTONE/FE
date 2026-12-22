@@ -228,6 +228,126 @@ describe('AuthProvider', () => {
     expect(screen.getByLabelText('Quyền xem khu vực').textContent).toBe('false')
   })
 
+  it('khách hàng đăng nhập được cổng khách hàng ở chế độ api', async () => {
+    const customer = makeUser({ id: 'u-customer', email: 'khach@example.vn', roles: ['CUSTOMER'] })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/auth/login'))
+          return jsonResponse({ accessToken: 'tok-customer', expiresAt: futureExpiry(), user: customer })
+        if (url.endsWith('/auth/me/permissions')) return jsonResponse({ role: 'CUSTOMER', permissions: [] })
+        if (url.endsWith('/auth/me')) return jsonResponse(customer)
+        return jsonResponse({}, 404)
+      }),
+    )
+    const { AuthProvider, useAuth } = await loadAuth('api')
+    const { getAuth } = mountAuth(AuthProvider, useAuth, 'customer')
+
+    await act(async () => {
+      await getAuth().login('khach@example.vn', 'Secret@123', 'customer')
+    })
+
+    expect(getAuth().session?.user.id).toBe('u-customer')
+    expect(getAuth().session?.portal).toBe('customer')
+  })
+
+  describe('gia hạn phiên', () => {
+    const manager = makeUser({ id: 'u-manager', email: 'manager@5bros.vn', roles: ['MANAGER'] })
+    const later = (ms: number) => new Date(Date.now() + ms).toISOString()
+
+    /** BE giả: chỉ nhận access token đang hiệu lực, mỗi refresh token dùng một lần. */
+    function fakeServer({ refreshWorks = true } = {}) {
+      let access = 'tok-2'
+      let refresh = 'ref-1'
+      const calls: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const path = String(input).replace(/^.*\/api\/v1/, '')
+          calls.push(path)
+          if (path === '/auth/refresh') {
+            const sent = (JSON.parse(String(init?.body)) as { refreshToken: string }).refreshToken
+            if (!refreshWorks || sent !== refresh) return jsonResponse({ code: 'REFRESH_TOKEN_INVALID' }, 401)
+            refresh = 'ref-2'
+            access = 'tok-2'
+            return jsonResponse({
+              accessToken: access,
+              expiresAt: later(1800_000),
+              refreshToken: refresh,
+              refreshExpiresAt: later(10 * 3600_000),
+              user: manager,
+            })
+          }
+          const authorization = (init?.headers as Record<string, string> | undefined)?.Authorization
+          if (authorization !== `Bearer ${access}`) return jsonResponse({ code: 'UNAUTHENTICATED' }, 401)
+          if (path === '/auth/me/permissions') return jsonResponse({ role: 'MANAGER', permissions: ['area:read'] })
+          return jsonResponse(manager)
+        }),
+      )
+      return calls
+    }
+
+    const saveSession = (patch: Partial<AuthSession>) =>
+      sessionStorage.setItem(
+        'smartdronehub-auth-v2-staff',
+        JSON.stringify({
+          accessToken: 'tok-1',
+          expiresAt: later(-1000),
+          refreshToken: 'ref-1',
+          refreshExpiresAt: later(10 * 3600_000),
+          user: manager,
+          permissions: [],
+          portal: 'staff',
+          mode: 'api',
+          ...patch,
+        }),
+      )
+
+    it('mở lại trang khi access token đã hết hạn thì tự gia hạn, và nhiều lời gọi chỉ gia hạn một lần', async () => {
+      saveSession({})
+      const calls = fakeServer()
+      const { AuthProvider, useAuth } = await loadAuth('api')
+      const { getAuth } = mountAuth(AuthProvider, useAuth, 'staff')
+
+      await waitFor(() => expect(getAuth().can('area:read')).toBe(true))
+      expect(getAuth().loading).toBe(false)
+      expect(getAuth().session).toMatchObject({ accessToken: 'tok-2', refreshToken: 'ref-2' })
+      expect(calls.filter((path) => path === '/auth/refresh')).toHaveLength(1)
+    })
+
+    it('đưa về đăng nhập khi máy chủ không cho gia hạn nữa', async () => {
+      saveSession({})
+      fakeServer({ refreshWorks: false })
+      const { AuthProvider, useAuth } = await loadAuth('api')
+      const { getAuth } = mountAuth(AuthProvider, useAuth, 'staff')
+
+      await waitFor(() => expect(getAuth().session).toBeNull())
+      expect(getAuth().notice).toContain('hết hạn')
+    })
+
+    it('không khôi phục phiên đã qua mốc tối đa', async () => {
+      saveSession({ refreshExpiresAt: later(-500) })
+      const calls = fakeServer()
+      const { AuthProvider, useAuth } = await loadAuth('api')
+      const { getAuth } = mountAuth(AuthProvider, useAuth, 'staff')
+
+      expect(getAuth().session).toBeNull()
+      expect(calls).toHaveLength(0)
+    })
+
+    it('gia hạn trước khi access token hết hạn dù không có lời gọi nào', async () => {
+      saveSession({ expiresAt: later(1500) })
+      const calls = fakeServer()
+      const { AuthProvider, useAuth } = await loadAuth('api')
+      // tok-1 còn hạn phía FE; để BE nhận nó, chỉ xét lời gọi gia hạn do hẹn giờ.
+      const { getAuth } = mountAuth(AuthProvider, useAuth, 'staff')
+
+      await waitFor(() => expect(getAuth().session?.accessToken).toBe('tok-2'), { timeout: 3000 })
+      expect(calls.filter((path) => path === '/auth/refresh')).toHaveLength(1)
+    })
+  })
+
   it('chế độ demo cấp đúng quyền theo bảng mocks/rolePermissions', async () => {
     const { AuthProvider, useAuth } = await loadAuth('demo')
 

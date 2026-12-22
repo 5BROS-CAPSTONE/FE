@@ -101,6 +101,7 @@ export function renderWorkspace(
     login: async () => resolvedSession ?? makeSession(portal),
     logout: async () => {},
     expire: () => {},
+    updateUser: () => {},
     can: (permission: Permission) => hasPermission(resolvedSession?.permissions, permission),
   } satisfies AuthStore
 

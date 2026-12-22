@@ -115,13 +115,14 @@ export default function AccountsPage() {
   const submitRoles = (user: AuthUser, roles: AppRole[]) =>
     run(async () => void (await assignRoles(mode, token, user.id, roles)), `Đã cập nhật vai trò cho ${user.fullName}.`)
 
-  const submitLock = (user: AuthUser) =>
+  const submitLock = (user: AuthUser, reason: string) =>
     run(
       async () =>
         void (await updateAccount(mode, token, user.id, {
           email: user.email,
           fullName: user.fullName,
           status: user.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE',
+          reason,
         })),
       user.status === 'ACTIVE' ? `Đã khóa ${user.email}.` : `Đã mở khóa ${user.email}.`,
     )
@@ -330,7 +331,7 @@ export default function AccountsPage() {
           user={dialog.user}
           busy={busy}
           onClose={() => setDialog(null)}
-          onConfirm={() => submitLock(dialog.user)}
+          onConfirm={(reason) => submitLock(dialog.user, reason)}
         />
       )}
       {dialog?.kind === 'password' && (
