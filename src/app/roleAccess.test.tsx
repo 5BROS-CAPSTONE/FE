@@ -101,6 +101,7 @@ describe('trong cổng nhân viên, role khác nhau không vào màn của nhau'
         'pin/PIN-T20P-01/sua',
         'drones/new',
         'drones/d-t20p-1/edit',
+        'bao-tri',
         'drones/d-t20p-1/bao-tri/moi',
         'drones/d-t25-2/bao-tri/BT-003/ket-qua',
         'uav-profiles/new',

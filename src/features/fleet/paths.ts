@@ -3,6 +3,7 @@ export const fleetPaths = {
   newDrone: '/staff/drones/new',
   drone: (id: string, tab?: 'pin' | 'bao-tri' | 'lich-su') => `/staff/drones/${id}${tab ? `?muc=${tab}` : ''}`,
   editDrone: (id: string) => `/staff/drones/${id}/edit`,
+  maintenanceList: '/staff/bao-tri',
   newMaintenance: (id: string) => `/staff/drones/${id}/bao-tri/moi`,
   maintenance: (id: string, ticket: string) => `/staff/drones/${id}/bao-tri/${ticket}`,
   maintenanceResult: (id: string, ticket: string) => `/staff/drones/${id}/bao-tri/${ticket}/ket-qua`,

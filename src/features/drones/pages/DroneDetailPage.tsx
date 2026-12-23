@@ -61,9 +61,16 @@ function DroneDetail({ drone }: { drone: Drone }) {
         badge={<DroneBadge drone={drone} detailed />}
         actions={
           editable && (
-            <Button variant="outline" icon="edit" onClick={() => navigate(fleetPaths.editDrone(drone.id))}>
-              Sửa thông tin
-            </Button>
+            <>
+              <Button variant="outline" icon="edit" onClick={() => navigate(fleetPaths.editDrone(drone.id))}>
+                Sửa thông tin
+              </Button>
+              {!open && (
+                <Button variant="outline" icon="build" onClick={startMaintenance}>
+                  Bắt đầu bảo trì
+                </Button>
+              )}
+            </>
           )
         }
       />
@@ -145,11 +152,6 @@ function DroneDetail({ drone }: { drone: Drone }) {
               )}
               {tab === 'bao-tri' && (
                 <div className="space-y-4">
-                  {editable && !open && (
-                    <Button variant="outline" icon="build" onClick={startMaintenance}>
-                      Bắt đầu bảo trì
-                    </Button>
-                  )}
                   {tickets.length ? (
                     <ul className="divide-y divide-outline-variant border-y border-outline-variant">
                       {tickets.map((ticket) => (

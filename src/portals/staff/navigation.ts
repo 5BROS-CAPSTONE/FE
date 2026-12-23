@@ -42,6 +42,7 @@ export const staffNavigation: NavItem[] = [
     children: [
       { to: '/staff/uav-profiles', label: 'UAV Profile', permission: 'uav-profile:read' },
       { to: '/staff/drones', label: 'Danh sách drone', permission: 'drone:read' },
+      { to: '/staff/bao-tri', label: 'Bảo trì', permission: 'drone:update' },
       { to: '/staff/tram-drone', label: 'Trạm drone', roles: ['MANAGER'] },
     ],
   },
