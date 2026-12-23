@@ -6,10 +6,16 @@ import { useAuth } from '@/auth/authContext'
 import { loginPath, portalInfo, type Portal } from '@/auth/model'
 import Brand from '@/components/brand/Brand'
 
+const brandCaptions: Record<Portal, string> = {
+  admin: 'ADMINISTRATION',
+  staff: 'OPERATIONS WORKSPACE',
+  customer: 'KHÔNG GIAN KHÁCH HÀNG',
+}
+
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center gap-space-sm px-space-md py-space-sm rounded-lg font-label-lg text-label-lg transition-colors ${
     isActive
-      ? 'bg-primary-container text-on-primary-container font-semibold'
+      ? 'bg-primary-fixed text-on-primary-fixed font-semibold'
       : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
   }`
 
@@ -72,11 +78,7 @@ export default function Sidebar({ portal, onNavigate }: { portal: Portal; onNavi
   return (
     <>
       <div className="workspace-brand">
-        <Brand
-          to={`/${portal}`}
-          light={portal === 'admin'}
-          caption={portal === 'admin' ? 'ADMINISTRATION' : 'OPERATIONS WORKSPACE'}
-        />
+        <Brand to={`/${portal}`} caption={brandCaptions[portal]} />
       </div>
       <div className="workspace-nav-label">{portalInfo[portal].label}</div>
       {/* Close the mobile drawer after picking a link */}

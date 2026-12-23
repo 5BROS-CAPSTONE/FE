@@ -12,7 +12,9 @@ import {
 } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
-import { Badge, EmptyState, PreviewBanner } from './AdminUi'
+import { Badge } from '@/components/ui/Badge'
+import EmptyState from '@/components/ui/EmptyState'
+import { PreviewBanner } from './AdminUi'
 import { formatDateTime, useAction } from './adminHelpers'
 import {
   activateConfigVersion,
@@ -71,7 +73,6 @@ export default function OperatingConfigPage() {
   return (
     <>
       <PageIntro
-        eyebrow="Cấu hình nghiệp vụ"
         title="Thiết lập vận hành"
         description="Các ngưỡng hệ thống dùng khi kiểm tra dữ liệu đầu vào cho DSS. Mỗi lần đổi tạo một phiên bản mới; chỉ một phiên bản được áp dụng."
         actions={

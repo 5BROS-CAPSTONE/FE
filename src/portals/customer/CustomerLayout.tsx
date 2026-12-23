@@ -1,4 +1,9 @@
+import { RequestsProvider } from '@/features/requests/RequestsProvider'
 import CustomerWorkspaceLayout from './CustomerWorkspaceLayout'
 export default function CustomerLayout() {
-  return <CustomerWorkspaceLayout />
+  return (
+    <RequestsProvider>
+      <CustomerWorkspaceLayout />
+    </RequestsProvider>
+  )
 }

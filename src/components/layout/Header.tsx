@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { findNavTrail, navigationFor } from '@/app/navigation'
 import Icon from '@/components/ui/Icon'
@@ -29,10 +30,12 @@ export default function Header({
   portal,
   onOpenMenu,
   menuOpen,
+  actions,
 }: {
   portal: Portal
   onOpenMenu: (button: HTMLButtonElement) => void
   menuOpen: boolean
+  actions?: ReactNode
 }) {
   const { session } = useAuth()
   const userName = session?.user.fullName ?? ''
@@ -57,12 +60,15 @@ export default function Header({
         <HeaderCrumbs portal={portal} />
       </div>
       <div className="flex items-center gap-space-md">
-        <div className="hidden flex-col items-end leading-tight xl:flex">
-          <span className="font-label-sm text-label-sm font-semibold uppercase text-on-surface-variant">
-            Hợp tác xã
-          </span>
-          <span className="font-title-sm text-title-sm text-on-surface">{COOPERATIVE}</span>
-        </div>
+        {actions}
+        {portal !== 'customer' && (
+          <div className="hidden flex-col items-end leading-tight xl:flex">
+            <span className="font-label-sm text-label-sm font-semibold uppercase text-on-surface-variant">
+              Hợp tác xã
+            </span>
+            <span className="font-title-sm text-title-sm text-on-surface">{COOPERATIVE}</span>
+          </div>
+        )}
         <Link
           to={`/${portal}/ho-so`}
           className="flex items-center gap-space-sm rounded-lg p-1 hover:bg-surface-container-low"

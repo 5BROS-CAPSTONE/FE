@@ -1,260 +1,307 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { usePortalNavigate, usePortalPath } from '@/app/usePortalNavigation'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
-import Icon from '@/components/ui/Icon'
+import EmptyState from '@/components/ui/EmptyState'
+import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
-import { DroneStatusBadge } from '@/components/ui/StatusBadge'
-import { useFleet } from '@/store/fleetContext'
-import type { DroneStatus } from '@/types'
-import { droneStatusLabel, formatDate, formatDateTime, missionStatusLabel } from '@/utils/format'
-import NotFoundPage from '@/pages/NotFoundPage'
-import DroneActionDialog, { type DroneAction } from '@/features/drones/components/DroneActionDialog'
+import Panel from '@/components/ui/Panel'
+import Tabs from '@/components/ui/Tabs'
+import { DroneBadge, MaintenanceBadge } from '@/features/fleet/components/FleetBadges'
+import { attachedTo, freeSlots, maintenanceProblem, openTicket, profileLabel } from '@/features/fleet/fleetRules'
+import { droneStatusLabels } from '@/features/fleet/labels'
+import { fleetPaths } from '@/features/fleet/paths'
+import { useFleetWork } from '@/features/fleet/useFleetWork'
+import { useListParams } from '@/features/fleet/useListParams'
+import { LogBadge } from '@/features/manager/components/LogRow'
+import { staffPaths } from '@/features/manager/paths'
+import { slotText } from '@/features/manager/planning'
+import { FactRows } from '@/features/requests/components/TicketParts'
+import { formatDay, formatMoment } from '@/features/requests/dates'
+import TicketNotFound from '@/features/requests/pages/TicketNotFound'
+import type { Drone } from '@/types'
+import BatterySet from '../components/BatterySet'
+import DroneActionDialog, { type DroneAction } from '../components/DroneActionDialog'
 
-const chipClass: Record<DroneStatus | 'new', string> = {
-  new: 'bg-secondary-container text-on-secondary-fixed-variant',
-  available: 'bg-primary-fixed text-on-primary-fixed-variant',
-  'in-mission': 'bg-tertiary-fixed text-on-tertiary-fixed',
-  unavailable: 'bg-warning-container text-on-warning-container',
-  retired: 'bg-surface-container text-outline',
-}
-
-function Card({
-  icon,
-  title,
-  aside,
-  children,
-}: {
-  icon: string
-  title: string
-  aside?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <section className="rounded-xl bg-surface-container-lowest p-space-md shadow-sm md:p-space-lg">
-      <div className="mb-space-md flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-space-sm font-title-lg text-title-lg">
-          <Icon name={icon} className="text-primary" /> {title}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  )
-}
+const tabs = ['nhiem-vu', 'pin', 'bao-tri', 'lich-su'] as const
+type Tab = (typeof tabs)[number]
 
 export default function DroneDetailPage() {
   const { id = '' } = useParams()
-  const navigate = usePortalNavigate()
-  const pathFor = usePortalPath()
-  const { can } = useAuth()
-  const { getDrone, getProfile, missions, batteriesOf } = useFleet()
-  const [action, setAction] = useState<DroneAction | null>(null)
+  const { getDrone } = useFleetWork()
   const drone = getDrone(id)
-  if (!drone) return <NotFoundPage title="Không tìm thấy drone" />
+  if (!drone)
+    return <TicketNotFound backTo={fleetPaths.drones} title="Không tìm thấy drone" text="Không có drone này" />
+  return <DroneDetail key={id} drone={drone} />
+}
 
+function DroneDetail({ drone }: { drone: Drone }) {
+  const navigate = useNavigate()
+  const { can, session } = useAuth()
+  const { fleet, requests, flying, getProfile, held } = useFleetWork()
+  const { get, set } = useListParams()
+  const [action, setAction] = useState<DroneAction | null>(null)
+  const tab: Tab = tabs.find((item) => item === get('muc')) ?? 'nhiem-vu'
   const profile = getProfile(drone.profileId)
-  const required = profile?.batteriesPerDrone ?? 1
-  const attached = batteriesOf(drone.id)
-  const held = missions.filter((m) => m.droneId === drone.id)
-  const retired = drone.status === 'retired'
-
+  const editable = can('drone:update') && drone.status !== 'retired'
+  const manager = !!session?.user.roles.includes('MANAGER')
+  const station = requests.stations.find((item) => item.id === requests.droneStations[drone.id])
+  const flights = held(drone.id)
+  const tickets = fleet.maintenance.filter((ticket) => ticket.droneId === drone.id)
+  const open = openTicket(fleet, drone.id)
+  const missing = freeSlots(fleet, drone).length
+  const startMaintenance = () =>
+    maintenanceProblem(fleet, drone, flying) ? setAction('maintenance') : navigate(fleetPaths.newMaintenance(drone.id))
   return (
     <>
       <PageHeading
-        crumbs={[{ label: 'Đội drone' }, { label: 'Danh sách drone', to: '/drones' }, { label: drone.name }]}
+        crumbs={[{ label: 'Danh sách drone', to: '/drones' }, { label: drone.name }]}
         title={drone.name}
-        badge={<DroneStatusBadge status={drone.status} />}
-        subtitle={`Drone vật lý thuộc dòng ${profile?.model ?? '–'}`}
+        subtitle={profile && `Dòng ${profile.manufacturer} ${profile.model}`}
+        badge={<DroneBadge drone={drone} detailed />}
         actions={
-          !retired &&
-          can('drone:update') && (
+          editable && (
             <>
-              <Button variant="outline" icon="edit" onClick={() => navigate(`/drones/${drone.id}/edit`)}>
-                Chỉnh sửa
+              <Button variant="outline" icon="edit" onClick={() => navigate(fleetPaths.editDrone(drone.id))}>
+                Sửa thông tin
               </Button>
-              {drone.status === 'unavailable' ? (
-                <Button variant="outline" icon="play_circle" onClick={() => setAction('reopen')}>
-                  Mở lại
-                </Button>
-              ) : (
-                <Button variant="outline" icon="pause_circle" onClick={() => setAction('unavailable')}>
-                  Chuyển Unavailable
+              {!open && (
+                <Button variant="outline" icon="build" onClick={startMaintenance}>
+                  Bắt đầu bảo trì
                 </Button>
               )}
-              <Button variant="danger-outline" icon="do_not_disturb_on" onClick={() => setAction('retire')}>
-                Ngưng sử dụng
-              </Button>
             </>
           )
         }
       />
-
-      <div className="grid grid-cols-1 gap-space-lg lg:grid-cols-2">
-        <Card icon="info" title="Thông tin chung">
-          <dl className="flex flex-col">
-            {[
-              ['Serial', <span className="font-mono font-semibold">{drone.serial}</span>],
-              [
-                'UAV Profile',
-                <Link
-                  to={pathFor(`/uav-profiles/${drone.profileId}`)}
-                  className="inline-flex items-center gap-1 font-title-sm text-title-sm text-primary hover:underline"
-                >
-                  {profile?.model} – v{profile?.version} <Icon name="open_in_new" size={16} />
-                </Link>,
-              ],
-              ['Ngày thêm', formatDate(drone.addedAt)],
-              ...(drone.status === 'unavailable' && drone.unavailableReason
-                ? [['Lý do Unavailable', drone.unavailableReason]]
-                : []),
-              [
-                'Ghi chú',
-                drone.note ? drone.note : <span className="italic text-on-surface-variant">Không có ghi chú</span>,
-              ],
-            ].map(([label, value], i) => (
-              <div
-                key={label as string}
-                className={`flex items-center justify-between gap-4 rounded-lg px-space-sm py-3 ${i % 2 === 0 ? 'bg-surface-container-low/60' : ''}`}
-              >
-                <dt className="font-label-md text-label-md text-on-surface-variant">{label}</dt>
-                <dd className="text-right">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
-
-        <Card
-          icon="battery_charging_full"
-          title="Bộ pin"
-          aside={
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-label-sm text-label-sm font-semibold ${
-                attached.length >= required
-                  ? 'bg-primary-fixed text-on-primary-fixed-variant'
-                  : 'bg-error-container text-on-error-container'
-              }`}
+      <NextStep
+        drone={drone}
+        editable={editable}
+        actions={
+          open ? (
+            <Button
+              icon="assignment_turned_in"
+              onClick={() => navigate(fleetPaths.maintenanceResult(drone.id, open.id))}
             >
-              <Icon name={attached.length >= required ? 'check_circle' : 'error'} size={14} />
-              {attached.length}/{required} pin theo UAV Profile
-            </span>
-          }
-        >
-          {attached.length === 0 ? (
-            <p className="rounded-lg bg-surface-container-low p-space-md text-on-surface-variant">
-              Chưa gắn pin cho drone này.
-            </p>
+              Ghi kết quả bảo trì
+            </Button>
+          ) : missing ? (
+            <Button icon="battery_charging_full" onClick={() => set('muc', 'pin')}>
+              Đi tới gắn pin
+            </Button>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="h-10 bg-surface-container-low font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">
-                    <th className="px-space-sm">Mã pin</th>
-                    <th className="px-space-sm">Dung lượng danh định</th>
-                    <th className="px-space-sm text-right">Gắn từ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attached.map((b) => (
-                    <tr key={b.code} className="h-12">
-                      <td className="px-space-sm">
-                        <span className="flex items-center gap-2 whitespace-nowrap font-mono font-semibold">
-                          <Icon name="battery_full" size={18} filled className="text-primary" /> {b.code}
+            <Button icon="play_arrow" onClick={() => setAction('reopen')}>
+              Mở lại drone
+            </Button>
+          )
+        }
+        next={
+          open
+            ? 'Xong việc thì ghi kết quả, drone đủ pin sẽ tự về Sẵn sàng.'
+            : missing
+              ? `Còn thiếu ${missing} pin. Gắn đủ pin rồi mở lại drone.`
+              : 'Pin đã đủ. Xử lý xong thì mở lại để Manager chọn được drone.'
+        }
+      />
+      <div className="ticket-layout">
+        <Panel title="Chi tiết drone">
+          <div className="p-5">
+            <Tabs
+              label="Các phần của drone"
+              value={tab}
+              onChange={(value) => set('muc', value)}
+              tabs={[
+                { value: 'nhiem-vu', label: 'Chuyến đang giữ chỗ', count: flights.length },
+                { value: 'pin', label: 'Bộ pin', count: attachedTo(fleet, drone.id).length },
+                { value: 'bao-tri', label: 'Bảo trì', count: tickets.length },
+                { value: 'lich-su', label: 'Lịch sử' },
+              ]}
+            />
+            <div role="tabpanel" aria-label="Nội dung phần đang chọn">
+              {tab === 'nhiem-vu' &&
+                (flights.length ? (
+                  <ul className="divide-y divide-outline-variant">
+                    {flights.map(({ ticket, log }) => (
+                      <li
+                        key={`${ticket.code}-${log.number}`}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      >
+                        <span className="min-w-0">
+                          <strong className="block font-semibold">
+                            {manager ? (
+                              <Link to={staffPaths.log(ticket.code, log.number)} className="text-primary underline">
+                                {ticket.title}
+                              </Link>
+                            ) : (
+                              ticket.title
+                            )}
+                          </strong>
+                          <small className="text-body-sm text-on-surface-variant">
+                            {ticket.code} · Chuyến {log.number} · {slotText(log)}
+                          </small>
                         </span>
-                      </td>
-                      <td className="px-space-sm font-title-sm text-title-sm">{b.capacityAh} Ah</td>
-                      <td className="px-space-sm text-right">{b.attachedAt ? formatDate(b.attachedAt) : '–'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                        <LogBadge ticket={ticket} log={log} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState icon="event_available" title="Chưa có chuyến bay nào giữ chỗ drone này" />
+                ))}
+              {tab === 'pin' && (
+                <BatterySet drone={drone} editable={editable} onUnavailable={() => setAction('unavailable')} />
+              )}
+              {tab === 'bao-tri' && (
+                <div className="space-y-4">
+                  {tickets.length ? (
+                    <ul className="divide-y divide-outline-variant border-y border-outline-variant">
+                      {tickets.map((ticket) => (
+                        <li key={ticket.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                          <span className="min-w-0">
+                            <Link
+                              to={fleetPaths.maintenance(drone.id, ticket.id)}
+                              className="block font-semibold text-primary underline"
+                            >
+                              {ticket.content}
+                            </Link>
+                            <small className="text-body-sm text-on-surface-variant">
+                              {ticket.id} · {formatDay(ticket.startDate)}
+                              {ticket.endDate && ` đến ${formatDay(ticket.endDate)}`} · {ticket.openedBy}
+                              {ticket.closedBy && ticket.closedBy !== ticket.openedBy && ` / ${ticket.closedBy}`}
+                            </small>
+                          </span>
+                          <MaintenanceBadge ticket={ticket} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EmptyState icon="build" title="Chưa có phiếu bảo trì nào" />
+                  )}
+                </div>
+              )}
+              {tab === 'lich-su' && <History drone={drone} />}
+            </div>
+          </div>
+        </Panel>
+        <Panel title="Thông tin drone">
+          <div className="p-5">
+            <FactRows
+              items={[
+                ['Serial', drone.serial],
+                [
+                  'UAV Profile',
+                  profile && (
+                    <Link to={fleetPaths.profile(profile.id)} className="text-primary underline">
+                      {profileLabel(profile)}
+                    </Link>
+                  ),
+                ],
+                [
+                  'Trạm gốc',
+                  station &&
+                    (manager ? (
+                      <Link to={staffPaths.station(station.id)} className="text-primary underline">
+                        {station.name}
+                      </Link>
+                    ) : (
+                      station.name
+                    )),
+                ],
+                ['Ngày thêm', formatMoment(drone.addedAt)],
+                ['Ghi chú', drone.note],
+              ]}
+            />
+          </div>
+          {editable && (
+            <div className="space-y-3 border-t border-outline-variant p-5">
+              {drone.status !== 'unavailable' && (
+                <Button variant="outline" icon="pause" className="w-full" onClick={() => setAction('unavailable')}>
+                  Chuyển Không khả dụng
+                </Button>
+              )}
+              <Button variant="danger-outline" className="w-full" onClick={() => setAction('retire')}>
+                Ngưng sử dụng
+              </Button>
             </div>
           )}
-        </Card>
+        </Panel>
+      </div>
+      {action && <DroneActionDialog drone={drone} action={action} onClose={() => setAction(null)} />}
+    </>
+  )
+}
 
-        <Card icon="event_upcoming" title="Nhiệm vụ đang giữ chỗ">
-          {held.length === 0 ? (
-            <p className="rounded-lg bg-surface-container-low p-space-md text-on-surface-variant">
-              Không có nhiệm vụ nào giữ chỗ drone.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-space-sm">
-              {held.map((m) => (
-                <div
-                  key={m.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-container-low p-space-md"
-                >
-                  <div className="flex items-center gap-space-md">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-container-lowest text-tertiary">
-                      <Icon name="agriculture" />
-                    </span>
-                    <div>
-                      <p className="font-title-md text-title-md">{m.name}</p>
-                      <p className="flex items-center gap-1 text-on-surface-variant">
-                        <Icon name="calendar_today" size={14} /> {formatDate(m.date)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-tertiary-fixed px-2.5 py-1 font-label-md text-label-md text-on-tertiary-fixed">
-                      <Icon name={m.status === 'In-flight' ? 'flight_takeoff' : 'task_alt'} size={16} />{' '}
-                      {missionStatusLabel[m.status]}
-                    </span>
-                    {m.assessment?.status === 'STALE' && (
-                      <span className="rounded-full bg-warning-container px-2.5 py-1 font-label-md text-label-md text-on-warning-container ring-1 ring-warning-outline">
-                        Đánh giá STALE
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
+/** Drone chưa bay được thì nói vì sao và làm gì tiếp, thay vì để người dùng tự tìm. */
+function NextStep({
+  drone,
+  editable,
+  next,
+  actions,
+}: {
+  drone: Drone
+  editable: boolean
+  next: string
+  actions: ReactNode
+}) {
+  if (drone.status !== 'unavailable') return null
+  return (
+    <Notice tone="warning" title={drone.unavailableReason ?? 'Không khả dụng'}>
+      {editable && (
+        <span className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <span>{next}</span>
+          {actions}
+        </span>
+      )}
+    </Notice>
+  )
+}
 
-        <Card
-          icon="history"
-          title="Lịch sử trạng thái"
-          aside={
-            <span className="font-label-md text-label-md text-on-surface-variant">{drone.history.length} bản ghi</span>
-          }
-        >
-          <ol className="relative flex flex-col gap-space-md border-l-2 border-surface-container pl-space-md">
-            {drone.history.map((h, i) => (
-              <li key={h.at + h.to} className="relative">
-                <span
-                  className={`absolute -left-[23px] top-4 h-3 w-3 rounded-full ring-4 ring-surface-container-lowest ${
-                    i === 0 ? 'bg-primary' : 'bg-secondary'
-                  }`}
-                />
-                <div className="flex flex-col gap-2 rounded-lg bg-surface-container-low p-space-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-on-surface-variant">{formatDateTime(h.at)}</span>
-                    <span className="rounded bg-surface-container-lowest px-2 py-0.5 font-label-md text-label-md">
-                      {h.by}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`rounded px-2 py-0.5 font-label-md text-label-md ${chipClass[h.from]}`}>
-                      {droneStatusLabel[h.from]}
-                    </span>
-                    <Icon name="arrow_forward" size={16} className="text-on-surface-variant" />
-                    <span className={`rounded px-2 py-0.5 font-label-md text-label-md ${chipClass[h.to]}`}>
-                      {droneStatusLabel[h.to]}
-                    </span>
-                  </div>
-                  <p className="flex items-center gap-1 text-on-surface-variant">
-                    <Icon name="chat_bubble" size={16} /> Lý do: “{h.reason}”
-                  </p>
-                </div>
+function History({ drone }: { drone: Drone }) {
+  const { requests } = useFleetWork()
+  const stationName = (id: string | null) =>
+    id ? (requests.stations.find((station) => station.id === id)?.name ?? id) : 'Chưa gán trạm'
+  const changes = [
+    ...drone.changes.map((item) => ({ at: item.at, by: item.by, text: `${item.field}: ${item.from} → ${item.to}` })),
+    ...(requests.droneMoves ?? [])
+      .filter((move) => move.droneId === drone.id)
+      .map((move) => ({
+        at: move.at,
+        by: move.actor,
+        text: `Trạm gốc: ${stationName(move.from)} → ${stationName(move.to)}`,
+      })),
+  ].toSorted((a, b) => b.at.localeCompare(a.at))
+  return (
+    <div className="grid gap-8 md:grid-cols-2">
+      <section>
+        <h3 className="mb-3 font-semibold">Trạng thái</h3>
+        <ol className="ticket-timeline">
+          {drone.history.map((item, index) => (
+            <li key={index}>
+              {item.from === 'new' ? 'Thêm mới' : droneStatusLabels[item.from]} → {droneStatusLabels[item.to]}
+              <small>{item.reason}</small>
+              <small>
+                {item.by} · {formatMoment(item.at)}
+              </small>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section>
+        <h3 className="mb-3 font-semibold">Thông tin và trạm</h3>
+        {changes.length ? (
+          <ol className="ticket-timeline">
+            {changes.map((item, index) => (
+              <li key={index}>
+                {item.text}
+                <small>
+                  {item.by} · {formatMoment(item.at)}
+                </small>
               </li>
             ))}
           </ol>
-        </Card>
-      </div>
-
-      {action && <DroneActionDialog drone={drone} action={action} onClose={() => setAction(null)} />}
-    </>
+        ) : (
+          <p className="text-body-sm text-on-surface-variant">Chưa thay đổi lần nào.</p>
+        )}
+      </section>
+    </div>
   )
 }

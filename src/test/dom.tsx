@@ -28,6 +28,20 @@ export function installMatchMedia(desktop = false) {
   })) as unknown as typeof window.matchMedia
 }
 
+/** Node mới có sẵn localStorage nhưng thiếu hàm; thay bằng bản trong bộ nhớ, sạch cho từng test. */
+export function installLocalStorage() {
+  const saved = new Map<string, string>()
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => void saved.set(key, value),
+      removeItem: (key: string) => void saved.delete(key),
+      clear: () => saved.clear(),
+    },
+  })
+}
+
 /** Crosses the breakpoint the way a real resize would, notifying subscribers. */
 export function setDesktop(desktop: boolean) {
   act(() => {

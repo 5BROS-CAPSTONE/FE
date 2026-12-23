@@ -5,9 +5,14 @@ export interface ProfileVersion {
   createdAt: string
   createdBy: string
   note: string
+  /** Thông số của đúng phiên bản này, để xem lại. */
+  specs: ProfileSpecs
 }
 
-/** The 13 technical fields of a UAV Profile, taken from the manufacturer's datasheet. */
+/** Việc drone làm được, trùng ba loại nhiệm vụ. */
+export type Capability = 'SPRAY' | 'FERTILIZE' | 'SURVEY'
+
+/** Technical fields of a UAV Profile, taken from the manufacturer's datasheet. */
 export interface ProfileSpecs {
   manufacturer: string
   model: string
@@ -23,6 +28,11 @@ export interface ProfileSpecs {
   maxTempC: number
   maxSpeedMs: number
   maxFlightTimeMin: number
+  capabilities: Capability[]
+  /** Không bắt buộc; rỗng khi chưa ghi. */
+  sourceUrl: string
+  /** YYYY-MM-DD hoặc rỗng. */
+  sourceDate: string
 }
 
 export interface UavProfile extends ProfileSpecs {

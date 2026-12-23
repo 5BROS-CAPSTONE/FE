@@ -14,7 +14,10 @@ import {
 } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Modal, { InfoNote } from '@/components/ui/Modal'
-import { Badge, EmptyState, PreviewBanner, Tabs, type BadgeTone } from './AdminUi'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import EmptyState from '@/components/ui/EmptyState'
+import Tabs from '@/components/ui/Tabs'
+import { PreviewBanner } from './AdminUi'
 import { formatDateTime, useAction } from './adminHelpers'
 import {
   activateDeployment,
@@ -85,7 +88,6 @@ export default function ModelsPage() {
   return (
     <>
       <PageIntro
-        eyebrow="Mô hình DSS"
         title="Danh mục model"
         description="Model đã tích hợp và cấu hình dùng model nào cho từng loại nhiệm vụ. Admin cấu hình, Expert rà soát, sau đó mới kích hoạt."
         actions={

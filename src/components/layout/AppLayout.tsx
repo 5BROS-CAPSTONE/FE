@@ -1,20 +1,43 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import Icon from '@/components/ui/Icon'
+import Toast from '@/components/ui/Toast'
 import { useFleet } from '@/store/fleetContext'
 import type { Portal } from '@/auth/model'
 import { useAuth } from '@/auth/authContext'
 import PageTransition from '@/motion/PageTransition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
-export default function AppLayout({ portal }: { portal: Portal }) {
+const documentTitles: Record<Portal, string> = {
+  admin: 'Quản trị hệ thống',
+  staff: 'Không gian vận hành',
+  customer: 'Không gian khách hàng',
+}
+
+interface AppLayoutProps {
+  portal: Portal
+  /** Thông báo của kho dữ liệu riêng của cổng; bỏ trống thì dùng của đội bay. */
+  toast?: string | null
+  note?: string
+  headerActions?: ReactNode
+  bottomNav?: ReactNode
+}
+
+/** Khung dùng chung cho mọi cổng: thanh bên, thanh trên và vùng nội dung. */
+export default function AppLayout({
+  portal,
+  toast,
+  note = 'Dữ liệu nghiệp vụ trong không gian này là dữ liệu trải nghiệm.',
+  headerActions,
+  bottomNav,
+}: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const desktop = useMediaQuery('(min-width: 1024px)')
   const drawerRef = useRef<HTMLElement>(null)
   const openerRef = useRef<HTMLButtonElement | null>(null)
-  const { toast } = useFleet()
+  const fleet = useFleet()
   const { session } = useAuth()
   const [wasDesktop, setWasDesktop] = useState(desktop)
   if (desktop !== wasDesktop) {
@@ -22,7 +45,7 @@ export default function AppLayout({ portal }: { portal: Portal }) {
     if (desktop) setMenuOpen(false)
   }
   useEffect(() => {
-    document.title = `${portal === 'admin' ? 'Quản trị hệ thống' : 'Không gian vận hành'} · SmartDroneHub`
+    document.title = `${documentTitles[portal]} · SmartDroneHub`
   }, [portal])
   useEffect(() => {
     if (desktop || !menuOpen) return
@@ -87,6 +110,7 @@ export default function AppLayout({ portal }: { portal: Portal }) {
       <div className="lg:pl-64" inert={!desktop && menuOpen}>
         <Header
           portal={portal}
+          actions={headerActions}
           menuOpen={menuOpen}
           onOpenMenu={(button) => {
             openerRef.current = button
@@ -98,23 +122,16 @@ export default function AppLayout({ portal }: { portal: Portal }) {
             <span className="rounded bg-secondary-container px-1.5 py-0.5 font-semibold">
               {session?.mode === 'demo' ? 'Đăng nhập demo' : 'Đã kết nối tài khoản'}
             </span>
-            Dữ liệu nghiệp vụ trong không gian này là dữ liệu trải nghiệm.
+            {note}
           </div>
           <PageTransition>
             <Outlet />
           </PageTransition>
         </main>
+        {bottomNav}
       </div>
 
-      {toast && (
-        <div
-          role="status"
-          className="ui-toast fixed bottom-20 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-space-sm rounded-lg bg-inverse-surface px-space-md py-space-sm font-label-lg text-label-lg text-inverse-on-surface shadow-xl"
-        >
-          <Icon name="check_circle" size={18} className="text-inverse-primary" />
-          {toast}
-        </div>
-      )}
+      <Toast message={toast === undefined ? fleet.toast : toast} />
     </div>
   )
 }

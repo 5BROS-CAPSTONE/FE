@@ -6,7 +6,8 @@ import { roleLabels } from '@/auth/model'
 import { inputClass, Notice, PageIntro, Panel, tableClass, tdClass, thClass } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
-import { Badge, EmptyState, type BadgeTone } from './AdminUi'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import EmptyState from '@/components/ui/EmptyState'
 import { formatDateTime } from './adminHelpers'
 import {
   actionLabel,
@@ -118,7 +119,6 @@ export default function AuditLogPage() {
   return (
     <>
       <PageIntro
-        eyebrow={everything ? 'Người dùng và truy cập' : 'Vận hành'}
         title={everything ? 'Nhật ký thao tác' : 'Nhật ký nghiệp vụ'}
         description={
           everything

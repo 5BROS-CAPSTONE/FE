@@ -2,9 +2,12 @@ import type { RouteObject } from 'react-router-dom'
 import { flattenNavigation } from '@/app/navigation'
 import { RequireAccess } from '@/auth/RouteGuards'
 import ProfilePage from '@/auth/ProfilePage'
-import { droneRoutes } from '@/features/drones/routes'
-import { operationsRoutes } from '@/features/operations/routes'
-import { uavProfileRoutes } from '@/features/uav-profiles/routes'
+import { batteryRoutes } from '@/features/batteries/routes'
+import { droneFormRoutes, droneRoutes } from '@/features/drones/routes'
+import { expertRoutes } from '@/features/expert/routes'
+import { managerRoutes } from '@/features/manager/routes'
+import { operatorRoutes } from '@/features/operator/routes'
+import { uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/routes'
 import AuditLogPage from '@/portals/admin/AuditLogPage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -12,10 +15,10 @@ import StaffLayout from './StaffLayout'
 import StaffHomePage from './StaffHomePage'
 import { staffNavigation } from './navigation'
 
-const isForm = (route: RouteObject) => route.path?.endsWith('/new') || route.path?.endsWith('/edit')
-const implemented = new Set(['uav-profiles', 'drones', 'khu-vuc-canh-tac', 'quan-ly-phieu', 'nhat-ky', 'ho-so'])
+/** Màn chưa làm, chỉ có trên menu. Vẫn chặn theo đúng role và quyền của mục đó. */
+const comingSoon = new Set(['danh-gia-kha-thi', 'du-lieu-moi-truong'])
 const placeholders: RouteObject[] = flattenNavigation(staffNavigation)
-  .filter((item) => !item.exact && !implemented.has(item.to.split('/')[2]))
+  .filter((item) => comingSoon.has(item.to.split('/')[2]))
   .map((item) => ({
     element: <RequireAccess permission={item.permission} roles={item.roles} />,
     children: [{ path: item.to.split('/')[2], element: <ComingSoonPage title={item.label} /> }],
@@ -29,25 +32,18 @@ export const staffRoute: RouteObject = {
     {
       element: <RequireAccess permission="uav-profile:read" />,
       children: [
-        ...uavProfileRoutes.filter((route) => !isForm(route)),
-        { element: <RequireAccess permission="uav-profile:update" />, children: uavProfileRoutes.filter(isForm) },
+        ...uavProfileRoutes,
+        { element: <RequireAccess permission="uav-profile:update" />, children: uavProfileFormRoutes },
       ],
     },
     {
       element: <RequireAccess permission="drone:read" />,
-      children: [
-        ...droneRoutes.filter((route) => !isForm(route)),
-        { element: <RequireAccess permission="drone:update" />, children: droneRoutes.filter(isForm) },
-      ],
+      children: [...droneRoutes, { element: <RequireAccess permission="drone:update" />, children: droneFormRoutes }],
     },
-    {
-      element: <RequireAccess permission="area:read" />,
-      children: operationsRoutes.filter((route) => route.path === 'khu-vuc-canh-tac'),
-    },
-    {
-      element: <RequireAccess roles={['MANAGER']} />,
-      children: operationsRoutes.filter((route) => route.path === 'quan-ly-phieu'),
-    },
+    ...managerRoutes,
+    ...operatorRoutes,
+    ...batteryRoutes,
+    ...expertRoutes,
     {
       element: <RequireAccess permission="audit:read-operations" />,
       children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],

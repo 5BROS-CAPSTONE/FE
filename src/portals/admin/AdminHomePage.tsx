@@ -8,7 +8,7 @@ import { Notice, Panel } from '@/features/operations/OperationUi'
 import Icon from '@/components/ui/Icon'
 import { backendRoles, listAllAccounts } from './accountsApi'
 import { adminNavigation } from './navigation'
-import { Badge } from './AdminUi'
+import { Badge } from '@/components/ui/Badge'
 import { formatDuration, formatRelative, initials } from './adminHelpers'
 import {
   greeting,

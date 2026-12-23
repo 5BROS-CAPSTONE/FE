@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router-dom'
 import ProfilePage from '@/auth/ProfilePage'
-import { operationsRoutes } from '@/features/operations/routes'
+import { RequireAccess } from '@/auth/RouteGuards'
+import { customerRequestRoutes } from '@/features/requests/routes'
 import NotFoundPage from '@/pages/NotFoundPage'
 import CustomerLayout from './CustomerLayout'
 import CustomerHomePage from './CustomerHomePage'
@@ -9,7 +10,7 @@ export const customerRoute: RouteObject = {
   element: <CustomerLayout />,
   children: [
     { index: true, element: <CustomerHomePage /> },
-    ...operationsRoutes,
+    { element: <RequireAccess roles={['CUSTOMER']} />, children: customerRequestRoutes },
     { path: 'ho-so', element: <ProfilePage /> },
     { path: '*', element: <NotFoundPage /> },
   ],

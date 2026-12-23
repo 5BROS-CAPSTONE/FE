@@ -5,7 +5,7 @@ import { ApiError, errorMessage } from '@/auth/api'
 import { roleLabels, type AppRole, type AuthUser } from '@/auth/model'
 import { inputClass, Notice, PageIntro, Panel, tableClass, tdClass, thClass } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
-import { Badge } from './AdminUi'
+import { Badge } from '@/components/ui/Badge'
 import {
   ActivationLinkDialog,
   CreateAccountDialog,
@@ -136,7 +136,6 @@ export default function AccountsPage() {
   return (
     <>
       <PageIntro
-        eyebrow="Người dùng và truy cập"
         title="Tài khoản"
         description="Cấp tài khoản cho nhân viên và khách hàng, đổi vai trò, đặt lại mật khẩu và khóa tài khoản."
         actions={
