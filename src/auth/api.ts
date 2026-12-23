@@ -30,6 +30,8 @@ const errorMessages: Record<string, string> = {
   CURRENT_PASSWORD_INCORRECT: 'Mật khẩu hiện tại không đúng.',
   VERSION_CONFLICT: 'Dữ liệu vừa được người khác sửa. Hãy tải lại rồi thử lại.',
   MAINTENANCE_MESSAGE_REQUIRED: 'Nhập nội dung thông báo bảo trì.',
+  MISSION_TYPE_CODE_EXISTS: 'Mã loại nhiệm vụ này đã có. Hãy đặt mã khác.',
+  MISSION_TYPE_NOT_FOUND: 'Không tìm thấy loại nhiệm vụ. Hãy tải lại trang.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   EMAIL_ALREADY_EXISTS: 'Email này đã được cấp cho một tài khoản khác.',
   USER_NOT_FOUND: 'Không tìm thấy tài khoản. Có thể ai đó vừa xoá hoặc đổi email.',

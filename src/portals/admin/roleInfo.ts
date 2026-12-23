@@ -7,6 +7,8 @@ export const resourceLabels: Record<string, string> = {
   'uav-profile': 'UAV Profile',
   drone: 'Drone',
   audit: 'Nhật ký thao tác',
+  'mission-type': 'Loại nhiệm vụ',
+  'operating-config': 'Thiết lập vận hành',
   'system-setting': 'Cấu hình hệ thống',
 }
 
@@ -15,13 +17,14 @@ export const actionText: Record<string, string> = {
   create: 'Tạo mới',
   update: 'Sửa',
   'assign-roles': 'Đổi vai trò',
+  'update-capabilities': 'Chọn năng lực drone',
   'read-operations': 'Xem phần nghiệp vụ',
 }
 
 export const roleDescriptions: Partial<Record<AppRole, string>> = {
   ADMIN: 'Quản trị người dùng, quyền truy cập và cấu hình hệ thống.',
   MANAGER: 'Tiếp nhận phiếu, lập kế hoạch và phê duyệt nhiệm vụ.',
-  EXPERT: 'Thông số UAV Profile, luật an toàn và rà soát model.',
+  EXPERT: 'Luật an toàn, thiết lập vận hành, năng lực drone và rà soát model.',
   OPERATOR: 'Kiểm tra trước bay, thực hiện và ghi kết quả lượt bay.',
   TECHNICIAN: 'Quản lý drone, pin và bảo trì.',
   CUSTOMER: 'Gửi phiếu yêu cầu, theo dõi nhiệm vụ của trang trại mình.',

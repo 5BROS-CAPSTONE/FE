@@ -84,7 +84,7 @@ describe('listAuditRecords ở chế độ demo', () => {
         code,
         name: code,
         description: '',
-        requiredFields: ['field'],
+        requiredFields: ['cropType'],
         departureModes: ['ON_SITE'],
         defaultDepartureMode: 'ON_SITE',
         operatingParameters: [],

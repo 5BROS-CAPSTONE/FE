@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import Icon from '@/components/ui/Icon'
+import { roundButton } from './settingsStyles'
 import {
   numberSettings,
   settingLabels,
@@ -9,9 +10,6 @@ import {
 } from './systemSettingsApi'
 
 export type NumberKey = keyof typeof numberSettings
-
-const roundButton =
-  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface transition-colors hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-40'
 
 /** Một con số: kéo thanh trượt hoặc bấm trừ, cộng. Không thể ra ngoài mức cho phép. */
 export function SettingSlider({

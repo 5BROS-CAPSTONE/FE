@@ -1,310 +1,336 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ApiError, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
-import {
-  inputClass,
-  labelClass,
-  Notice,
-  PageIntro,
-  Panel,
-  tableClass,
-  tdClass,
-  thClass,
-} from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
-import Modal from '@/components/ui/Modal'
-import { Badge } from '@/components/ui/Badge'
 import EmptyState from '@/components/ui/EmptyState'
-import { PreviewBanner } from './AdminUi'
-import { formatDateTime, useAction } from './adminHelpers'
+import { FormActionBar } from '@/components/ui/FormFields'
+import Panel from '@/components/ui/Panel'
+import { Notice, PageIntro, tableClass, tdClass, thClass } from '@/features/operations/OperationUi'
+import { formatDateTime } from './adminHelpers'
+import ConfirmChangesDialog from './ConfirmChangesDialog'
+import { BatteryBar, OperatingNumber } from './OperatingControls'
 import {
-  activateConfigVersion,
-  activeConfig,
-  createConfigVersion,
-  listConfigVersions,
-  operatingConfigFields,
-  operatingConfigProblem,
-  type OperatingConfig,
-  type OperatingConfigVersion,
-} from './adminPreview'
+  fromOperatingDraft,
+  getOperatingConfig,
+  operatingChanges,
+  operatingErrors,
+  operatingKeys,
+  operatingProblem,
+  operatingText,
+  saveOperatingConfig,
+  toOperatingDraft,
+  type OperatingConfigState,
+  type OperatingDraft,
+  type OperatingKey,
+} from './operatingConfigApi'
+import { SettingCard } from './SettingsControls'
 
-type Draft = Record<keyof OperatingConfig, string>
+/** Giờ hết hạn của số đo lấy lúc 08:00, ví dụ "08:45" hoặc "08:00 hôm sau". */
+function expiresAt(minutes: number) {
+  const total = 8 * 60 + minutes
+  const time = `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+  return total >= 24 * 60 ? `${time} hôm sau` : time
+}
 
-const toDraft = (values?: OperatingConfig): Draft =>
-  Object.fromEntries(
-    operatingConfigFields.map((field) => [field.key, values ? String(values[field.key]) : '']),
-  ) as Draft
+const dayAfter = (from: number, days: number) => {
+  const at = new Date(from)
+  at.setDate(at.getDate() + days)
+  return at.toLocaleDateString('vi-VN')
+}
 
-const fromDraft = (draft: Draft): OperatingConfig =>
-  Object.fromEntries(
-    operatingConfigFields.map((field) => [field.key, draft[field.key] === '' ? NaN : Number(draft[field.key])]),
-  ) as unknown as OperatingConfig
-
-const versionStatus = (version: OperatingConfigVersion) =>
-  version.retiredAt ? (
-    <Badge>Đã thay thế</Badge>
-  ) : version.activatedAt ? (
-    <Badge tone="success">Đang áp dụng</Badge>
-  ) : (
-    <Badge tone="warning">Bản nháp</Badge>
-  )
-
+/** CFG-03. Expert sửa; Admin, Manager, Operator và Kỹ thuật viên chỉ xem. */
 export default function OperatingConfigPage() {
-  const { session } = useAuth()
-  const actor = session?.user.fullName ?? 'Quản trị viên'
-  const [versions, setVersions] = useState<OperatingConfigVersion[]>([])
+  const { session, can, expire } = useAuth()
+  const mode = session?.mode ?? 'demo'
+  const token = session?.accessToken
+  const edits = can('operating-config:update')
+  const [state, setState] = useState<OperatingConfigState | null>(null)
+  const [draft, setDraft] = useState<OperatingDraft>(() => toOperatingDraft())
+  const [openedAt] = useState(() => Date.now())
   const [reload, setReload] = useState(0)
-  const [editing, setEditing] = useState(false)
-  const [viewing, setViewing] = useState<OperatingConfigVersion | null>(null)
-  const action = useAction(() => {
-    setEditing(false)
-    setReload((value) => value + 1)
-  })
+  const [showErrors, setShowErrors] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState('')
 
   useEffect(() => {
     let active = true
-    void listConfigVersions().then((next) => active && setVersions(next))
+    getOperatingConfig(mode, token).then(
+      (next) => {
+        if (!active) return
+        setState(next)
+        setDraft(toOperatingDraft(next.current?.values))
+        setError('')
+      },
+      (failure) => {
+        if (!active) return
+        if (failure instanceof ApiError && failure.status === 401) expire()
+        else setError(errorMessage(failure))
+      },
+    )
     return () => {
       active = false
     }
-  }, [reload])
+  }, [mode, token, expire, reload])
 
-  const current = activeConfig(versions)
+  const current = state?.current ?? null
+  const saved = current?.values
+  const errors = showErrors ? operatingErrors(draft) : {}
+  const missing = operatingKeys.filter((key) => !draft[key].trim()).length
+  const touched = operatingKeys.some((key) => draft[key] !== toOperatingDraft(saved)[key])
+  const changes = operatingChanges(saved, fromOperatingDraft(draft))
+
+  const review = () => {
+    setShowErrors(true)
+    setError('')
+    const wrong = operatingKeys.find((key) => operatingProblem(key, draft[key]))
+    if (wrong) document.getElementById(wrong)?.focus()
+    else if (changes.length) setConfirming(true)
+  }
+
+  const save = async (reason: string) => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const caller = { mode, token, actor: session?.user.fullName ?? 'Chuyên gia an toàn' }
+      const next = await saveOperatingConfig(caller, fromOperatingDraft(draft), reason, current?.versionNo ?? 0)
+      setState(next)
+      setDraft(toOperatingDraft(next.current?.values))
+      setShowErrors(false)
+      setDone('Đã lưu. Các con số mới được áp dụng ngay.')
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 401) expire()
+      else setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+      setConfirming(false)
+    }
+  }
+
+  const number = (name: OperatingKey) =>
+    edits ? (
+      <OperatingNumber
+        name={name}
+        value={draft[name]}
+        saved={saved?.[name]}
+        error={errors[name]}
+        onChange={(next) => {
+          setDone('')
+          setDraft((value) => ({ ...value, [name]: next }))
+        }}
+      />
+    ) : (
+      saved && <p className="text-display tabular-nums text-on-surface">{operatingText(name, saved[name])}</p>
+    )
+
+  /** Ví dụ chỉ hiện khi mọi số nó cần đều đã nhập đúng. */
+  const example = (names: OperatingKey[], text: (...values: number[]) => ReactNode) =>
+    names.some((name) => operatingProblem(name, draft[name]))
+      ? 'Chọn số để xem ví dụ.'
+      : text(...names.map((name) => Number(draft[name])))
 
   return (
-    <>
+    <div className="ui-form-layout">
       <PageIntro
         title="Thiết lập vận hành"
-        description="Các ngưỡng hệ thống dùng khi kiểm tra dữ liệu đầu vào cho DSS. Mỗi lần đổi tạo một phiên bản mới; chỉ một phiên bản được áp dụng."
+        description={
+          edits
+            ? 'Các con số an toàn dùng cho mọi chuyến bay. Kéo hoặc gõ số, xem ví dụ ngay bên dưới.'
+            : 'Các con số an toàn dùng cho mọi chuyến bay, do Expert quyết định.'
+        }
         actions={
-          <Button icon="edit_note" onClick={() => (action.clear(), setEditing(true))}>
-            Tạo phiên bản mới
+          <Button
+            variant="outline"
+            icon="refresh"
+            onClick={() => {
+              setDone('')
+              setShowErrors(false)
+              setReload((value) => value + 1)
+            }}
+          >
+            Tải lại
           </Button>
         }
       />
-      <PreviewBanner code="CFG-03">
-        Bảng operating_config_versions đã có trong DB nhưng chưa có API /operating-config.
-      </PreviewBanner>
-      {(action.error || action.done) && !editing && (
-        <Notice tone={action.error ? 'error' : 'info'}>{action.error || action.done}</Notice>
+      {error && (
+        <Notice tone="error" alert>
+          {error}
+        </Notice>
+      )}
+      {done && (
+        <div role="status">
+          <Notice tone="success">{done}</Notice>
+        </div>
+      )}
+      {!state && !error && <p role="status">Đang tải thiết lập…</p>}
+
+      {state && !current && !edits && (
+        <Panel title="Đang áp dụng">
+          <EmptyState icon="settings_alert" title="Expert chưa nhập con số nào">
+            Khi Expert lưu lần đầu, các con số sẽ hiện ở đây.
+          </EmptyState>
+        </Panel>
+      )}
+      {state && !current && edits && (
+        <Notice tone="info">Chưa có con số nào. Nhập đủ 6 ô rồi bấm Lưu để áp dụng lần đầu.</Notice>
       )}
 
-      <Panel
-        title="Đang áp dụng"
-        aside={current ? `Phiên bản v${current.versionNo} · từ ${formatDateTime(current.activatedAt)}` : undefined}
-        className="mb-5"
-      >
-        {current ? (
-          <div className="grid gap-px bg-outline-variant/30 sm:grid-cols-2 xl:grid-cols-3">
-            {operatingConfigFields.map((field) => (
-              <div key={field.key} className="bg-surface-container-lowest p-5">
-                <p className="text-xs text-on-surface-variant">{field.label}</p>
-                <p className="mt-1 text-2xl font-bold text-on-surface">
-                  {current.values[field.key]}
-                  <span className="ml-1 text-sm font-medium text-on-surface-variant">{field.unit}</span>
-                </p>
-                <p className="mt-1 text-xs text-on-surface-variant">{field.hint}</p>
-              </div>
-            ))}
+      {state && (current || edits) && (
+        <>
+          <div className="mb-5 grid gap-5 lg:grid-cols-3">
+            <SettingCard
+              icon="partly_cloudy_day"
+              title="Hạn dữ liệu thời tiết"
+              example={example(['weatherTtlMinutes'], (minutes) => (
+                <>
+                  Lấy lúc 08:00 thì sau <strong>{expiresAt(minutes)}</strong> phải lấy lại.
+                </>
+              ))}
+            >
+              {number('weatherTtlMinutes')}
+            </SettingCard>
+            <SettingCard
+              icon="battery_status_good"
+              title="Hạn số đo mức pin"
+              example={example(['socTtlMinutes'], (minutes) => (
+                <>
+                  Đo lúc 08:00 thì sau <strong>{expiresAt(minutes)}</strong> phải đo lại.
+                </>
+              ))}
+            >
+              {number('socTtlMinutes')}
+            </SettingCard>
+            <SettingCard
+              icon="battery_profile"
+              title="Hạn số đo độ chai pin"
+              example={example(['sohMaxAgeDays'], (days) => (
+                <>
+                  Đo hôm nay thì sau ngày <strong>{dayAfter(openedAt, days)}</strong> phải đo lại.
+                </>
+              ))}
+            >
+              {number('sohMaxAgeDays')}
+            </SettingCard>
           </div>
-        ) : (
-          <EmptyState icon="settings_alert" title="Chưa có thiết lập nào được áp dụng">
-            DSS sẽ báo Chờ dữ liệu (DSS-02) cho đến khi có một phiên bản được kích hoạt. Bấm Tạo phiên bản mới để bắt
-            đầu.
-          </EmptyState>
-        )}
-      </Panel>
-
-      <Panel title="Lịch sử phiên bản" aside={`${versions.length} phiên bản`}>
-        {versions.length ? (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  {['Phiên bản', 'Trạng thái', 'Lý do thay đổi', 'Người tạo', 'Tạo lúc', 'Áp dụng lúc', ''].map(
-                    (label) => (
-                      <th key={label} className={thClass}>
-                        {label}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {versions.map((version) => (
-                  <tr key={version.id}>
-                    <td className={`${tdClass} font-mono font-semibold`}>v{version.versionNo}</td>
-                    <td className={tdClass}>{versionStatus(version)}</td>
-                    <td className={`${tdClass} max-w-xs`}>{version.note}</td>
-                    <td className={tdClass}>{version.createdBy}</td>
-                    <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(version.createdAt)}</td>
-                    <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(version.activatedAt)}</td>
-                    <td className={tdClass}>
-                      <div className="flex justify-end gap-2">
-                        <Button variant="secondary" onClick={() => setViewing(version)}>
-                          Xem
-                        </Button>
-                        {!version.activatedAt && (
-                          <Button
-                            disabled={action.busy}
-                            onClick={() =>
-                              action.run(
-                                () => activateConfigVersion(actor, version.id),
-                                `Đã áp dụng phiên bản v${version.versionNo}.`,
-                              )
-                            }
-                          >
-                            Áp dụng
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+          <div className="mb-5 grid gap-5 lg:grid-cols-3">
+            <SettingCard
+              icon="shield"
+              title="Pin luôn chừa lại"
+              example={example(['energyReservePercent'], (reserve) => (
+                <div className="grid gap-2">
+                  <BatteryBar reserve={reserve} />
+                  <span>
+                    Pin đầy thì được tính <strong>{operatingText('energyReservePercent', 100 - reserve)}</strong> để
+                    bay, chừa lại <strong>{operatingText('energyReservePercent', reserve)}</strong>.
+                  </span>
+                </div>
+              ))}
+            >
+              {number('energyReservePercent')}
+            </SettingCard>
+            <div className="grid lg:col-span-2">
+              <SettingCard
+                icon="ev_station"
+                title="Giả lập sạc pin"
+                example={example(['chargeRatePercentPerMinute', 'chargeTargetPercent'], (rate, target) => (
+                  <>
+                    Sạc từ 0% tới <strong>{operatingText('chargeTargetPercent', target)}</strong> mất khoảng{' '}
+                    <strong>{Math.ceil(target / rate).toLocaleString('vi-VN')} phút</strong>.
+                  </>
                 ))}
-              </tbody>
-            </table>
+              >
+                <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
+                  <div>
+                    <p className="text-label-lg text-on-surface-variant">Mỗi phút sạc được</p>
+                    {number('chargeRatePercentPerMinute')}
+                  </div>
+                  <div>
+                    <p className="text-label-lg text-on-surface-variant">Sạc tới mức này thì dừng</p>
+                    {number('chargeTargetPercent')}
+                  </div>
+                </div>
+              </SettingCard>
+            </div>
           </div>
-        ) : (
-          <EmptyState icon="history" title="Chưa có phiên bản nào" />
-        )}
-      </Panel>
+          {state.versions.length > 0 && <History versions={state.versions} />}
+        </>
+      )}
 
-      {editing && (
-        <ConfigDialog
-          base={current?.values ?? versions[0]?.values}
-          busy={action.busy}
-          error={action.error}
-          onClose={() => setEditing(false)}
-          onSubmit={(values, note) =>
-            action.run(
-              () => createConfigVersion(actor, values, note),
-              'Đã lưu bản nháp. Bấm Áp dụng ở lịch sử phiên bản để đưa vào dùng.',
-            )
-          }
+      {state && edits && touched && (
+        <FormActionBar status={missing ? `Còn ${missing} ô chưa nhập` : `${changes.length} thay đổi chưa lưu`}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setDraft(toOperatingDraft(saved))
+              setShowErrors(false)
+              setError('')
+            }}
+          >
+            Hoàn tác
+          </Button>
+          <Button icon="save" onClick={review}>
+            Lưu thay đổi
+          </Button>
+        </FormActionBar>
+      )}
+      {confirming && (
+        <ConfirmChangesDialog
+          title="Lưu thiết lập vận hành"
+          changes={changes}
+          busy={busy}
+          onClose={() => !busy && setConfirming(false)}
+          onConfirm={save}
         />
       )}
-      {viewing && <ViewDialog version={viewing} current={current} onClose={() => setViewing(null)} />}
-    </>
+    </div>
   )
 }
 
-function ConfigDialog({
-  base,
-  busy,
-  error,
-  onClose,
-  onSubmit,
-}: {
-  base?: OperatingConfig
-  busy: boolean
-  error: string
-  onClose: () => void
-  onSubmit: (values: OperatingConfig, note: string) => void
-}) {
-  const [draft, setDraft] = useState(() => toDraft(base))
-  const [note, setNote] = useState('')
-  const [problem, setProblem] = useState('')
-
-  const submit = () => {
-    const values = fromDraft(draft)
-    const found = operatingConfigProblem(values) ?? (note.trim() ? null : 'Ghi lý do thay đổi.')
-    if (found) return setProblem(found)
-    setProblem('')
-    onSubmit(values, note)
-  }
-
+function History({ versions }: { versions: OperatingConfigState['versions'] }) {
   return (
-    <Modal
-      tone="info"
-      title="Phiên bản thiết lập mới"
-      description="Lưu thành bản nháp; chỉ có hiệu lực khi bạn bấm Áp dụng. Bản đang áp dụng không bị sửa."
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
-            Huỷ
-          </Button>
-          <Button onClick={submit} disabled={busy}>
-            {busy ? 'Đang lưu…' : 'Lưu bản nháp'}
-          </Button>
-        </>
-      }
-    >
-      {(problem || error) && <Notice tone="error">{problem || error}</Notice>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {operatingConfigFields.map((field) => (
-          <label key={field.key} className="block">
-            <span className={labelClass}>
-              {field.label} ({field.unit})
-            </span>
-            <input
-              className={inputClass}
-              type="number"
-              min={0}
-              step="any"
-              value={draft[field.key]}
-              onChange={(event) => setDraft((value) => ({ ...value, [field.key]: event.target.value }))}
-            />
-            <span className="mt-1 block text-xs text-on-surface-variant">{field.hint}</span>
-          </label>
-        ))}
-      </div>
-      <label className="mt-4 block">
-        <span className={labelClass}>Lý do thay đổi</span>
-        <input className={inputClass} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
-      </label>
-    </Modal>
-  )
-}
-
-function ViewDialog({
-  version,
-  current,
-  onClose,
-}: {
-  version: OperatingConfigVersion
-  current?: OperatingConfigVersion
-  onClose: () => void
-}) {
-  const compare = current && current.id !== version.id
-  return (
-    <Modal
-      tone="info"
-      title={`Phiên bản v${version.versionNo}`}
-      description={version.note}
-      onClose={onClose}
-      footer={
-        <Button variant="outline" onClick={onClose}>
-          Đóng
-        </Button>
-      }
-    >
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr>
-            <th className={thClass}>Thông số</th>
-            <th className={thClass}>v{version.versionNo}</th>
-            {compare && <th className={thClass}>Đang áp dụng (v{current.versionNo})</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {operatingConfigFields.map((field) => {
-            const changed = compare && current.values[field.key] !== version.values[field.key]
-            return (
-              <tr key={field.key}>
-                <td className={tdClass}>{field.label}</td>
-                <td className={`${tdClass} ${changed ? 'font-semibold text-primary' : ''}`}>
-                  {version.values[field.key]} {field.unit}
-                </td>
-                {compare && (
+    <Panel title="Lịch sử thay đổi" aside={`${versions.length} lần lưu`}>
+      <div className="overflow-x-auto">
+        <table className={tableClass}>
+          <thead>
+            <tr>
+              {['Lúc', 'Người đổi', 'Đã đổi', 'Lý do'].map((label) => (
+                <th key={label} className={thClass}>
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {versions.map((version, index) => {
+              const before = versions.at(index + 1)?.values
+              return (
+                <tr key={version.id}>
+                  <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(version.activatedAt ?? undefined)}</td>
+                  <td className={tdClass}>{version.createdByName ?? '—'}</td>
                   <td className={tdClass}>
-                    {current.values[field.key]} {field.unit}
+                    {before ? (
+                      <ul className="grid gap-1">
+                        {operatingChanges(before, version.values).map((change) => (
+                          <li key={change.key}>
+                            {change.label}: {change.before} → <strong>{change.after}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : version.versionNo === 1 ? (
+                      'Nhập lần đầu'
+                    ) : (
+                      '—'
+                    )}
                   </td>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </Modal>
+                  <td className={tdClass}>{version.reason ?? '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   )
 }

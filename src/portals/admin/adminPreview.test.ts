@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  activateConfigVersion,
+  activeConfig,
   activateDeployment,
   auditChanges,
-  createConfigVersion,
   createDeployment,
   createMissionType,
   createModelVersion,
@@ -12,12 +11,12 @@ import {
   listConfigVersions,
   listModels,
   missionTypeProblem,
-  operatingConfigProblem,
   resetPreviewStore,
   setMissionTypeActive,
   simulateExpertReview,
   updateMissionType,
   type MissionTypeInput,
+  saveConfigVersion,
   type OperatingConfig,
 } from './adminPreview'
 
@@ -25,7 +24,7 @@ const missionType: MissionTypeInput = {
   code: 'KHAO_SAT',
   name: 'Khảo sát',
   description: '',
-  requiredFields: ['field'],
+  requiredFields: ['cropType'],
   departureModes: ['ON_SITE'],
   defaultDepartureMode: 'ON_SITE',
   operatingParameters: [{ key: '', label: 'Độ cao bay', unit: 'm', value: 5 }],
@@ -46,12 +45,12 @@ describe('adminPreview', () => {
   beforeEach(() => resetPreviewStore())
 
   describe('loại nhiệm vụ', () => {
-    it('kiểm tra mã, chế độ xuất phát và trường cánh đồng bắt buộc', () => {
+    it('kiểm tra mã, chế độ xuất phát và thông số bay', () => {
       expect(missionTypeProblem(missionType)).toBeNull()
       expect(missionTypeProblem({ ...missionType, code: 'khao sat' })).toMatch(/IN HOA/)
       expect(missionTypeProblem({ ...missionType, departureModes: [] })).toMatch(/ít nhất một/)
       expect(missionTypeProblem({ ...missionType, defaultDepartureMode: 'FROM_STATION' })).toMatch(/mặc định/)
-      expect(missionTypeProblem({ ...missionType, requiredFields: [] })).toMatch(/cánh đồng/)
+      expect(missionTypeProblem({ ...missionType, requiredFields: [] })).toBeNull()
       expect(
         missionTypeProblem({
           ...missionType,
@@ -84,27 +83,16 @@ describe('adminPreview', () => {
     })
   })
 
-  describe('thiết lập vận hành', () => {
-    it('từ chối giá trị không hợp lệ', () => {
-      expect(operatingConfigProblem(config)).toBeNull()
-      expect(operatingConfigProblem({ ...config, weatherTtlMinutes: 0 })).toMatch(/lớn hơn 0/)
-      expect(operatingConfigProblem({ ...config, energyReservePercent: 120 })).toMatch(/100%/)
-      expect(operatingConfigProblem({ ...config, sohMaxAgeDays: 1.5 })).toMatch(/số nguyên/)
-    })
-
-    it('bản mới là nháp; kích hoạt thì bản đang chạy bị thay thế', async () => {
-      const first = await createConfigVersion('Admin', config, 'Lần đầu')
-      await activateConfigVersion('Admin', first.id)
-      const second = await createConfigVersion('Admin', { ...config, weatherTtlMinutes: 45 }, 'Rút ngắn TTL')
-      expect(second.versionNo).toBe(2)
-      expect(second.activatedAt).toBeUndefined()
-      await activateConfigVersion('Admin', second.id)
-      const versions = await listConfigVersions()
-      expect(versions.filter((version) => version.activatedAt && !version.retiredAt).map((v) => v.versionNo)).toEqual([
-        2,
-      ])
-      await expect(activateConfigVersion('Admin', first.id)).rejects.toThrow(/đã được kích hoạt/)
-    })
+  it('thiết lập vận hành: bản mới có hiệu lực ngay, bản cũ giữ nguyên số', async () => {
+    await saveConfigVersion('Expert', config, 'Lần đầu')
+    await saveConfigVersion('Expert', { ...config, weatherTtlMinutes: 45 }, 'Rút ngắn')
+    const versions = await listConfigVersions()
+    expect(versions.map((version) => [version.versionNo, version.values.weatherTtlMinutes])).toEqual([
+      [2, 45],
+      [1, config.weatherTtlMinutes],
+    ])
+    expect(activeConfig(versions)?.versionNo).toBe(2)
+    await expect(saveConfigVersion('Expert', config, ' ')).rejects.toThrow(/lý do/)
   })
 
   describe('model', () => {
@@ -169,7 +157,7 @@ describe('adminPreview', () => {
 
   it('lọc nhật ký theo đối tượng và từ khoá', async () => {
     await createMissionType('Admin', missionType)
-    await createConfigVersion('Admin', config, 'Lần đầu')
+    await saveConfigVersion('Expert', config, 'Lần đầu')
     const byType = await listAuditEvents({
       search: '',
       entityType: 'OPERATING_CONFIG',

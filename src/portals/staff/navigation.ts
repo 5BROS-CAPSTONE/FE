@@ -35,6 +35,8 @@ export const staffNavigation: NavItem[] = [
     tag: 'DSS',
     roles: ['MANAGER', 'EXPERT'],
   },
+  { to: '/staff/loai-nhiem-vu', label: 'Loại nhiệm vụ', icon: 'category', permission: 'mission-type:read' },
+  { to: '/staff/thiet-lap', label: 'Thiết lập vận hành', icon: 'settings', permission: 'operating-config:read' },
   { to: '/staff/khu-vuc-canh-tac', label: 'Cánh đồng', icon: 'crop_free', permission: 'area:read' },
   {
     label: 'Đội drone',

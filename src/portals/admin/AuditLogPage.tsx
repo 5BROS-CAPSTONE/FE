@@ -16,6 +16,7 @@ import {
   auditActionLabels,
   auditEntityLabels,
   auditFieldLabels,
+  auditValueLabels,
   emptyAuditFilter,
   entityLabel,
   listAuditRecords,
@@ -65,7 +66,7 @@ const show = (value: unknown): string =>
           ? Object.entries(value as Record<string, unknown>)
               .map(([key, item]) => `${auditFieldLabels[key] ?? key}: ${show(item)}`)
               .join(', ')
-          : String(value)
+          : (auditValueLabels[String(value)] ?? String(value))
 
 export default function AuditLogPage() {
   const { session, expire, can } = useAuth()

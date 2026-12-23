@@ -81,7 +81,7 @@ describe('AccountDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Võ Minh Thành' })).toBeTruthy()
     expect(screen.getByText('technician@5bros.demo', { selector: 'p' })).toBeTruthy()
     expect(screen.getByText('demo-technician')).toBeTruthy()
-    expect(screen.getByText('6 quyền')).toBeTruthy()
+    expect(screen.getByText('7 quyền')).toBeTruthy()
     const portals = screen.getByRole('heading', { name: 'Cổng được vào' }).closest('section') as HTMLElement
     const staff = within(portals).getByText('Cổng nhân viên').closest('li') as HTMLElement
     expect(within(staff).getByText('Được vào')).toBeTruthy()

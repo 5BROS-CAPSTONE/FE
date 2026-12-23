@@ -1,6 +1,13 @@
 import { apiRequest } from '@/auth/api'
 import { roleLabels, type AppRole } from '@/auth/model'
-import { actionLabels, entityTypeLabels, listAuditEvents } from './adminPreview'
+import { capabilityLabels } from '@/features/fleet/labels'
+import {
+  actionLabels,
+  departureModeLabels,
+  entityTypeLabels,
+  listAuditEvents,
+  requiredFieldOptions,
+} from './adminPreview'
 
 /** Một dòng nhật ký như GET /audit-events trả về (AUTH-05). */
 export interface AuditRecord {
@@ -41,7 +48,15 @@ export interface AuditFilter {
 }
 
 /** Loại đối tượng người chỉ có quyền audit:read-operations xem được; khớp AuditCodes.Entity.OPERATIONS bên BE. */
-export const operationEntityTypes = ['FARM', 'FIELD', 'UAV_PROFILE', 'DRONE', 'TICKET']
+export const operationEntityTypes = [
+  'FARM',
+  'FIELD',
+  'UAV_PROFILE',
+  'DRONE',
+  'TICKET',
+  'MISSION_TYPE',
+  'OPERATING_CONFIG',
+]
 
 /** Hành động chỉ xảy ra trên tài khoản, nên không đưa vào bộ lọc của người chỉ xem phần nghiệp vụ. */
 export const accountActionCodes = [
@@ -177,6 +192,25 @@ export const auditFieldLabels: Record<string, string> = {
   pdfMaxMb: 'Dung lượng tối đa mỗi file PDF (MB)',
   maintenanceEnabled: 'Thông báo bảo trì',
   maintenanceMessage: 'Nội dung thông báo bảo trì',
+  requiredFields: 'Khách phải khai thêm',
+  departureModes: 'Nơi xuất phát',
+  defaultDepartureMode: 'Nơi xuất phát mặc định',
+  operatingParameters: 'Thông số bay',
+  capabilities: 'Drone cần làm được',
+  active: 'Đang dùng',
+  weatherTtlMinutes: 'Hạn dùng dữ liệu thời tiết (phút)',
+  socTtlMinutes: 'Hạn dùng số đo mức pin (phút)',
+  sohMaxAgeDays: 'Hạn dùng số đo độ chai pin (ngày)',
+  energyReservePercent: 'Pin luôn chừa lại (%)',
+  chargeRatePercentPerMinute: 'Mỗi phút sạc giả lập được (%)',
+  chargeTargetPercent: 'Sạc giả lập dừng ở mức (%)',
+}
+
+/** Nhãn cho mã nằm trong giá trị trước/sau, để người đọc không phải thấy mã máy. */
+export const auditValueLabels: Record<string, string> = {
+  ...departureModeLabels,
+  ...Object.fromEntries(requiredFieldOptions.map((option) => [option.key, option.label])),
+  ...capabilityLabels,
 }
 
 export const actionLabel = (code: string) => auditActionLabels[code] ?? code
