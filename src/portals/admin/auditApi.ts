@@ -82,6 +82,7 @@ export const auditEntityLabels: Record<string, string> = {
   UAV_PROFILE: 'UAV Profile',
   DRONE: 'Drone',
   TICKET: 'Phiếu yêu cầu',
+  SYSTEM_SETTING: 'Cấu hình hệ thống',
   API: 'Chức năng bị từ chối',
   ...entityTypeLabels,
 }
@@ -166,6 +167,16 @@ export const auditFieldLabels: Record<string, string> = {
   commentId: 'Mã bình luận',
   attachmentId: 'Mã tài liệu',
   sizeBytes: 'Dung lượng (byte)',
+  organizationName: 'Tên đơn vị',
+  contactPhone: 'Số điện thoại liên hệ',
+  contactEmail: 'Email liên hệ',
+  sessionHours: 'Thời gian giữ đăng nhập (giờ)',
+  loginMaxFailures: 'Số lần sai mật khẩu cho phép',
+  loginBlockMinutes: 'Thời gian chặn (phút)',
+  activationLinkHours: 'Hạn của link kích hoạt (giờ)',
+  pdfMaxMb: 'Dung lượng tối đa mỗi file PDF (MB)',
+  maintenanceEnabled: 'Thông báo bảo trì',
+  maintenanceMessage: 'Nội dung thông báo bảo trì',
 }
 
 export const actionLabel = (code: string) => auditActionLabels[code] ?? code

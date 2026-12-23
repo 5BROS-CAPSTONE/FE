@@ -7,6 +7,7 @@ export const resourceLabels: Record<string, string> = {
   'uav-profile': 'UAV Profile',
   drone: 'Drone',
   audit: 'Nhật ký thao tác',
+  'system-setting': 'Cấu hình hệ thống',
 }
 
 export const actionText: Record<string, string> = {

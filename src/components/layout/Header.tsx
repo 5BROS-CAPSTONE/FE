@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { findNavTrail, navigationFor } from '@/app/navigation'
 import Icon from '@/components/ui/Icon'
-import { COOPERATIVE } from '@/mocks/data'
+import { usePublicSettings } from '@/settings/publicSettings'
 import { useAuth } from '@/auth/authContext'
 import { roleLabels, type Portal } from '@/auth/model'
 
@@ -38,6 +38,7 @@ export default function Header({
   actions?: ReactNode
 }) {
   const { session } = useAuth()
+  const { settings } = usePublicSettings()
   const userName = session?.user.fullName ?? ''
   const userRole = session?.user.roles.map((role) => roleLabels[role] ?? role).join(' · ')
   const visibleRole =
@@ -66,7 +67,9 @@ export default function Header({
             <span className="font-label-sm text-label-sm font-semibold uppercase text-on-surface-variant">
               Hợp tác xã
             </span>
-            <span className="font-title-sm text-title-sm text-on-surface">{COOPERATIVE}</span>
+            <span className="max-w-xs truncate font-title-sm text-title-sm text-on-surface">
+              {settings.organizationName}
+            </span>
           </div>
         )}
         <Link

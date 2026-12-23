@@ -18,6 +18,8 @@ export const rolePermissions: Record<BackendRole, Permission[]> = {
     'drone:update',
     'audit:read',
     'audit:read-operations',
+    'system-setting:read',
+    'system-setting:update',
   ],
   MANAGER: ['area:read', 'area:create', 'area:update', 'uav-profile:read', 'drone:read', 'audit:read-operations'],
   EXPERT: ['uav-profile:read'],

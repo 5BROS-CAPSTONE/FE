@@ -55,13 +55,17 @@ const pageSize = 20
 const show = (value: unknown): string =>
   value === undefined || value === null || value === ''
     ? '—'
-    : Array.isArray(value)
-      ? value.map(show).join(' · ') || '—'
-      : typeof value === 'object'
-        ? Object.entries(value as Record<string, unknown>)
-            .map(([key, item]) => `${auditFieldLabels[key] ?? key}: ${show(item)}`)
-            .join(', ')
-        : String(value)
+    : typeof value === 'boolean'
+      ? value
+        ? 'Có'
+        : 'Không'
+      : Array.isArray(value)
+        ? value.map(show).join(' · ') || '—'
+        : typeof value === 'object'
+          ? Object.entries(value as Record<string, unknown>)
+              .map(([key, item]) => `${auditFieldLabels[key] ?? key}: ${show(item)}`)
+              .join(', ')
+          : String(value)
 
 export default function AuditLogPage() {
   const { session, expire, can } = useAuth()

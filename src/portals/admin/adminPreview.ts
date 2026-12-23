@@ -183,7 +183,7 @@ const clone = <T>(value: T): T => structuredClone(value)
 
 export class PreviewError extends Error {}
 
-function record(actor: string, event: Omit<AuditEvent, 'id' | 'actor' | 'occurredAt'>) {
+export function recordAuditEvent(actor: string, event: Omit<AuditEvent, 'id' | 'actor' | 'occurredAt'>) {
   store.audit.unshift({ ...clone(event), id: crypto.randomUUID(), actor, occurredAt: now() })
 }
 
@@ -274,7 +274,7 @@ export async function createMissionType(actor: string, input: MissionTypeInput):
   if (problem) throw new PreviewError(problem)
   const created: MissionType = { ...normalized, id: crypto.randomUUID(), capabilities: [], active: true }
   store.missionTypes.push(created)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'MISSION_TYPE',
     entityKey: created.code,
     actionCode: 'CREATE',
@@ -297,7 +297,7 @@ export async function updateMissionType(
   if (problem) throw new PreviewError(problem)
   const before = summaryOf(current)
   Object.assign(current, normalized)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'MISSION_TYPE',
     entityKey: current.code,
     actionCode: 'UPDATE',
@@ -313,7 +313,7 @@ export async function setMissionTypeActive(actor: string, id: string, active: bo
   if (!current) throw new PreviewError('Không tìm thấy loại nhiệm vụ.')
   if (!active && !reason.trim()) throw new PreviewError('Nhập lý do ngưng sử dụng.')
   current.active = active
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'MISSION_TYPE',
     entityKey: current.code,
     actionCode: active ? 'REACTIVATE' : 'DEACTIVATE',
@@ -373,7 +373,7 @@ export async function createConfigVersion(
     createdAt: now(),
   }
   store.configs.push(version)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'OPERATING_CONFIG',
     entityKey: `v${version.versionNo}`,
     actionCode: 'CREATE',
@@ -392,7 +392,7 @@ export async function activateConfigVersion(actor: string, id: string) {
   const time = now()
   if (current) current.retiredAt = time
   target.activatedAt = time
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'OPERATING_CONFIG',
     entityKey: `v${target.versionNo}`,
     actionCode: 'ACTIVATE',
@@ -436,7 +436,7 @@ export async function createModelVersion(
     createdAt: now(),
   }
   store.models.push(model)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_VERSION',
     entityKey: `${model.modelCode} ${model.versionNo}`,
     actionCode: 'CREATE',
@@ -467,7 +467,7 @@ export async function createDeployment(actor: string, input: DeploymentInput): P
     configuredAt: now(),
   }
   store.deployments.push(deployment)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_DEPLOYMENT',
     entityKey: `${model.modelCode} ${model.versionNo} → ${missionType.code}`,
     actionCode: 'CREATE',
@@ -496,7 +496,7 @@ export async function activateDeployment(actor: string, id: string) {
   )
   if (replaced) replaced.retiredAt = time
   target.activatedAt = time
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_DEPLOYMENT',
     entityKey: id.slice(0, 8),
     actionCode: 'ACTIVATE',
@@ -510,7 +510,7 @@ export async function retireDeployment(actor: string, id: string, reason: string
   if (target.retiredAt) throw new PreviewError('Cấu hình đã ngừng áp dụng.')
   if (!reason.trim()) throw new PreviewError('Nhập lý do ngừng áp dụng.')
   target.retiredAt = now()
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_DEPLOYMENT',
     entityKey: id.slice(0, 8),
     actionCode: 'RETIRE',

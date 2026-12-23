@@ -14,6 +14,7 @@ export const adminNavigation: NavItem[] = [
     label: 'Cấu hình',
     icon: 'tune',
     children: [
+      { to: '/admin/he-thong', label: 'Cấu hình hệ thống', icon: 'settings_applications' },
       { to: '/admin/loai-nhiem-vu', label: 'Loại nhiệm vụ', icon: 'category' },
       { to: '/admin/thiet-lap', label: 'Thiết lập vận hành', icon: 'settings' },
     ],

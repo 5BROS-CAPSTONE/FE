@@ -19,6 +19,8 @@ export const allPermissions = [
   'drone:update',
   'audit:read',
   'audit:read-operations',
+  'system-setting:read',
+  'system-setting:update',
 ] as const
 
 export type Permission = (typeof allPermissions)[number]

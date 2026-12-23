@@ -24,10 +24,12 @@ export function registerSessionRefresher(refresher: SessionRefresher) {
 const errorMessages: Record<string, string> = {
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không chính xác.',
   ACCOUNT_DISABLED: 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.',
-  TOO_MANY_LOGIN_ATTEMPTS: 'Bạn đã nhập sai quá nhiều lần. Hãy đợi 15 phút rồi thử lại, hoặc nhờ quản trị viên hỗ trợ.',
+  TOO_MANY_LOGIN_ATTEMPTS: 'Bạn đã nhập sai quá nhiều lần. Hãy đợi một lúc rồi thử lại, hoặc nhờ quản trị viên hỗ trợ.',
   REFRESH_TOKEN_INVALID: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   SELF_LOCK_NOT_ALLOWED: 'Bạn không thể tự khóa tài khoản đang đăng nhập.',
   CURRENT_PASSWORD_INCORRECT: 'Mật khẩu hiện tại không đúng.',
+  VERSION_CONFLICT: 'Dữ liệu vừa được người khác sửa. Hãy tải lại rồi thử lại.',
+  MAINTENANCE_MESSAGE_REQUIRED: 'Nhập nội dung thông báo bảo trì.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   EMAIL_ALREADY_EXISTS: 'Email này đã được cấp cho một tài khoản khác.',
   USER_NOT_FOUND: 'Không tìm thấy tài khoản. Có thể ai đó vừa xoá hoặc đổi email.',
