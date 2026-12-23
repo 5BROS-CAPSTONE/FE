@@ -2258,6 +2258,45 @@
 .ticket-rows--staff > * {
   grid-template-columns: 40px minmax(0, 1fr) 160px 130px 180px 20px;
 }
+.ticket-rows--fleet > * {
+  grid-template-columns: 40px minmax(0, 1fr) 190px 130px 220px 40px;
+}
+/* Cả dòng bấm được, riêng nút thao tác nằm trên đường dẫn. */
+.ticket-row--linked {
+  position: relative;
+}
+.ticket-row--linked > * {
+  min-width: 0;
+}
+.ticket-row--linked .ticket-row-main > a {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ticket-row--linked .ticket-row-main > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.ticket-row--linked > :last-child {
+  z-index: 1;
+  justify-self: end;
+}
+.ticket-row--linked > .ticket-row-arrow {
+  z-index: auto;
+}
+.ticket-row--linked:has(a:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
+.ticket-row--linked :is(.ticket-row-fact, .ticket-row-status) > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .pick-list {
   overflow: hidden;
   border: 1px solid var(--line);
@@ -2399,6 +2438,9 @@
   }
   .ticket-rows--staff > * {
     grid-template-columns: 40px minmax(0, 1fr) 120px 175px 20px;
+  }
+  .ticket-rows--fleet > * {
+    grid-template-columns: 40px minmax(0, 1fr) 120px 190px 40px;
   }
   .ticket-row-field,
   .ticket-row-head > span:nth-child(2) {
@@ -3078,6 +3120,9 @@
   }
   .ticket-rows--staff > * {
     grid-template-columns: 40px minmax(0, 1fr) 20px;
+  }
+  .ticket-rows--fleet > * {
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
   }
   .ticket-row-head,
   .ticket-row-fact {

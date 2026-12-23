@@ -65,14 +65,25 @@ interface NumberInputProps {
   error?: string
   step?: string
   placeholder?: string
+  disabled?: boolean
 }
 
-export function NumberInput({ id, value, unit, onChange, error, step = '0.1', placeholder }: NumberInputProps) {
+export function NumberInput({
+  id,
+  value,
+  unit,
+  onChange,
+  error,
+  step = '0.1',
+  placeholder,
+  disabled,
+}: NumberInputProps) {
   return (
     <div className="relative flex items-center">
       <input
         id={id}
         type="number"
+        disabled={disabled}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
         step={step}
@@ -96,13 +107,16 @@ interface SelectProps {
   error?: string
   placeholder?: string
   disabled?: boolean
+  /** Tên cho trình đọc màn hình khi ô chọn không nằm trong Field. */
+  label?: string
 }
 
-export function Select({ id, value, onChange, options, error, placeholder, disabled }: SelectProps) {
+export function Select({ id, label, value, onChange, options, error, placeholder, disabled }: SelectProps) {
   return (
     <div className="relative">
       <select
         id={id}
+        aria-label={label}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-error` : undefined}
         value={value}

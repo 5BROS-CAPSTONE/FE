@@ -1,7 +1,7 @@
 import type { Actor } from '@/features/requests/ticketRules'
 import { nextCode, requireText, RuleError } from '@/features/requests/ticketRules'
 import type { LandingPoint, RequestsData, Station } from '@/features/requests/types'
-import { allLogs, distanceKm, markForReview } from './planning'
+import { allLogs, distanceKm, markForReview, placeDrone } from './planning'
 
 export interface StationInput {
   name: string
@@ -216,7 +216,7 @@ export function moveDrone(
   }
   if (from) note(find(data, from), actor, `Gỡ ${drone.name} khỏi trạm.`)
   markForReview(data, actor, plansNeedingDrone(data, drone.id), `${drone.name} đã rời trạm xuất phát.`)
-  data.droneStations[drone.id] = stationId
+  placeDrone(data, actor, drone.id, stationId)
 }
 
 /** Các chuyến chưa bay lấy drone này từ trạm hiện tại, cần chọn lại nếu drone rời trạm. */

@@ -171,6 +171,14 @@ export const allLogs = (data: RequestsData): ScheduledLog[] =>
 
 const awaitsIntake = (log: FlightLog) => !!log.landed?.stationId && !log.landed.receivedAt
 
+/** Ghi drone đang ở trạm nào, kèm lịch sử để Kỹ thuật viên tra lại. */
+export function placeDrone(data: RequestsData, actor: Actor, droneId: string, to: string | null) {
+  const from = data.droneStations[droneId] ?? null
+  if (from !== to)
+    data.droneMoves = [{ droneId, at: actor.now, actor: actor.name, from, to }, ...(data.droneMoves ?? [])]
+  data.droneStations[droneId] = to
+}
+
 export const pendingIntakes = (data: RequestsData) => allLogs(data).filter(({ log }) => awaitsIntake(log))
 
 function busyLogs(data: RequestsData, slot: TimeOption, skip: { code: string; number: number | null }) {
@@ -216,7 +224,7 @@ export function droneOptions(
           ? 'Đang chờ trạm tiếp nhận'
           : plan.mode === 'FROM_STATION' && stationId !== plan.stationId
             ? 'Không ở trạm xuất phát'
-            : busy.some((log) => log.droneId === drone.id)
+            : busy.some((log) => log.droneId === drone.id && !log.released)
               ? 'Trùng lịch'
               : ''),
     }
@@ -450,7 +458,13 @@ export function publishPlan(
     notifyStaff(data, ticket, actor, `Chuyến ${log.number} đã giao cho người khác.`, log.operator)
   notifyStaff(data, ticket, actor, `Kế hoạch chuyến ${log.number}: ${slotText(plan)}.`, plan.operator, log.number)
   // Kế hoạch đổi thì xác nhận bay có điều kiện của bản cũ không còn giá trị.
-  Object.assign(log, plan, { version: log.version + 1, requirement: ticket.version, conditional: null, review: '' })
+  Object.assign(log, plan, {
+    version: log.version + 1,
+    requirement: ticket.version,
+    conditional: null,
+    review: '',
+    released: false,
+  })
   record(ticket, actor, `Đổi kế hoạch chuyến ${log.number}: ${describe(plan)}`)
   return log.number
 }
@@ -577,7 +591,7 @@ export function receiveDrone(data: RequestsData, actor: Actor, code: string, num
   const log = findLog(ticket, number)
   if (!canReceiveDrone(ticket, log, actor.name)) throw new RuleError('Không có drone nào của chuyến này chờ tiếp nhận.')
   log.landed!.receivedAt = actor.now
-  data.droneStations[log.droneId] = log.landed!.stationId
+  placeDrone(data, actor, log.droneId, log.landed!.stationId)
   record(ticket, actor, `Tiếp nhận drone tại ${log.landed!.place}`)
 }
 

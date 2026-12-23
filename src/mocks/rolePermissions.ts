@@ -20,9 +20,17 @@ export const rolePermissions: Record<BackendRole, Permission[]> = {
     'audit:read-operations',
   ],
   MANAGER: ['area:read', 'area:create', 'area:update', 'uav-profile:read', 'drone:read', 'audit:read-operations'],
-  EXPERT: ['uav-profile:read', 'uav-profile:create', 'uav-profile:update'],
+  EXPERT: ['uav-profile:read'],
   OPERATOR: [],
-  TECHNICIAN: ['uav-profile:read', 'drone:read', 'drone:create', 'drone:update'],
+  // Theo BPMN S1.1, UAV Profile do Kỹ thuật viên quản lý. BE còn đang cấp quyền này cho EXPERT.
+  TECHNICIAN: [
+    'uav-profile:read',
+    'uav-profile:create',
+    'uav-profile:update',
+    'drone:read',
+    'drone:create',
+    'drone:update',
+  ],
 }
 
 export function demoPermissionsFor(roles: readonly AppRole[]): Permission[] {

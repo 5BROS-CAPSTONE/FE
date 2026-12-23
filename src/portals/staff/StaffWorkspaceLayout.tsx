@@ -28,7 +28,7 @@ export default function StaffWorkspaceLayout() {
           <NotificationBell notifications={staffNotifications(data, userName)} pathOf={pathOf} />
         )
       }
-      note="Phiếu, cánh đồng, lịch bay và trạm là dữ liệu mẫu, chỉ lưu trên trình duyệt này."
+      note="Phiếu, lịch bay, trạm, drone và pin là dữ liệu mẫu, chỉ lưu trên trình duyệt này."
     />
   )
 }

@@ -2,10 +2,11 @@ import type { RouteObject } from 'react-router-dom'
 import { flattenNavigation } from '@/app/navigation'
 import { RequireAccess } from '@/auth/RouteGuards'
 import ProfilePage from '@/auth/ProfilePage'
-import { droneRoutes } from '@/features/drones/routes'
+import { batteryRoutes } from '@/features/batteries/routes'
+import { droneFormRoutes, droneRoutes } from '@/features/drones/routes'
 import { managerRoutes } from '@/features/manager/routes'
 import { operatorRoutes } from '@/features/operator/routes'
-import { uavProfileRoutes } from '@/features/uav-profiles/routes'
+import { uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/routes'
 import AuditLogPage from '@/portals/admin/AuditLogPage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -13,9 +14,8 @@ import StaffLayout from './StaffLayout'
 import StaffHomePage from './StaffHomePage'
 import { staffNavigation } from './navigation'
 
-const isForm = (route: RouteObject) => route.path?.endsWith('/new') || route.path?.endsWith('/edit')
 /** Màn chưa làm, chỉ có trên menu. Vẫn chặn theo đúng role và quyền của mục đó. */
-const comingSoon = new Set(['nhiem-vu', 'danh-gia-kha-thi', 'pin', 'du-lieu-moi-truong'])
+const comingSoon = new Set(['nhiem-vu', 'danh-gia-kha-thi', 'du-lieu-moi-truong'])
 const placeholders: RouteObject[] = flattenNavigation(staffNavigation)
   .filter((item) => comingSoon.has(item.to.split('/')[2]))
   .map((item) => ({
@@ -31,19 +31,17 @@ export const staffRoute: RouteObject = {
     {
       element: <RequireAccess permission="uav-profile:read" />,
       children: [
-        ...uavProfileRoutes.filter((route) => !isForm(route)),
-        { element: <RequireAccess permission="uav-profile:update" />, children: uavProfileRoutes.filter(isForm) },
+        ...uavProfileRoutes,
+        { element: <RequireAccess permission="uav-profile:update" />, children: uavProfileFormRoutes },
       ],
     },
     {
       element: <RequireAccess permission="drone:read" />,
-      children: [
-        ...droneRoutes.filter((route) => !isForm(route)),
-        { element: <RequireAccess permission="drone:update" />, children: droneRoutes.filter(isForm) },
-      ],
+      children: [...droneRoutes, { element: <RequireAccess permission="drone:update" />, children: droneFormRoutes }],
     },
     ...managerRoutes,
     ...operatorRoutes,
+    ...batteryRoutes,
     {
       element: <RequireAccess permission="audit:read-operations" />,
       children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],

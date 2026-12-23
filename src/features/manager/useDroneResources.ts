@@ -1,9 +1,9 @@
-import { useFleet } from '@/store/fleetContext'
+import { useFleetWork } from '@/features/fleet/useFleetWork'
 import type { DroneResource } from './planning'
 
 /** Đội drone chưa ngưng sử dụng, kèm lý do chưa dùng được nếu có. */
 export function useDroneResources(): DroneResource[] {
-  const { drones, getProfile } = useFleet()
+  const { drones, getProfile } = useFleetWork()
   return drones
     .filter((drone) => drone.status !== 'retired')
     .map((drone) => {

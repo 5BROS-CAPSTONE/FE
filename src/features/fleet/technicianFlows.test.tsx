@@ -1,0 +1,142 @@
+import type { ReactNode } from 'react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useRoutes } from 'react-router-dom'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { demoAccounts } from '@/auth/demoAccounts'
+import { staffRoute } from '@/portals/staff/routes'
+import { FleetProvider } from '@/store/FleetProvider'
+import { installLocalStorage, installMatchMedia, renderWorkspace } from '@/test/dom'
+
+vi.mock('@/motion/PageTransition', () => ({
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}))
+
+const Router = () => useRoutes([staffRoute])
+const open = (route: string, role: 'TECHNICIAN' | 'MANAGER' = 'TECHNICIAN') => {
+  cleanup()
+  const user = demoAccounts.find((item) => item.roles.includes(role))!
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Router />
+      </FleetProvider>,
+      { portal: 'staff', route, user },
+    ),
+  )
+  return userEvent.setup()
+}
+type User = ReturnType<typeof userEvent.setup>
+const click = (user: User, name: string | RegExp) => user.click(screen.getByRole('button', { name }))
+const dialog = () => within(screen.getByRole('dialog'))
+const confirm = (user: User, name: string) => user.click(dialog().getByRole('button', { name }))
+/** jsdom chưa đọc được nội dung File nên tự trả lại. */
+const csv = (content: string, name: string) =>
+  Object.assign(new File([content], name), { text: () => Promise.resolve(content) })
+const text = () => document.body.textContent
+
+beforeEach(() => {
+  installMatchMedia(true)
+  installLocalStorage()
+})
+
+it('thêm drone, thêm pin, gắn pin rồi mở lại', async () => {
+  const user = open('/staff/drones/new')
+  await click(user, 'Lưu drone')
+  expect(screen.getByText('Vui lòng nhập serial')).toBeTruthy()
+  await user.type(screen.getByLabelText(/Tên drone/), 'T30(2)')
+  await user.type(screen.getByLabelText(/Serial/), '1581F6T30A0002')
+  await user.selectOptions(screen.getByLabelText(/UAV Profile/), 'p-t30')
+  expect(text()).toContain('30 kg')
+  await click(user, 'Lưu drone')
+  expect(screen.getByRole('heading', { name: 'T30(2)' })).toBeTruthy()
+
+  await click(user, 'Gắn pin')
+  await confirm(user, 'Thêm pin')
+  expect((screen.getByLabelText(/Dòng drone/) as HTMLSelectElement).value).toBe('p-t30')
+  await user.type(screen.getByLabelText(/Mã pin/), 'PIN-T30-09')
+  await click(user, 'Lưu pin')
+  expect(screen.getByRole('heading', { name: 'PIN-T30-09' })).toBeTruthy()
+
+  const again = open('/staff/drones/d-1581f6t30a0002?muc=pin')
+  await click(again, 'Gắn pin')
+  await confirm(again, 'Gắn pin')
+  await click(again, 'Mở lại drone')
+  await confirm(again, 'Mở lại')
+  expect(screen.queryByRole('button', { name: 'Mở lại drone' })).toBeNull()
+  expect(text()).toContain('Sẵn sàng')
+})
+
+it('bảo trì từ lúc mở tới lúc đóng phiếu, có linh kiện', async () => {
+  const user = open('/staff/drones/d-t20p-1/bao-tri/moi')
+  await click(user, 'Bắt đầu bảo trì')
+  expect(screen.getByRole('alert').textContent).toContain('nội dung bảo trì')
+  await user.type(screen.getByLabelText(/Nội dung/), 'Thay cánh quạt')
+  await click(user, 'Bắt đầu bảo trì')
+  await click(user, 'Ghi kết quả bảo trì')
+  await user.click(screen.getByRole('radio', { name: 'Hoàn thành' }))
+  await click(user, 'Thêm linh kiện')
+  await user.type(screen.getByLabelText(/Tên linh kiện/), 'Cánh quạt CW')
+  await click(user, 'Lưu và đóng phiếu')
+  expect(screen.queryByRole('button', { name: 'Ghi kết quả bảo trì' })).toBeNull()
+  await user.click(screen.getByRole('link', { name: 'Thay cánh quạt' }))
+  expect(text()).toContain('Cánh quạt CW')
+  expect(text()).toContain('Phiếu đã đóng, không sửa được')
+})
+
+it('sửa UAV Profile thành phiên bản mới và xem lại được bản cũ', async () => {
+  const user = open('/staff/uav-profiles/p-t20p/edit')
+  expect((screen.getByLabelText(/Tên model/) as HTMLInputElement).disabled).toBe(true)
+  await click(user, 'Lưu thành v3')
+  expect(screen.getByRole('alert').textContent).toContain('Chưa có thay đổi')
+  const wind = screen.getByLabelText(/gió/i)
+  await user.clear(wind)
+  await user.type(wind, '7')
+  await click(user, 'Lưu thành v3')
+  expect(dialog().getByText('7 m/s')).toBeTruthy()
+  await confirm(user, 'Lưu v3')
+  await click(user, 'Xem phiên bản v2')
+  expect(screen.getByRole('dialog').textContent).toContain('Hiện hành: 7 m/s')
+})
+
+it('không ngưng được profile còn drone, và chỉ rõ là drone nào', async () => {
+  const user = open('/staff/uav-profiles/p-t25')
+  await click(user, 'Ngưng sử dụng')
+  expect(screen.getByRole('dialog').textContent).toContain('Còn 2 drone')
+  expect(screen.getByRole('dialog').textContent).toContain('T25(1)')
+})
+
+it('nhập SoH từ file: có lỗi thì không lưu, sửa xong mới lưu', async () => {
+  const user = open('/staff/pin/cap-nhat-soh')
+  await user.click(screen.getByRole('radio', { name: 'Nhập từ file' }))
+  const input = screen.getByLabelText(/Chọn file/)
+  await user.upload(input, csv('serial,SoH %,ngày đo\nPIN-T25-01,87,2026-01-05\nPIN-LA,90,2026-01-05', 'a.csv'))
+  await waitFor(() => expect(text()).toContain('1 dòng lỗi'))
+  expect(text()).toContain('Mã pin không tồn tại')
+  expect(screen.queryByRole('button', { name: /^Lưu/ })).toBeNull()
+  await user.upload(input, csv('serial,SoH %,ngày đo\nPIN-T25-01,87,2026-01-05', 'b.csv'))
+  await user.click(await screen.findByRole('button', { name: 'Lưu 1 bản đo' }))
+  expect(text()).toContain('Đã lưu 1 bản đo từ b.csv')
+  open('/staff/pin/PIN-T25-01')
+  expect(text()).toContain('Nhập từ file')
+})
+
+it('drone không khả dụng thì chuyến đã xếp báo Manager chọn drone khác', async () => {
+  const user = open('/staff')
+  const flight = document.querySelector<HTMLAnchorElement>('a[href*="/staff/drones/d-t20p"]')!
+  await user.click(flight)
+  await click(user, 'Chuyển Không khả dụng')
+  const [code] = /S8-\d+/.exec(screen.getByRole('dialog').textContent ?? '')!
+  await user.type(dialog().getByLabelText(/Lý do/), 'Gãy cánh quạt')
+  await confirm(user, 'Chuyển sang Không khả dụng')
+  expect(text()).toContain('Chưa có chuyến bay nào giữ chỗ')
+  open(`/staff/quan-ly-phieu/${code}`, 'MANAGER')
+  expect(text()).toContain('Cần chọn drone khác')
+})
+
+it('Manager xem được drone nhưng không có nút thao tác nào', () => {
+  open('/staff/drones/d-t25-2?muc=pin', 'MANAGER')
+  expect(text()).toContain('PIN-T25-01')
+  for (const name of [/^Tháo$/, /^Thay$/, /Gắn pin/, /Ghi kết quả/, /Ngưng sử dụng/, /Sửa thông tin/])
+    expect(screen.queryByRole('button', { name })).toBeNull()
+})

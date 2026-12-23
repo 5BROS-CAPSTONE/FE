@@ -1,0 +1,18 @@
+export const fleetPaths = {
+  drones: '/staff/drones',
+  newDrone: '/staff/drones/new',
+  drone: (id: string, tab?: 'pin' | 'bao-tri' | 'lich-su') => `/staff/drones/${id}${tab ? `?muc=${tab}` : ''}`,
+  editDrone: (id: string) => `/staff/drones/${id}/edit`,
+  newMaintenance: (id: string) => `/staff/drones/${id}/bao-tri/moi`,
+  maintenance: (id: string, ticket: string) => `/staff/drones/${id}/bao-tri/${ticket}`,
+  maintenanceResult: (id: string, ticket: string) => `/staff/drones/${id}/bao-tri/${ticket}/ket-qua`,
+  profiles: '/staff/uav-profiles',
+  newProfile: '/staff/uav-profiles/new',
+  profile: (id: string) => `/staff/uav-profiles/${id}`,
+  editProfile: (id: string) => `/staff/uav-profiles/${id}/edit`,
+  batteries: '/staff/pin',
+  newBattery: '/staff/pin/moi',
+  soh: (code = '') => `/staff/pin/cap-nhat-soh${code ? `?pin=${encodeURIComponent(code)}` : ''}`,
+  battery: (code: string) => `/staff/pin/${encodeURIComponent(code)}`,
+  editBattery: (code: string) => `/staff/pin/${encodeURIComponent(code)}/sua`,
+}

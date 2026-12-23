@@ -1,11 +1,14 @@
 import type { RouteObject } from 'react-router-dom'
+import UavProfileDetailPage from './pages/UavProfileDetailPage'
 import UavProfileFormPage from './pages/UavProfileFormPage'
 import UavProfileListPage from './pages/UavProfileListPage'
 
-// S1.1: UAV Profile (drone model specs, versioned)
+// S1.1: thông số từng dòng drone, có phiên bản
 export const uavProfileRoutes: RouteObject[] = [
   { path: 'uav-profiles', element: <UavProfileListPage /> },
+  { path: 'uav-profiles/:id', element: <UavProfileDetailPage /> },
+]
+export const uavProfileFormRoutes: RouteObject[] = [
   { path: 'uav-profiles/new', element: <UavProfileFormPage /> },
-  { path: 'uav-profiles/:id', element: <UavProfileFormPage view /> },
   { path: 'uav-profiles/:id/edit', element: <UavProfileFormPage /> },
 ]

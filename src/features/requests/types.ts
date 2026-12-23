@@ -262,6 +262,8 @@ export interface FlightLog extends FlightPlan {
   landed: { stationId: string | null; place: string; at: string; receivedAt: string | null } | null
   /** Cánh đồng, trạm hoặc drone vừa thay đổi nên phải xem lại kế hoạch; rỗng là không vướng. */
   review?: string
+  /** Drone không dùng được nữa nên đã trả lại, Manager phải chọn drone khác. */
+  released?: boolean
   /** Mới nhất đứng đầu. */
   checks?: PreflightCheck[]
   /** Operator báo đang tạm chờ, chuyến vẫn giữ lịch. */
@@ -361,6 +363,8 @@ export interface RequestsData {
   stations: Station[]
   /** Drone đang gán ở trạm nào; null là chưa có trạm. */
   droneStations: Record<string, string | null>
+  /** Các lần drone đổi trạm, mới nhất đứng đầu; bản lưu cũ chưa có. */
+  droneMoves?: { droneId: string; at: string; actor: string; from: string | null; to: string | null }[]
   overrides: OverrideCase[]
   fields: FieldRecord[]
   fieldTickets: FieldTicket[]

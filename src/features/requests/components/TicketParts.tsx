@@ -15,9 +15,10 @@ export function TicketBadge({ status, step }: { status: TicketStatus; step: Next
   return <Badge tone={ticketStatusTones[status]}>{ticketStatusLabels[status]}</Badge>
 }
 
-export function Facts({ items, columns = 2 }: { items: [string, ReactNode][]; columns?: 2 | 4 }) {
+export function Facts({ items, columns = 2 }: { items: [string, ReactNode][]; columns?: 2 | 3 | 4 }) {
+  const wide = { 2: '', 3: 'xl:grid-cols-3', 4: 'xl:grid-cols-4' }[columns]
   return (
-    <dl className={`grid gap-x-8 gap-y-5 sm:grid-cols-2 ${columns === 4 ? 'xl:grid-cols-4' : ''}`}>
+    <dl className={`grid gap-x-8 gap-y-5 sm:grid-cols-2 ${wide}`}>
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="text-body-sm text-on-surface-variant">{label}</dt>

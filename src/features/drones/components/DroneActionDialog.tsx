@@ -1,14 +1,29 @@
 import { useState } from 'react'
-import { usePortalNavigate } from '@/app/usePortalNavigation'
-import Button from '@/components/ui/Button'
-import Icon from '@/components/ui/Icon'
-import Modal, { InfoNote, ModalSectionLabel } from '@/components/ui/Modal'
-import { DroneStatusBadge, EffectTag } from '@/components/ui/StatusBadge'
-import { useFleet, type ReopenResult } from '@/store/fleetContext'
-import type { Drone, Mission } from '@/types'
-import { formatDate, missionStatusLabel } from '@/utils/format'
+import { useNavigate } from 'react-router-dom'
+import { Field } from '@/components/ui/FormFields'
+import { inputClass } from '@/components/ui/inputClass'
+import Notice from '@/components/ui/Notice'
+import BlockedDialog from '@/features/fleet/components/BlockedDialog'
+import FlightImpact from '@/features/fleet/components/FlightImpact'
+import {
+  attachedTo,
+  batteryCount,
+  maintenanceProblem,
+  markUnavailable,
+  openTicket,
+  reopenDrone,
+  reopenProblem,
+  retireDrone,
+} from '@/features/fleet/fleetRules'
+import { leaveStation, plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
+import { fleetPaths } from '@/features/fleet/paths'
+import { useFleetWork } from '@/features/fleet/useFleetWork'
+import ActionDialog from '@/features/manager/components/ActionDialog'
+import { FactRows } from '@/features/requests/components/TicketParts'
+import { formatMoment } from '@/features/requests/dates'
+import type { Drone } from '@/types'
 
-export type DroneAction = 'unavailable' | 'reopen' | 'retire'
+export type DroneAction = 'unavailable' | 'reopen' | 'retire' | 'maintenance'
 
 interface DroneActionDialogProps {
   drone: Drone
@@ -16,251 +31,148 @@ interface DroneActionDialogProps {
   onClose: () => void
 }
 
-/** Routes a status action to the right dialog, enforcing the S1 rules. */
+/** Mở đúng hộp thoại cho thao tác, chưa làm được thì nói lý do và chỉ chỗ xử lý. */
 export default function DroneActionDialog({ drone, action, onClose }: DroneActionDialogProps) {
-  if (drone.status === 'in-mission') return <BlockedDialog drone={drone} onClose={onClose} />
+  const navigate = useNavigate()
+  const { fleet, flying, held } = useFleetWork()
+  const ticket = openTicket(fleet, drone.id)
+  if (flying.includes(drone.id)) {
+    const flight = held(drone.id).find(({ log }) => log.status === 'IN_FLIGHT')
+    return (
+      <BlockedDialog
+        title={action === 'maintenance' ? `Chưa bảo trì ${drone.name} được` : `Chưa đổi trạng thái ${drone.name} được`}
+        onClose={onClose}
+      >
+        Drone đang bay{flight && ` nhiệm vụ ${flight.ticket.code}, chuyến ${flight.log.number}`}.{' '}
+        {action === 'maintenance'
+          ? 'Chỉ bắt đầu bảo trì sau khi chuyến bay kết thúc.'
+          : 'Chỉ chuyển sang Không khả dụng hoặc ngưng sử dụng sau khi chuyến bay kết thúc.'}
+      </BlockedDialog>
+    )
+  }
+  if (ticket && action !== 'unavailable')
+    return (
+      <BlockedDialog
+        title={`${drone.name} đang bảo trì`}
+        action={{
+          label: 'Ghi kết quả bảo trì',
+          onClick: () => navigate(fleetPaths.maintenanceResult(drone.id, ticket.id)),
+        }}
+        onClose={onClose}
+      >
+        Phiếu {ticket.id} chưa đóng. Ghi kết quả bảo trì trước, drone đủ pin sẽ tự về Sẵn sàng khi hoàn thành.
+      </BlockedDialog>
+    )
+  if (action === 'maintenance')
+    return (
+      <BlockedDialog title="Chưa bắt đầu bảo trì được" onClose={onClose}>
+        {maintenanceProblem(fleet, drone, flying)}
+      </BlockedDialog>
+    )
   if (action === 'unavailable') return <UnavailableDialog drone={drone} onClose={onClose} />
   if (action === 'reopen') return <ReopenDialog drone={drone} onClose={onClose} />
   return <RetireDialog drone={drone} onClose={onClose} />
 }
 
-/** Missions whose drone is no longer usable: STALE, back to Planned, drone released (DC.1). */
-function ReleasedMissions({ missions, title }: { missions: Mission[]; title: string }) {
-  if (missions.length === 0) return null
-  return (
-    <div>
-      <ModalSectionLabel>
-        {title} ({missions.length})
-      </ModalSectionLabel>
-      <div className="flex flex-col gap-2">
-        {missions.map((m) => (
-          <div key={m.id} className="flex flex-col gap-2.5 rounded-xl bg-surface-container-low p-3">
-            <div className="font-title-sm text-title-sm font-medium">
-              {m.name} – {formatDate(m.date)} – {missionStatusLabel[m.status]}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <EffectTag kind="stale" />
-              <EffectTag kind="planned" />
-              <EffectTag kind="release" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function BlockedDialog({ drone, onClose }: { drone: Drone; onClose: () => void }) {
-  const { missions } = useFleet()
-  const flying = missions.find((m) => m.droneId === drone.id && m.status === 'In-flight')
-  return (
-    <Modal
-      tone="info"
-      title={`Không thể thay đổi trạng thái ${drone.name}`}
-      description={`Drone đang thực hiện nhiệm vụ${flying ? ` ${flying.name}` : ''}. Chỉ có thể chuyển Unavailable hoặc ngưng sử dụng sau khi nhiệm vụ kết thúc.`}
-      onClose={onClose}
-      footer={<Button onClick={onClose}>Đã hiểu</Button>}
-    />
-  )
-}
-
-function UnavailableDialog({ drone, onClose }: { drone: Drone; onClose: () => void }) {
-  const { affectedMissions, markUnavailable, notify } = useFleet()
+function UnavailableDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>) {
+  const { requests, act } = useFleetWork()
   const [reason, setReason] = useState('')
-  const [touched, setTouched] = useState(false)
-  const affected = affectedMissions([drone.id])
-  const missing = reason.trim() === ''
-
-  const confirm = () => {
-    setTouched(true)
-    if (missing) return
-    markUnavailable(drone.id, reason.trim())
-    notify(
-      affected.length > 0
-        ? `Đã chuyển ${drone.name} sang Unavailable và thông báo Mission Manager`
-        : `Đã chuyển ${drone.name} sang Unavailable`,
-    )
-    onClose()
-  }
-
   return (
-    <Modal
-      title={`Chuyển ${drone.name} sang Unavailable`}
+    <ActionDialog
+      title={`Chuyển ${drone.name} sang Không khả dụng`}
+      description="Dùng khi drone tạm hỏng hoặc chờ linh kiện. Đưa đi bảo trì thì chọn Bắt đầu bảo trì để có phiếu theo dõi."
+      confirm="Chuyển sang Không khả dụng"
       onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button onClick={confirm}>Xác nhận chuyển</Button>
-        </>
+      onConfirm={() =>
+        act(
+          (draft, actor) => markUnavailable(draft, actor, drone.id, reason),
+          `${drone.name} đã chuyển sang Không khả dụng.`,
+          (draft, actor) => releaseFlights(draft, actor, drone.id, `${drone.name} không khả dụng: ${reason.trim()}.`),
+        )
       }
     >
-      <div className="flex flex-col">
-        <label htmlFor="reason" className="mb-1.5 font-label-sm text-label-sm font-semibold text-on-surface-variant">
-          Lý do *
-        </label>
+      <Field label="Lý do" htmlFor="unavailable-reason" required>
         <textarea
-          id="reason"
-          rows={2}
-          autoFocus
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          id="unavailable-reason"
+          className={inputClass()}
+          maxLength={500}
           placeholder="Ví dụ: Gãy cánh quạt số 3, chờ thay"
-          className={`w-full resize-none rounded-xl border-0 bg-surface-container-low p-3 focus:outline-none focus:ring-2 ${
-            touched && missing ? 'ring-1 ring-error focus:ring-error' : 'focus:ring-primary-container'
-          }`}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
         />
-        <span
-          className={`mt-1 font-body-sm text-body-sm ${touched && missing ? 'text-error' : 'text-on-surface-variant'}`}
-        >
-          Bắt buộc nhập lý do
-        </span>
-      </div>
-      <ReleasedMissions missions={affected} title="Nhiệm vụ bị ảnh hưởng" />
-      <InfoNote>
-        {affected.length > 0 ? 'Mission Manager sẽ nhận thông báo để chọn drone khác. ' : ''}Sửa xong, dùng Mở lại để
-        đưa drone về Available.
-      </InfoNote>
-    </Modal>
+      </Field>
+      <FlightImpact flights={plannedFlights(requests, [drone.id])} release />
+    </ActionDialog>
   )
 }
 
-function ReopenDialog({ drone, onClose }: { drone: Drone; onClose: () => void }) {
-  const navigate = usePortalNavigate()
-  const { reopenDrone, getProfile, notify } = useFleet()
-  const [result, setResult] = useState<ReopenResult | null>(null)
-  const profile = getProfile(drone.profileId)
-  const since = drone.history.find((h) => h.to === 'unavailable')
-
-  if (result && !result.ok) {
+function ReopenDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>) {
+  const navigate = useNavigate()
+  const { fleet, getProfile, act } = useFleetWork()
+  const problem = reopenProblem(fleet, drone)
+  const since = drone.history.find((item) => item.to === 'unavailable')
+  if (problem)
     return (
-      <Modal
-        tone="error"
-        title={`Chưa thể mở lại ${drone.name}`}
+      <BlockedDialog
+        title={`Chưa mở lại ${drone.name} được`}
+        action={{ label: 'Đi tới gắn pin', onClick: () => navigate(fleetPaths.drone(drone.id, 'pin')) }}
         onClose={onClose}
-        footer={
-          <>
-            <Button variant="secondary" onClick={onClose}>
-              Đóng
-            </Button>
-            <Button icon="battery_charging_full" onClick={() => navigate('/pin')}>
-              Đi tới gắn pin
-            </Button>
-          </>
-        }
       >
-        <p className="flex items-center gap-2 text-on-surface-variant">
-          Trạng thái drone vẫn là <DroneStatusBadge status="unavailable" />
-        </p>
-        <div className="flex items-start gap-2.5 rounded-xl bg-error-container/60 p-3 text-on-error-container">
-          <Icon name="warning" size={18} className="mt-0.5" />
-          <div>
-            <p className="font-title-sm text-title-sm">Không đủ điều kiện mở lại</p>
-            <p className="font-body-sm text-body-sm">
-              Bộ pin {result.attached}/{result.required} – chưa đủ số pin trên một drone theo UAV Profile{' '}
-              {profile?.model} – v{profile?.version}.
-            </p>
-          </div>
-        </div>
-        <InfoNote icon="lightbulb">Gắn pin cho drone tại mục Pin, sau đó thực hiện Mở lại.</InfoNote>
-      </Modal>
+        {problem} Gắn đủ pin rồi mở lại.
+      </BlockedDialog>
     )
-  }
-
   return (
-    <Modal
-      tone="info"
-      title={`Mở lại drone ${drone.name}?`}
+    <ActionDialog
+      title={`Mở lại ${drone.name}?`}
+      description="Drone sẽ về Sẵn sàng và Manager chọn được cho chuyến bay mới."
+      confirm="Mở lại"
       onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button
-            onClick={() => {
-              // The user confirms first; the battery check runs afterwards
-              const r = reopenDrone(drone.id)
-              if (r.ok) {
-                notify(`${drone.name} đã chuyển sang Available`)
-                onClose()
-              } else setResult(r)
-            }}
-          >
-            Xác nhận mở lại
-          </Button>
-        </>
-      }
+      onConfirm={() => act((draft, actor) => reopenDrone(draft, actor, drone.id), `${drone.name} đã sẵn sàng bay.`)}
     >
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-container-low p-3">
-        <span className="text-on-surface-variant">Trạng thái hiện tại:</span>
-        <DroneStatusBadge status={drone.status} />
-        {drone.unavailableReason && (
-          <span className="text-on-surface-variant">
-            – Lý do: {drone.unavailableReason}
-            {since && ` (${formatDate(since.at)})`}
-          </span>
-        )}
-      </div>
-      <InfoNote>
-        Hệ thống sẽ kiểm tra bộ pin đủ số pin trên một drone theo UAV Profile trước khi chuyển drone sang Available.
-      </InfoNote>
-    </Modal>
+      <FactRows
+        items={[
+          ['Lý do trước đó', drone.unavailableReason],
+          ['Từ lúc', since && formatMoment(since.at)],
+          ['Bộ pin', `${batteryCount(fleet, drone)}, đủ theo ${getProfile(drone.profileId)?.model}`],
+        ]}
+      />
+    </ActionDialog>
   )
 }
 
-function RetireDialog({ drone, onClose }: { drone: Drone; onClose: () => void }) {
-  const { affectedMissions, batteriesOf, retireDrone, notify } = useFleet()
-  const affected = affectedMissions([drone.id])
-  const attached = batteriesOf(drone.id)
+function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>) {
+  const { fleet, requests, act } = useFleetWork()
+  const batteries = attachedTo(fleet, drone.id)
+  const station = requests.stations.find((item) => item.id === requests.droneStations[drone.id])
   return (
-    <Modal
-      title={`Ngưng sử dụng drone ${drone.name}?`}
-      description="Drone sẽ chuyển sang Ngưng sử dụng, không bị xóa và không thể chọn cho nhiệm vụ mới."
+    <ActionDialog
+      title={`Ngưng sử dụng ${drone.name}?`}
+      description="Drone không bị xóa, nhưng không dùng lại được và không chọn được cho chuyến bay mới."
+      confirm="Ngưng sử dụng"
+      danger
       onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              retireDrone(drone.id)
-              notify(
-                affected.length > 0
-                  ? `Đã ngưng sử dụng ${drone.name} và thông báo Mission Manager`
-                  : `Đã ngưng sử dụng ${drone.name}`,
-              )
-              onClose()
-            }}
-          >
-            Xác nhận ngưng
-          </Button>
-        </>
+      onConfirm={() =>
+        act(
+          (draft, actor) => retireDrone(draft, actor, drone.id),
+          `Đã ngưng sử dụng ${drone.name}.`,
+          (draft, actor) => {
+            releaseFlights(draft, actor, drone.id, `${drone.name} đã ngưng sử dụng.`)
+            leaveStation(draft, actor, drone)
+          },
+        )
       }
     >
-      {attached.length > 0 && (
-        <div>
-          <ModalSectionLabel>Pin được tháo khỏi drone</ModalSectionLabel>
-          <div className="flex flex-col gap-2">
-            {attached.map((b) => (
-              <div key={b.code} className="flex items-center justify-between rounded-xl bg-surface-container-low p-3">
-                <span className="flex items-center gap-2 font-mono font-semibold">
-                  <Icon name="battery_charging_full" size={18} className="text-primary" /> {b.code}
-                </span>
-                <span className="flex items-center gap-1 font-label-md text-label-md text-on-surface-variant">
-                  Đang gắn <Icon name="arrow_forward" size={14} />
-                  <span className="rounded-md bg-surface-container-high px-2 py-0.5 text-on-surface">Chưa gán</span>
-                </span>
-              </div>
+      {(batteries.length > 0 || station) && (
+        <Notice className="">
+          <ul className="space-y-1">
+            {batteries.map((battery) => (
+              <li key={battery.code}>Pin {battery.code} được tháo ra, về Chưa gán.</li>
             ))}
-          </div>
-        </div>
+            {station && <li>Drone được gỡ khỏi {station.name}.</li>}
+          </ul>
+        </Notice>
       )}
-      <ReleasedMissions missions={affected} title="Nhiệm vụ đang giữ chỗ drone" />
-      {affected.length > 0 && <InfoNote>Mission Manager sẽ nhận thông báo để chọn drone khác cho nhiệm vụ.</InfoNote>}
-    </Modal>
+      <FlightImpact flights={plannedFlights(requests, [drone.id])} release />
+    </ActionDialog>
   )
 }

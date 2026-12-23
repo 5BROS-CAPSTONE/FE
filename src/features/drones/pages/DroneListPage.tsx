@@ -1,271 +1,144 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { usePortalNavigate } from '@/app/usePortalNavigation'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
-import {
-  EmptyRow,
-  IconButton,
-  RowMenu,
-  TableCard,
-  TableFooter,
-  Th,
-  theadRowClass,
-  type MenuItem,
-} from '@/components/ui/DataTable'
-import Icon from '@/components/ui/Icon'
+import EmptyState from '@/components/ui/EmptyState'
+import { Select } from '@/components/ui/FormFields'
 import PageHeading from '@/components/ui/PageHeading'
-import StatCard from '@/components/ui/StatCard'
-import { DroneStatusBadge, VersionTag } from '@/components/ui/StatusBadge'
-import { useFleet } from '@/store/fleetContext'
+import { DroneBadge } from '@/features/fleet/components/FleetBadges'
+import { FleetRow, FleetRows } from '@/features/fleet/components/FleetRow'
+import ListFilters from '@/features/fleet/components/ListFilters'
+import { attachedTo, batteryCount, profileLabel } from '@/features/fleet/fleetRules'
+import { flightText } from '@/features/fleet/flightImpact'
+import { droneStatusLabels, unavailableLabels } from '@/features/fleet/labels'
+import { fleetPaths } from '@/features/fleet/paths'
+import { useFleetWork } from '@/features/fleet/useFleetWork'
+import { useListParams } from '@/features/fleet/useListParams'
 import type { Drone, DroneStatus } from '@/types'
-import { formatDate, droneStatusLabel } from '@/utils/format'
-import DroneActionDialog, { type DroneAction } from '@/features/drones/components/DroneActionDialog'
+import DroneActionDialog, { type DroneAction } from '../components/DroneActionDialog'
+import { useDroneMenu } from '../useDroneMenu'
 
-const statusIconColor: Record<DroneStatus, string> = {
-  available: 'text-primary-container',
-  'in-mission': 'text-tertiary',
-  unavailable: 'text-warning',
-  retired: 'text-outline',
-}
+const noStation = 'none'
 
 export default function DroneListPage() {
-  const navigate = usePortalNavigate()
+  const navigate = useNavigate()
   const { can } = useAuth()
-  const [params, setParams] = useSearchParams()
-  const { drones, profiles, missions, getProfile, batteriesOf } = useFleet()
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<DroneStatus | ''>('')
+  const { fleet, requests, drones, held, getProfile } = useFleetWork()
+  const { get, set, clear } = useListParams()
   const [pending, setPending] = useState<{ drone: Drone; action: DroneAction } | null>(null)
-  const profileFilter = params.get('profile') ?? ''
-
-  const setProfileFilter = (value: string) => setParams(value ? { profile: value } : {}, { replace: true })
-  const count = (s: DroneStatus) => drones.filter((d) => d.status === s).length
-  const q = query.trim().toLowerCase()
-  const rows = drones.filter(
-    (d) =>
-      (!status || d.status === status) &&
-      (!profileFilter || d.profileId === profileFilter) &&
-      (d.name.toLowerCase().includes(q) || d.serial.toLowerCase().includes(q)),
+  const menuOf = useDroneMenu((drone, action) => setPending({ drone, action }))
+  const [status, profileId, stationId, search] = [get('tinhTrang'), get('profile'), get('tram'), get('tim')]
+  const keyword = search.trim().toLowerCase()
+  const matching = drones.filter(
+    (drone) =>
+      (!profileId || drone.profileId === profileId) &&
+      (!stationId || (requests.droneStations[drone.id] ?? noStation) === stationId) &&
+      `${drone.name} ${drone.serial}`.toLowerCase().includes(keyword),
   )
-
-  const menuFor = (d: Drone): MenuItem[] => {
-    const open = (action: DroneAction) => () => setPending({ drone: d, action })
-    const first: MenuItem =
-      d.status === 'unavailable'
-        ? { label: 'Mở lại', onClick: open('reopen') }
-        : { label: 'Chuyển Unavailable', onClick: open('unavailable') }
-    return [first, { label: 'Ngưng sử dụng', danger: true, onClick: open('retire') }]
+  const rows = matching.filter((drone) => !status || drone.status === status)
+  const stationName = (id: string | null | undefined) =>
+    id ? (requests.stations.find((station) => station.id === id)?.name ?? id) : 'Chưa gán trạm'
+  /** Giải thích nhãn trạng thái: đang bay chuyến nào, giữ cho chuyến nào, vì sao chưa dùng được. */
+  const noteOf = (drone: Drone) => {
+    if (drone.status === 'unavailable')
+      return drone.unavailableKind === 'OTHER'
+        ? (drone.unavailableReason ?? '')
+        : unavailableLabels[drone.unavailableKind ?? 'OTHER']
+    const flights = held(drone.id)
+    const flight = flights.find(({ log }) => log.status === 'IN_FLIGHT') ?? flights[0]
+    if (!flight) return ''
+    if (flight.log.status === 'IN_FLIGHT') return `Nhiệm vụ ${flight.ticket.code}`
+    return `Giữ cho ${flightText(flight)}${flights.length > 1 ? ` và ${flights.length - 1} chuyến khác` : ''}`
   }
-
   return (
     <>
       <PageHeading
         title="Danh sách drone"
-        subtitle="Quản lý từng drone vật lý thuộc các UAV Profile"
+        subtitle="Từng chiếc drone của đội, đang ở đâu và có bay được không."
         actions={
           can('drone:create') && (
-            <Button icon="add" onClick={() => navigate('/drones/new')}>
+            <Button icon="add" onClick={() => navigate(fleetPaths.newDrone)}>
               Thêm drone
             </Button>
           )
         }
       />
-
-      <div className="mb-space-lg grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Available / Sẵn sàng"
-          value={count('available')}
-          icon="check_circle"
-          iconClass="bg-surface-container-low text-primary-container"
-        />
-        <StatCard
-          label="In-mission / Đang làm nhiệm vụ"
-          value={count('in-mission')}
-          icon="flight_takeoff"
-          iconClass="bg-tertiary-fixed text-tertiary"
-        />
-        <StatCard
-          label="Unavailable / Không khả dụng"
-          value={count('unavailable')}
-          icon="pause_circle"
-          iconClass="bg-warning-container text-warning"
-        />
-        <StatCard
-          label="Ngưng sử dụng"
-          value={count('retired')}
-          icon="do_not_disturb_on"
-          iconClass="bg-surface-container text-outline"
-        />
-      </div>
-
-      <div className="mb-space-lg flex flex-col justify-between gap-space-md rounded-xl bg-surface-container-lowest p-space-md shadow-sm md:flex-row md:items-center">
-        <div className="flex flex-1 flex-col gap-space-sm sm:flex-row sm:items-center">
-          <div className="relative max-w-md flex-1">
-            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="h-[38px] w-full rounded-lg bg-surface-container-low pl-9 pr-3 placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary-container"
-              placeholder="Tìm theo tên hoặc serial..."
-            />
-          </div>
-          <FilterSelect
-            value={status}
-            onChange={(v) => setStatus(v as DroneStatus | '')}
-            options={[
-              { value: '', label: 'Trạng thái: Tất cả' },
-              ...(['available', 'in-mission', 'unavailable', 'retired'] as const).map((s) => ({
-                value: s,
-                label: droneStatusLabel[s],
-              })),
-            ]}
+      <ListFilters
+        label="Lọc theo trạng thái"
+        chips={[
+          { value: '' as const, label: 'Tất cả', count: matching.length },
+          ...(Object.keys(droneStatusLabels) as DroneStatus[]).map((value) => ({
+            value,
+            label: droneStatusLabels[value],
+            count: matching.filter((drone) => drone.status === value).length,
+          })),
+        ]}
+        value={status}
+        onChip={(value) => set('tinhTrang', value)}
+        search={search}
+        placeholder="Tìm theo tên hoặc serial"
+        onSearch={(value) => set('tim', value)}
+      >
+        <div className="grid grid-cols-2 gap-3 sm:w-96">
+          <Select
+            id="drone-profile"
+            label="Dòng drone"
+            value={profileId}
+            onChange={(value) => set('profile', value)}
+            placeholder="Mọi dòng drone"
+            options={fleet.profiles.map((profile) => ({ value: profile.id, label: profile.model }))}
           />
-          <FilterSelect
-            value={profileFilter}
-            onChange={setProfileFilter}
+          <Select
+            id="drone-station"
+            label="Trạm gốc"
+            value={stationId}
+            onChange={(value) => set('tram', value)}
+            placeholder="Mọi trạm"
             options={[
-              { value: '', label: 'UAV Profile: Tất cả' },
-              ...profiles.map((p) => ({ value: p.id, label: p.model })),
+              ...requests.stations.map((station) => ({ value: station.id, label: station.name })),
+              { value: noStation, label: 'Chưa gán trạm' },
             ]}
           />
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setQuery('')
-            setStatus('')
-            setProfileFilter('')
-          }}
-          className="inline-flex items-center gap-1 self-end rounded-lg px-2 py-1.5 font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low hover:text-primary-container md:self-auto"
-        >
-          <Icon name="restart_alt" size={16} /> Đặt lại bộ lọc
-        </button>
-      </div>
-
-      <TableCard footer={<TableFooter shown={rows.length} total={drones.length} unit="drone" />}>
-        <thead>
-          <tr className={theadRowClass}>
-            <Th>Tên drone</Th>
-            <Th>Serial</Th>
-            <Th>UAV Profile</Th>
-            <Th>Pin đang gắn</Th>
-            <Th>Trạng thái</Th>
-            <Th>Nhiệm vụ đang giữ chỗ</Th>
-            <Th align="right">Thao tác</Th>
-          </tr>
-        </thead>
-        <tbody className="font-body-md text-body-md text-on-surface">
-          {rows.length === 0 && <EmptyRow colSpan={7} text="Không có drone phù hợp bộ lọc" />}
-          {rows.map((d) => {
-            const profile = getProfile(d.profileId)
-            const retired = d.status === 'retired'
-            const required = profile?.batteriesPerDrone ?? 1
-            const attached = batteriesOf(d.id).length
-            const enoughBattery = attached >= required
-            const mission = missions.find((m) => m.droneId === d.id)
+      </ListFilters>
+      {rows.length ? (
+        <FleetRows head={['Drone', 'Trạm gốc', 'Pin đang gắn', 'Trạng thái']}>
+          {rows.map((drone) => {
+            const profile = getProfile(drone.profileId)
             return (
-              <tr
-                key={d.id}
-                className={`h-12 transition-colors ${retired ? 'bg-surface-container-low/50 opacity-50' : 'hover:bg-surface-container-low/70'}`}
-              >
-                <td className="px-space-md py-2">
-                  <div className="flex items-center gap-space-xs whitespace-nowrap font-title-sm text-title-sm">
-                    <Icon name="flight" size={18} className={statusIconColor[d.status]} />
-                    {d.name}
-                  </div>
-                </td>
-                <td className="px-space-md py-2 font-mono text-body-sm text-on-surface-variant">{d.serial}</td>
-                <td className="px-space-md py-2">
-                  <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                    {profile?.model}
-                    {profile && <VersionTag version={profile.version} muted={retired} />}
-                  </div>
-                </td>
-                <td className="px-space-md py-2">
-                  <span
-                    className={`inline-flex items-center gap-1 font-label-md text-label-md ${
-                      enoughBattery ? 'text-primary-container' : 'text-on-surface-variant'
-                    }`}
-                  >
-                    <Icon name={enoughBattery ? 'battery_charging_full' : 'battery_alert'} size={16} />
-                    {attached}/{required}
-                  </span>
-                </td>
-                <td className="px-space-md py-2">
-                  <DroneStatusBadge status={d.status} />
-                </td>
-                <td className="px-space-md py-2 text-on-surface-variant">
-                  {mission ? (
-                    <span className="text-on-surface">
-                      {mission.name} – {mission.status === 'In-flight' ? '(đang bay)' : formatDate(mission.date)}
-                    </span>
-                  ) : (
-                    '–'
-                  )}
-                </td>
-                <td className="px-space-md py-2 text-right">
-                  <div className="inline-flex items-center justify-end gap-1">
-                    <IconButton
-                      icon="visibility"
-                      title="Xem chi tiết"
-                      muted={retired}
-                      onClick={() => navigate(`/drones/${d.id}`)}
-                    />
-                    {!retired && can('drone:update') && (
-                      <>
-                        <IconButton icon="edit" title="Chỉnh sửa" onClick={() => navigate(`/drones/${d.id}/edit`)} />
-                        {d.status === 'in-mission' ? (
-                          // Status actions are blocked while flying; the dimmed ⋮ explains why
-                          <IconButton
-                            icon="more_vert"
-                            title="Không thể thay đổi trạng thái"
-                            muted
-                            onClick={() => setPending({ drone: d, action: 'unavailable' })}
-                          />
-                        ) : (
-                          <RowMenu items={menuFor(d)} />
-                        )}
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
+              <FleetRow
+                key={drone.id}
+                to={fleetPaths.drone(drone.id)}
+                icon="flight"
+                title={drone.name}
+                detail={`${profile ? profileLabel(profile) : 'Chưa rõ dòng'} · ${drone.serial}`}
+                brief={`${stationName(requests.droneStations[drone.id])} · ${batteryCount(fleet, drone)} pin`}
+                field={stationName(requests.droneStations[drone.id])}
+                fact={
+                  <>
+                    {batteryCount(fleet, drone)} pin
+                    <small>
+                      {attachedTo(fleet, drone.id)
+                        .map((battery) => battery.code)
+                        .join(', ')}
+                    </small>
+                  </>
+                }
+                status={<DroneBadge drone={drone} />}
+                statusNote={noteOf(drone)}
+                menu={menuOf(drone)}
+              />
             )
           })}
-        </tbody>
-      </TableCard>
-
+        </FleetRows>
+      ) : (
+        <EmptyState icon="search_off" title="Không có drone nào khớp">
+          <Button variant="outline" className="mt-2" onClick={clear}>
+            Xem tất cả drone
+          </Button>
+        </EmptyState>
+      )}
       {pending && <DroneActionDialog drone={pending.drone} action={pending.action} onClose={() => setPending(null)} />}
     </>
-  )
-}
-
-interface FilterSelectProps {
-  value: string
-  onChange: (value: string) => void
-  options: { value: string; label: string }[]
-}
-
-function FilterSelect({ value, onChange, options }: FilterSelectProps) {
-  return (
-    <div className="relative min-w-[190px]">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-[38px] w-full cursor-pointer appearance-none rounded-lg bg-surface-container-low pl-3 pr-8 focus:outline-none focus:ring-2 focus:ring-primary-container"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <Icon
-        name="expand_more"
-        size={18}
-        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant"
-      />
-    </div>
   )
 }

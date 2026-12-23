@@ -118,46 +118,6 @@
   cursor: pointer;
 }
 .ui-section-card,
-.ui-table-card {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  box-shadow: none;
-}
-.ui-table-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #c4d1b9 transparent;
-  overscroll-behavior-inline: contain;
-  max-width: 100%;
-}
-.ui-table-card table {
-  min-width: 860px;
-}
-.ui-table-card th {
-  white-space: nowrap;
-}
-.ui-table-card tbody tr {
-  transition: background 0.15s;
-}
-.ui-table-card tbody tr:hover {
-  background: #f6f8f1;
-}
-.ui-stat {
-  border: 1px solid var(--line);
-  box-shadow: none;
-  padding: 16px;
-  border-radius: var(--radius-md);
-}
-.ui-stat .font-label-sm {
-  font-size: 12px;
-  line-height: 1.6;
-  letter-spacing: 0.02em;
-}
-.ui-stat .font-display {
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.2;
-  margin-top: 8px;
-}
 .ui-form-action-bar {
   border-top: 1px solid var(--line);
   padding-bottom: max(12px, env(safe-area-inset-bottom));
@@ -165,6 +125,12 @@
 }
 .ui-form-layout {
   padding-bottom: calc(var(--form-action-height, 80px) + 32px);
+}
+.profile-progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--forest);
 }
 .ui-row-menu {
   position: fixed;
