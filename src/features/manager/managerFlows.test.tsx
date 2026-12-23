@@ -70,12 +70,12 @@ describe('khách và Manager dùng chung phiếu', () => {
     await user.type(title, 'Ngưng theo cuộc gọi')
     await user.type(screen.getByLabelText(/Lý do ngưng/), 'Đã bán đất')
     await click(user, 'Lưu nháp')
-    const saved = localStorage.getItem('smartdronehub-requests-v2:demo')!
+    const saved = localStorage.getItem('smartdronehub-requests-v3:demo')!
 
     open('/customer/phieu-canh-dong', 'CUSTOMER')
     expect(document.body.textContent).not.toContain('Ngưng theo cuộc gọi')
 
-    localStorage.setItem('smartdronehub-requests-v2:demo', saved)
+    localStorage.setItem('smartdronehub-requests-v3:demo', saved)
     const again = open('/staff/phieu-canh-dong')
     await again.click(screen.getByRole('link', { name: /Ngưng theo cuộc gọi/ }))
     await click(again, /^Gửi phiếu/)

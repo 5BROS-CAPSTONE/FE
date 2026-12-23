@@ -79,11 +79,12 @@ interface MissionSeeds {
   manager: string
   /** Người thay cho Operator đầu danh sách mẫu. */
   operator: string
+  expert: string
   customers: Record<string, string>
 }
 
 /** Nhiệm vụ của các khách khác: đủ tình huống cho Manager và đủ lịch sử cho báo cáo. */
-export function moreMissions({ now, manager, operator, customers }: MissionSeeds): MissionTicket[] {
+export function moreMissions({ now, manager, operator, expert, customers }: MissionSeeds): MissionTicket[] {
   const operators = [operator, ...sampleOperators.slice(1)]
   const [farmer, cooperative] = Object.keys(customers)
   const moment = (days: number, clock: string) => `${vnDate(now, days)}T${clock}:00+07:00`
@@ -174,7 +175,40 @@ export function moreMissions({ now, manager, operator, customers }: MissionSeeds
     }),
   ]
 
+  /** Phiếu Manager đã giao cho Expert xem; `opinion` có nghĩa là Expert đã trả lại. */
+  const consulted = (ticket: MissionTicket, note: string, opinion = ''): MissionTicket => {
+    const step = (clock: string, actor: string, label: string) => ({
+      at: moment(-1, clock),
+      actor,
+      label,
+      status: ticket.status,
+    })
+    return {
+      ...ticket,
+      handler: opinion ? manager : expert,
+      history: [
+        ...ticket.history,
+        step('09:40', manager, `Giao phiếu cho ${expert}`),
+        ...(opinion ? [step('11:15', expert, 'Expert gửi ý kiến và trả Manager')] : []),
+      ],
+      messages: [
+        { at: moment(-1, '09:40'), actor: manager, text: note, internal: true },
+        ...(opinion ? [{ at: moment(-1, '11:15'), actor: expert, text: opinion, internal: true }] : []),
+      ],
+      updatedAt: moment(-1, opinion ? '11:15' : '09:40'),
+    }
+  }
+
   return [
+    consulted(
+      build('S8-030', 'SPRAY', cooperative, 'UNDER_REVIEW', [-2, 4]),
+      'Ruộng sát hàng cây và khu dân cư. Nhờ anh/chị xem có cần thu hẹp vùng phun hay giới hạn tốc độ không.',
+    ),
+    consulted(
+      build('S8-029', 'FERTILIZE', farmer, 'IN_PROGRESS', [-3, 5]),
+      'Khách muốn bón 150 kg trong một buổi. Nhờ xem chia mấy chuyến thì an toàn.',
+      'Nên chia ít nhất 9 lượt với T20P để tải mỗi lượt dưới 90% tải tối đa.',
+    ),
     build('S8-028', 'FERTILIZE', farmer, 'IN_PROGRESS', [-4, 1], {
       logs: [log(1, { operator, droneId: 'd-t20p-1', start: '07:10', end: '08:40', status: 'PLANNED' })],
     }),
@@ -344,7 +378,12 @@ export function moreMissions({ now, manager, operator, customers }: MissionSeeds
 }
 
 /** Việc vừa xảy ra trên các phiếu mẫu, khớp với trạng thái của chúng. */
-export function seedStaffNotifications(now: Date, manager: string, operator: string): AppNotification[] {
+export function seedStaffNotifications(
+  now: Date,
+  manager: string,
+  operator: string,
+  expert: string,
+): AppNotification[] {
   const item = (code: string, clock: string, days: number, text: string, extra: Partial<AppNotification> = {}) => ({
     id: `TB-NV-${code}`,
     customerId: '',
@@ -358,6 +397,7 @@ export function seedStaffNotifications(now: Date, manager: string, operator: str
   })
   return [
     item('S8-027', '15:00', -1, 'Bạn được giao chuyến 1.', { log: 1, staff: operator }),
+    item('S8-030', '09:40', -1, `${manager} giao phiếu này cho bạn.`, { staff: expert }),
     item('S8-028', '15:20', -1, 'Bạn được giao chuyến 1.', { log: 1, staff: operator }),
     item('S8-015', '07:30', 0, 'Operator báo chuyến 1 không cất cánh.', { log: 1 }),
     item('S8-016', '06:40', 0, 'Operator xin bay có điều kiện chuyến 1.', { log: 1 }),
@@ -438,7 +478,7 @@ const inputs = (battery: string, health: string, payload: string, wind: string):
 ]
 const windRule = (wind: string, passed: boolean) => ({
   code: 'HR-WIND-01',
-  name: 'Giới hạn gió',
+  name: 'Gió vượt giới hạn dòng drone',
   passed,
   detail: `${wind} so với tối đa 6,0 m/s`,
 })
@@ -467,6 +507,7 @@ export const seedOverrides = (): OverrideCase[] => [
     reason: 'Pin mới thay, đo lại sức khỏe pin được 85%.',
     outcome: 'Bay xong, an toàn',
     score: '0,71',
+    threshold: { code: 'TH-SPRAY', version: 2 },
     inputs: inputs('92%', '78%', '19 kg', '5,1 m/s'),
     rules: [windRule('5,1 m/s', true), healthRule('78%', false), payloadRule('19 kg', false)],
     review: null,
@@ -482,6 +523,7 @@ export const seedOverrides = (): OverrideCase[] => [
     reason: 'Gió vượt giới hạn cứng.',
     outcome: 'Không bay',
     score: '0,18',
+    threshold: { code: 'TH-SPRAY', version: 1 },
     inputs: inputs('95%', '91%', '16 kg', '7,2 m/s'),
     rules: [windRule('7,2 m/s', false), healthRule('91%', true), payloadRule('16 kg', true)],
     review: null,
@@ -497,8 +539,9 @@ export const seedOverrides = (): OverrideCase[] => [
     reason: 'Khách báo có người đang làm việc trong ruộng.',
     outcome: 'Không bay',
     score: '0,88',
+    threshold: { code: 'TH-DEFAULT', version: 1 },
     inputs: inputs('97%', '93%', '15 kg', '3,4 m/s'),
-    rules: [windRule('3,4 m/s', true), healthRule('93%', true), payloadRule('15 kg', true)],
+    rules: [windRule('3,4 m/s', true), healthRule('93%', true)],
     review: null,
   },
   {
@@ -512,6 +555,7 @@ export const seedOverrides = (): OverrideCase[] => [
     reason: 'Đã giảm tải và chia thành hai chuyến.',
     outcome: 'Dừng giữa chừng',
     score: '0,36',
+    threshold: { code: 'TH-SPRAY', version: 1 },
     inputs: inputs('81%', '80%', '19 kg', '5,6 m/s'),
     rules: [windRule('5,6 m/s', true), healthRule('80%', true), payloadRule('19 kg', false)],
     review: null,
@@ -527,8 +571,9 @@ export const seedOverrides = (): OverrideCase[] => [
     reason: 'Dông trong khung giờ bay.',
     outcome: 'Không bay',
     score: '0,12',
+    threshold: { code: 'TH-DEFAULT', version: 1 },
     inputs: inputs('90%', '88%', '0 kg', '8,0 m/s'),
-    rules: [windRule('8,0 m/s', false), healthRule('88%', true), payloadRule('0 kg', true)],
+    rules: [windRule('8,0 m/s', false), healthRule('88%', true)],
     review: null,
   },
 ]

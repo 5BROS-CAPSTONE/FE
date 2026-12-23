@@ -166,6 +166,7 @@ describe('bay có điều kiện', () => {
     expect(log.checks![0].result).toBe('DEGRADED')
     expect(() => takeOff(data, as(me), code, 1)).toThrow()
     expect(() => requestConditional(data, as(me), code, 1, [], '')).toThrow('ít nhất một')
+    expect(() => requestConditional(data, as(me), code, 1, ['Bay kèm quan sát viên'], '')).toThrow('Danh mục')
     requestConditional(data, as(me), code, 1, ['Quay về sớm hơn khi pin giảm'], '')
     expect(() => takeOff(data, as(me), code, 1)).toThrow()
     decideConditional(data, as(manager), code, 1, true, '')

@@ -48,7 +48,9 @@ export default function PageHeading({ title, subtitle, crumbs, badge, actions }:
         </div>
         {subtitle && <p className="font-body-md text-body-md text-on-surface-variant">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-space-sm">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-space-sm whitespace-nowrap md:justify-end">{actions}</div>
+      )}
     </div>
   )
 }

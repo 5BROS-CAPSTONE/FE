@@ -1,3 +1,4 @@
+import { activeActions } from '@/features/expert/policyRules'
 import { record, requireTicket } from '@/features/manager/common'
 import { allLogs, fieldPoints, isStale, missionArea, staleReason } from '@/features/manager/planning'
 import type { Actor } from '@/features/requests/ticketRules'
@@ -153,6 +154,9 @@ export function requestConditional(
   if (!canRequestConditional(ticket, log, new Date(actor.now)))
     throw new RuleError('Chỉ xin bay có điều kiện khi số đo còn hiệu lực và kết quả là bay có điều kiện.')
   if (!actions.length) throw new RuleError('Vui lòng chọn ít nhất một cách bay an toàn hơn')
+  const allowed = activeActions(data.policy).map((action) => action.name)
+  if (!actions.every((action) => allowed.includes(action)))
+    throw new RuleError('Danh mục hành động vừa thay đổi. Vui lòng chọn lại.')
   log.checks![0].actions = actions
   log.conditional = {
     reason: note.trim() || `Đề nghị cho bay với điều kiện: ${actions.join(', ').toLocaleLowerCase('vi')}.`,

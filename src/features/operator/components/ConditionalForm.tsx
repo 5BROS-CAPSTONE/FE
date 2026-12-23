@@ -3,9 +3,14 @@ import Button from '@/components/ui/Button'
 import { Field } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
-import { safetyActions } from '../preflight'
 
-export default function ConditionalForm({ onSend }: { onSend: (actions: string[], note: string) => string | null }) {
+interface ConditionalFormProps {
+  /** Danh mục do Expert quản lý, chỉ gồm hành động đang dùng. */
+  options: { name: string; description: string }[]
+  onSend: (actions: string[], note: string) => string | null
+}
+
+export default function ConditionalForm({ options, onSend }: ConditionalFormProps) {
   const [actions, setActions] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -21,19 +26,24 @@ export default function ConditionalForm({ onSend }: { onSend: (actions: string[]
       <fieldset>
         <legend className="mb-3 text-sm font-semibold">Bạn sẽ bay an toàn hơn bằng cách nào?</legend>
         <div className="pick-list">
-          {safetyActions.map((action) => (
-            <label key={action}>
+          {options.map(({ name, description }) => (
+            <label key={name}>
               <input
                 type="checkbox"
-                checked={actions.includes(action)}
+                checked={actions.includes(name)}
                 onChange={(event) => {
                   setError('')
                   setActions((list) =>
-                    safetyActions.filter((item) => (item === action ? event.target.checked : list.includes(item))),
+                    options
+                      .map((item) => item.name)
+                      .filter((item) => (item === name ? event.target.checked : list.includes(item))),
                   )
                 }}
               />
-              {action}
+              <span>
+                {name}
+                {description && <small className="block text-body-sm text-on-surface-variant">{description}</small>}
+              </span>
             </label>
           ))}
         </div>

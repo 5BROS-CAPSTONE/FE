@@ -4,6 +4,7 @@ import Button from '@/components/ui/Button'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
+import { activeActions } from '@/features/expert/policyRules'
 import { customerName } from '@/features/manager/common'
 import { CheckSummary, ExecutionPanel, IncidentPanel } from '@/features/manager/components/FlightReport'
 import { LogBadge } from '@/features/manager/components/LogRow'
@@ -308,6 +309,7 @@ interface BeforeFlightProps {
 }
 
 function BeforeFlight({ ticket, log, now, act, onTakeOff }: BeforeFlightProps) {
+  const { data } = useRequests()
   const drone = useFlightDrone(log.droneId)
   const [measuring, setMeasuring] = useState(false)
   const latest = latestCheck(ticket, log)
@@ -348,6 +350,7 @@ function BeforeFlight({ ticket, log, now, act, onTakeOff }: BeforeFlightProps) {
       <CheckSummary checks={log.checks!} />
       {canRequestConditional(ticket, log, now) && (
         <ConditionalForm
+          options={activeActions(data.policy)}
           onSend={(actions, note) =>
             act(
               (draft, actor) => requestConditional(draft, actor, ticket.code, log.number, actions, note),

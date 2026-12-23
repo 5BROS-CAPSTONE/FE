@@ -10,7 +10,16 @@ export const staffNavigation: NavItem[] = [
     ],
   },
   { to: '/staff/chuyen-bay', label: 'Chuyến bay của tôi', icon: 'flight_takeoff', roles: ['OPERATOR'] },
-  { to: '/staff/nhiem-vu', label: 'Nhiệm vụ', icon: 'assignment', roles: ['EXPERT'] },
+  { to: '/staff/nhiem-vu', label: 'Phiếu được giao', icon: 'assignment', roles: ['EXPERT'] },
+  {
+    label: 'Chính sách an toàn',
+    icon: 'shield',
+    children: [
+      { to: '/staff/luat-an-toan', label: 'Luật an toàn', roles: ['EXPERT'] },
+      { to: '/staff/bo-nguong', label: 'Bộ ngưỡng quyết định', roles: ['EXPERT'] },
+      { to: '/staff/bay-co-dieu-kien', label: 'Hành động có điều kiện', roles: ['EXPERT'] },
+    ],
+  },
   {
     label: 'Kế hoạch bay',
     icon: 'calendar_month',

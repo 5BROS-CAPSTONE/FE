@@ -4,6 +4,7 @@ import { navigationFor } from '@/app/navigation'
 import WorkspaceLinks from '@/components/layout/WorkspaceLinks'
 import { PageIntro } from '@/features/operations/OperationUi'
 import ManagerHomePage from '@/features/manager/pages/ManagerHomePage'
+import ExpertHomePage from '@/features/expert/pages/ExpertHomePage'
 import OperatorHomePage from '@/features/operator/pages/OperatorHomePage'
 import TechnicianHomePage from '@/features/fleet/pages/TechnicianHomePage'
 import Icon from '@/components/ui/Icon'
@@ -11,6 +12,7 @@ export default function StaffHomePage() {
   const { session } = useAuth()
   if (session?.user.roles.includes('MANAGER')) return <ManagerHomePage />
   if (session?.user.roles.includes('OPERATOR')) return <OperatorHomePage />
+  if (session?.user.roles.includes('EXPERT')) return <ExpertHomePage />
   if (session?.user.roles.includes('TECHNICIAN')) return <TechnicianHomePage />
   return (
     <>

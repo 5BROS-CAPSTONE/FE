@@ -8,13 +8,6 @@ const warningShare = 0.7
 const minimumReserve = 10
 const normalReserve = 25
 
-export const safetyActions = [
-  'Giảm tải trọng mỗi lượt',
-  'Thu hẹp diện tích lượt này',
-  'Giới hạn tốc độ bay',
-  'Quay về sớm hơn khi pin giảm',
-]
-
 /** Phần thông số drone cần cho kiểm tra trước bay, lấy từ UAV Profile. */
 export interface FlightDrone {
   name: string

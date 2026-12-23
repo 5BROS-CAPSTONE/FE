@@ -236,7 +236,7 @@ describe('báo cáo', () => {
   it('nghi luật sai thì phải ghi luật và đề xuất, rà soát xong không sửa lại', () => {
     const data = seed()
     const item = data.overrides.find((entry) => !entry.review)!
-    const input = { conclusion: 'RULE_ISSUE' as const, note: 'Pin tốt', rule: '', proposal: '' }
+    const input = { conclusion: 'RULE_ISSUE' as const, note: 'Pin tốt', rule: '', threshold: '', proposal: '' }
     expect(attempt(() => reviewOverride(data, actor, item.code, input))).toBeTruthy()
     const full = { ...input, rule: item.rules[0].code, proposal: 'Nới ngưỡng' }
     reviewOverride(data, actor, item.code, full)

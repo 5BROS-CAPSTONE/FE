@@ -1,6 +1,7 @@
 import { vnDate } from '@/features/requests/dates'
 import { flightLog, moreMissions, seedOverrides, seedStaffNotifications, seedStations } from './manager'
-import { managers, operators } from './staff'
+import { seedPolicy } from './policy'
+import { experts, managers, operators } from './staff'
 import type { Point } from '@/features/operations/geometry'
 import type {
   FieldRecord,
@@ -32,6 +33,7 @@ export function seedRequests(
   now = new Date(),
   manager = managers[0],
   operator = operators[0],
+  expert = experts[0],
 ): RequestsData {
   const address = 'Ấp 3, xã An Bình, Long Thành'
   const fields: FieldRecord[] = [
@@ -437,6 +439,7 @@ export function seedRequests(
       'd-t30-1': null,
     },
     overrides: seedOverrides(),
+    policy: seedPolicy(expert),
     fields,
     fieldTickets,
     missionTickets: [
@@ -445,11 +448,12 @@ export function seedRequests(
         now,
         manager,
         operator,
+        expert,
         customers: { [otherCustomerId]: otherCustomer, [cooperative.id]: cooperative.name },
       }),
     ],
     notifications: [
-      ...seedStaffNotifications(now, manager, operator),
+      ...seedStaffNotifications(now, manager, operator, expert),
       {
         id: 'TB-04',
         customerId,

@@ -4,6 +4,7 @@ import { RequireAccess } from '@/auth/RouteGuards'
 import ProfilePage from '@/auth/ProfilePage'
 import { batteryRoutes } from '@/features/batteries/routes'
 import { droneFormRoutes, droneRoutes } from '@/features/drones/routes'
+import { expertRoutes } from '@/features/expert/routes'
 import { managerRoutes } from '@/features/manager/routes'
 import { operatorRoutes } from '@/features/operator/routes'
 import { uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/routes'
@@ -15,7 +16,7 @@ import StaffHomePage from './StaffHomePage'
 import { staffNavigation } from './navigation'
 
 /** Màn chưa làm, chỉ có trên menu. Vẫn chặn theo đúng role và quyền của mục đó. */
-const comingSoon = new Set(['nhiem-vu', 'danh-gia-kha-thi', 'du-lieu-moi-truong'])
+const comingSoon = new Set(['danh-gia-kha-thi', 'du-lieu-moi-truong'])
 const placeholders: RouteObject[] = flattenNavigation(staffNavigation)
   .filter((item) => comingSoon.has(item.to.split('/')[2]))
   .map((item) => ({
@@ -42,6 +43,7 @@ export const staffRoute: RouteObject = {
     ...managerRoutes,
     ...operatorRoutes,
     ...batteryRoutes,
+    ...expertRoutes,
     {
       element: <RequireAccess permission="audit:read-operations" />,
       children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],

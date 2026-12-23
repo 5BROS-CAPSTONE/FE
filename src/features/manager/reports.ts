@@ -11,6 +11,7 @@ import type {
   TicketStatus,
 } from '@/features/requests/types'
 import type { DssGroup } from '@/mocks/dss'
+import { experts } from '@/mocks/staff'
 import { staffMissionTickets } from './common'
 import { missionArea } from './planning'
 
@@ -158,13 +159,50 @@ export function reviewOverride(data: RequestsData, actor: Actor, code: string, i
   if (item.review) throw new RuleError('Trường hợp này đã được rà soát.')
   if (!input.conclusion) throw new RuleError('Vui lòng chọn kết luận')
   const suggest = needsProposal(input.conclusion)
-  if (suggest && !input.rule) throw new RuleError('Vui lòng chọn luật liên quan')
+  const { conclusion } = input
+  if (conclusion === 'RULE_ISSUE' && !item.rules.some((rule) => rule.code === input.rule))
+    throw new RuleError('Vui lòng chọn luật liên quan')
   item.review = {
-    conclusion: input.conclusion,
+    conclusion,
     note: requireText(input.note, 'Vui lòng nhập ghi chú rà soát'),
-    rule: suggest ? input.rule : '',
+    rule: conclusion === 'RULE_ISSUE' ? input.rule : '',
+    threshold: conclusion === 'THRESHOLD_ISSUE' ? item.threshold.code : '',
     proposal: suggest ? requireText(input.proposal, 'Vui lòng nhập nội dung đề xuất') : '',
     actor: actor.name,
     at: actor.now,
   }
+  if (suggest)
+    for (const staff of experts) notifyReview(data, actor, code, staff, `${actor.name} đề xuất sửa chính sách.`)
+}
+
+function notifyReview(data: RequestsData, actor: Actor, code: string, staff: string, text: string) {
+  if (staff === actor.name) return
+  data.notifications.unshift({
+    id: `TB-${code}-${actor.now}-${data.notifications.length}`,
+    customerId: '',
+    staff,
+    kind: 'override',
+    code,
+    text,
+    at: actor.now,
+    read: false,
+  })
+}
+
+/** Đề xuất sửa luật hoặc ngưỡng mà Expert chưa trả lời. */
+export const openProposals = (data: RequestsData) =>
+  data.overrides.filter((item) => item.review?.proposal && !item.review.handled)
+
+/** Expert trả lời đề xuất: đã sửa chính sách, hoặc giữ nguyên kèm lý do. */
+export function answerProposal(data: RequestsData, actor: Actor, code: string, changed: boolean, note: string) {
+  const review = openProposals(data).find((item) => item.code === code)?.review
+  if (!review) throw new RuleError('Đề xuất này đã được trả lời.')
+  review.handled = {
+    changed,
+    note: requireText(note, 'Vui lòng nhập lý do giữ nguyên'),
+    actor: actor.name,
+    at: actor.now,
+  }
+  const answer = changed ? 'đã sửa chính sách theo đề xuất của bạn' : 'giữ nguyên chính sách'
+  notifyReview(data, actor, code, review.actor, `${actor.name} ${answer}.`)
 }

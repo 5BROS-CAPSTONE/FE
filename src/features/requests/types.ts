@@ -1,3 +1,4 @@
+import type { SafetyPolicy } from '@/features/expert/policyTypes'
 import type { Point } from '@/features/operations/geometry'
 
 /** 10 trạng thái phiếu, trùng TicketStatus của BE. */
@@ -299,7 +300,7 @@ export interface AppNotification {
   staff?: string
   /** Số chuyến bay cần mở, bỏ trống thì mở phiếu. */
   log?: number
-  kind: 'mission' | 'field'
+  kind: 'mission' | 'field' | 'override'
   code: string
   text: string
   at: string
@@ -346,15 +347,21 @@ export interface OverrideCase {
   reason: string
   outcome: string
   score: string
+  /** Bộ ngưỡng đã dùng lúc đánh giá. */
+  threshold: { code: string; version: number }
   inputs: [label: string, value: string][]
   rules: { code: string; name: string; passed: boolean; detail: string }[]
   review: {
     conclusion: ReviewConclusion
     note: string
+    /** Mã luật hoặc mã bộ ngưỡng nghi chưa đúng; rỗng khi kết luận không cần sửa. */
     rule: string
+    threshold: string
     proposal: string
     actor: string
     at: string
+    /** Expert đã xử lý đề xuất: sửa chính sách hoặc giữ nguyên. */
+    handled?: { changed: boolean; note: string; actor: string; at: string }
   } | null
 }
 
@@ -366,6 +373,8 @@ export interface RequestsData {
   /** Các lần drone đổi trạm, mới nhất đứng đầu; bản lưu cũ chưa có. */
   droneMoves?: { droneId: string; at: string; actor: string; from: string | null; to: string | null }[]
   overrides: OverrideCase[]
+  /** Luật an toàn, bộ ngưỡng và hành động khi bay có điều kiện. */
+  policy: SafetyPolicy
   fields: FieldRecord[]
   fieldTickets: FieldTicket[]
   missionTickets: MissionTicket[]
