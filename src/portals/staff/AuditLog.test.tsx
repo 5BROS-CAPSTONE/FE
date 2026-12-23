@@ -80,6 +80,43 @@ describe('Nhật ký nghiệp vụ của Manager', () => {
     )
   })
 
+  it('từ một sự kiện của phiếu xem được mọi việc thuộc phiếu đó, rồi bỏ lọc', async () => {
+    const ticket = {
+      ...event,
+      entityType: 'TICKET',
+      entityKey: 't1',
+      ticketId: 't1',
+      actionCode: 'ASSIGN',
+      after: { code: 'TKT-001' },
+    }
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ items: [ticket, event], totalElements: 2, totalPages: 1 })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const lastUrl = () => String((fetchMock.mock.lastCall as unknown[] | undefined)?.[0])
+    render(
+      renderWorkspace(<AuditLogPage />, {
+        portal: 'staff',
+        user: { roles: ['MANAGER'] },
+        permissions: ['audit:read-operations'],
+        mode: 'api',
+      }),
+    )
+    const details = await screen.findAllByRole('button', { name: 'Chi tiết' })
+    fireEvent.click(details[1])
+    expect(screen.queryByRole('button', { name: /Xem cả phiếu này/ })).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đóng' })[0])
+
+    fireEvent.click(details[0])
+    fireEvent.click(screen.getByRole('button', { name: /Xem cả phiếu này/ }))
+    await waitFor(() => expect(lastUrl()).toContain('ticketId=t1'))
+    expect(screen.getByText('TKT-001')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Bỏ lọc phiếu/ }))
+    await waitFor(() => expect(lastUrl()).not.toContain('ticketId'))
+    expect(screen.queryByText('TKT-001')).toBeNull()
+  })
+
   it('menu chỉ hiện với người có quyền audit:read-operations', () => {
     const paths = (permissions: Parameters<typeof makeSession>[1]) =>
       flattenNavigation(navigationFor('staff', makeSession('staff', permissions))).map((item) => item.to)

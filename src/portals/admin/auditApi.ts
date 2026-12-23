@@ -13,6 +13,8 @@ export interface AuditRecord {
   actorRole?: AppRole | null
   /** Vai trò hiện tại của tài khoản. */
   actorRoles: AppRole[]
+  /** Phiếu mà việc này thuộc về, kể cả khi đối tượng là lượt bay hay tài liệu của phiếu. */
+  ticketId?: string | null
   entityType: string
   entityKey: string
   actionCode: string
@@ -34,6 +36,8 @@ export interface AuditFilter {
   actorId?: string
   /** Việc tài khoản này làm và việc người khác làm trên tài khoản này. */
   involving?: string
+  /** Mọi việc thuộc phiếu này. */
+  ticketId?: string
 }
 
 /** Loại đối tượng người chỉ có quyền audit:read-operations xem được; khớp AuditCodes.Entity.OPERATIONS bên BE. */
@@ -191,6 +195,12 @@ export function recordChanges(record: Pick<AuditRecord, 'before' | 'after'>) {
     .filter((change) => JSON.stringify(change.before) !== JSON.stringify(change.after))
 }
 
+/** Mã phiếu để người đọc nhận ra; dòng không lưu mã (bình luận, tài liệu) thì dùng id của phiếu. */
+export function ticketCode(record: Pick<AuditRecord, 'ticketId' | 'before' | 'after'>) {
+  const code = record.after?.code ?? record.before?.code
+  return typeof code === 'string' ? code : (record.ticketId ?? '')
+}
+
 /** Ngày YYYY-MM-DD theo giờ máy thành mốc ISO đầu ngày hoặc cuối ngày. */
 export function dayBoundary(day: string, edge: 'start' | 'end') {
   return new Date(`${day}T${edge === 'start' ? '00:00:00.000' : '23:59:59.999'}`).toISOString()
@@ -205,7 +215,7 @@ export async function listAuditRecords(
   size: number,
 ): Promise<AuditPage> {
   if (mode === 'demo') {
-    const events = filter.involving || filter.actorId ? [] : await listAuditEvents(filter)
+    const events = filter.involving || filter.actorId || filter.ticketId ? [] : await listAuditEvents(filter)
     const items: AuditRecord[] = events.map((event) => ({
       id: event.id,
       actorId: null,
@@ -234,5 +244,6 @@ export async function listAuditRecords(
   if (filter.actorRole) params.set('actorRole', filter.actorRole)
   if (filter.actorId) params.set('actorId', filter.actorId)
   if (filter.involving) params.set('involving', filter.involving)
+  if (filter.ticketId) params.set('ticketId', filter.ticketId)
   return apiRequest<AuditPage>(`/audit-events?${params}`, token)
 }

@@ -23,6 +23,7 @@ import {
   reasonLabel,
   recordChanges,
   recordRoleLabel,
+  ticketCode,
   type AuditFilter,
   type AuditPage,
   type AuditRecord,
@@ -75,6 +76,7 @@ export default function AuditLogPage() {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [selected, setSelected] = useState<AuditRecord | null>(null)
+  const [ticketLabel, setTicketLabel] = useState('')
 
   useEffect(() => {
     let active = true
@@ -107,6 +109,11 @@ export default function AuditLogPage() {
   const update = (patch: Partial<AuditFilter>) => {
     setFilter((value) => ({ ...value, ...patch }))
     setPage(0)
+  }
+  const showTicket = (record: AuditRecord) => {
+    setTicketLabel(ticketCode(record))
+    update({ ...emptyAuditFilter, ticketId: record.ticketId ?? undefined })
+    setSelected(null)
   }
   const pages = Math.max(1, result.totalPages)
   const actionOptions = Object.entries(auditActionLabels).filter(
@@ -204,10 +211,20 @@ export default function AuditLogPage() {
             min={filter.from || undefined}
             onChange={(event) => update({ to: event.target.value })}
           />
-          <Button variant="outline" onClick={() => update(emptyAuditFilter)}>
+          <Button variant="outline" onClick={() => update({ ...emptyAuditFilter, ticketId: undefined })}>
             Xoá lọc
           </Button>
         </div>
+        {filter.ticketId && (
+          <div className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-container p-3">
+            <p className="min-w-0 text-sm">
+              Chỉ hiện việc thuộc phiếu <strong className="break-all">{ticketLabel}</strong>
+            </p>
+            <Button variant="outline" icon="close" onClick={() => update({ ticketId: undefined })}>
+              Bỏ lọc phiếu
+            </Button>
+          </div>
+        )}
         {loading && !result.items.length ? (
           <p role="status" className="p-5 text-center text-sm">
             Đang tải nhật ký…
@@ -286,12 +303,19 @@ export default function AuditLogPage() {
           </Button>
         </div>
       </Panel>
-      {selected && <AuditDetail record={selected} onClose={() => setSelected(null)} />}
+      {selected && <AuditDetail record={selected} onClose={() => setSelected(null)} onTicket={showTicket} />}
     </>
   )
 }
 
-export function AuditDetail({ record, onClose }: { record: AuditRecord; onClose: () => void }) {
+interface AuditDetailProps {
+  record: AuditRecord
+  onClose: () => void
+  /** Có thì hiện nút xem mọi việc của phiếu chứa sự kiện này. */
+  onTicket?: (record: AuditRecord) => void
+}
+
+export function AuditDetail({ record, onClose, onTicket }: AuditDetailProps) {
   const changes = recordChanges(record)
   return (
     <Modal
@@ -300,9 +324,16 @@ export function AuditDetail({ record, onClose }: { record: AuditRecord; onClose:
       description={`${actorLabel(record)} · ${formatDateTime(record.occurredAt)}`}
       onClose={onClose}
       footer={
-        <Button variant="outline" onClick={onClose}>
-          Đóng
-        </Button>
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
+          {onTicket && record.ticketId && (
+            <Button icon="filter_alt" onClick={() => onTicket(record)}>
+              Xem cả phiếu này
+            </Button>
+          )}
+        </>
       }
     >
       <dl className="mb-4 grid grid-cols-2 gap-3 text-sm">
