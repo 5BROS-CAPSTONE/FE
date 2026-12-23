@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import type { TicketItem } from '../ticketItems'
 
-/** Một việc đang chờ khách: phiếu nào, cần làm gì, bấm vào đâu. */
-export default function ActionCard({ item }: { item: TicketItem }) {
+/** Một việc đang chờ người dùng: phiếu nào, cần làm gì, bấm vào đâu. */
+export default function ActionCard({ item }: { item: Pick<TicketItem, 'code' | 'title' | 'icon' | 'step'> }) {
   return (
     <Link to={item.step.to} className="action-card">
       <span className="ticket-row-icon" data-action="true">

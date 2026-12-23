@@ -1,8 +1,23 @@
 import type { NavItem } from '@/app/navigation'
 export const staffNavigation: NavItem[] = [
   { to: '/staff', label: 'Tổng quan', icon: 'space_dashboard', exact: true },
-  { to: '/staff/nhiem-vu', label: 'Nhiệm vụ', icon: 'assignment', roles: ['MANAGER', 'EXPERT', 'OPERATOR'] },
-  { to: '/staff/lap-ke-hoach', label: 'Lập kế hoạch', icon: 'calendar_month', roles: ['MANAGER'] },
+  {
+    label: 'Phiếu',
+    icon: 'description',
+    children: [
+      { to: '/staff/quan-ly-phieu', label: 'Phiếu nhiệm vụ', roles: ['MANAGER'] },
+      { to: '/staff/phieu-canh-dong', label: 'Phiếu cánh đồng', roles: ['MANAGER'] },
+    ],
+  },
+  { to: '/staff/nhiem-vu', label: 'Nhiệm vụ', icon: 'assignment', roles: ['EXPERT', 'OPERATOR'] },
+  {
+    label: 'Kế hoạch bay',
+    icon: 'calendar_month',
+    children: [
+      { to: '/staff/lap-ke-hoach', label: 'Lập kế hoạch', roles: ['MANAGER'] },
+      { to: '/staff/log-bay', label: 'Log bay', roles: ['MANAGER'] },
+    ],
+  },
   {
     to: '/staff/danh-gia-kha-thi',
     label: 'Đánh giá khả thi',
@@ -10,19 +25,27 @@ export const staffNavigation: NavItem[] = [
     tag: 'DSS',
     roles: ['MANAGER', 'EXPERT'],
   },
+  { to: '/staff/khu-vuc-canh-tac', label: 'Cánh đồng', icon: 'crop_free', permission: 'area:read' },
   {
     label: 'Đội drone',
     icon: 'flight',
     children: [
       { to: '/staff/uav-profiles', label: 'UAV Profile', permission: 'uav-profile:read' },
       { to: '/staff/drones', label: 'Danh sách drone', permission: 'drone:read' },
+      { to: '/staff/tram-drone', label: 'Trạm drone', roles: ['MANAGER'] },
     ],
   },
   { to: '/staff/pin', label: 'Pin', icon: 'battery_charging_full', roles: ['TECHNICIAN'] },
-  { to: '/staff/khu-vuc-canh-tac', label: 'Khu vực canh tác', icon: 'crop_free', permission: 'area:read' },
-  { to: '/staff/quan-ly-phieu', label: 'Quản lý phiếu', icon: 'description', roles: ['MANAGER'] },
   { to: '/staff/du-lieu-moi-truong', label: 'Dữ liệu môi trường', icon: 'thermostat', roles: ['EXPERT'] },
-  { to: '/staff/bao-cao', label: 'Báo cáo', icon: 'bar_chart', roles: ['MANAGER'] },
+  {
+    label: 'Báo cáo',
+    icon: 'bar_chart',
+    children: [
+      { to: '/staff/bao-cao', label: 'Báo cáo vận hành', roles: ['MANAGER'] },
+      { to: '/staff/quyet-dinh-dss', label: 'Quyết định DSS', roles: ['MANAGER'] },
+      { to: '/staff/ra-soat-override', label: 'Rà soát override', roles: ['MANAGER', 'EXPERT'] },
+    ],
+  },
   { to: '/staff/nhat-ky', label: 'Nhật ký nghiệp vụ', icon: 'history', permission: 'audit:read-operations' },
   { to: '/staff/ho-so', label: 'Hồ sơ của tôi', icon: 'person' },
 ]

@@ -1,4 +1,4 @@
-import type { RequestsData, TicketStatus } from './types'
+import type { FieldTicket, MissionTicket, RequestsData, TicketStatus } from './types'
 
 /** Lỗi nghiệp vụ có câu chữ hiện thẳng cho người dùng. */
 export class RuleError extends Error {}
@@ -31,13 +31,41 @@ export const ownFields = (data: RequestsData, customerId: string) =>
   data.fields.filter((field) => field.customerId === customerId)
 
 export const ownFieldTickets = (data: RequestsData, customerId: string) =>
-  data.fieldTickets.filter((ticket) => ticket.customerId === customerId)
+  data.fieldTickets.filter(
+    (ticket) => ticket.customerId === customerId && !(ticket.status === 'DRAFT' && ticket.createdBy),
+  )
 
 export const ownMissionTickets = (data: RequestsData, customerId: string) =>
   data.missionTickets.filter((ticket) => ticket.customerId === customerId)
 
 export const ownNotifications = (data: RequestsData, customerId: string) =>
   data.notifications.filter((item) => item.customerId === customerId)
+
+export const staffNotifications = (data: RequestsData, name: string) =>
+  data.notifications.filter((item) => !!item.staff && item.staff === name)
+
+/** Báo cho nhân viên đang phụ trách phiếu. Không báo việc do chính họ vừa làm. */
+export function notifyStaff(
+  data: RequestsData,
+  ticket: FieldTicket | MissionTicket,
+  actor: Actor,
+  text: string,
+  staff = ticket.manager,
+  log?: number,
+) {
+  if (!staff || staff === actor.name) return
+  data.notifications.unshift({
+    id: `TB-${ticket.code}-${actor.now}-${data.notifications.length}`,
+    customerId: '',
+    staff,
+    kind: 'action' in ticket ? 'field' : 'mission',
+    code: ticket.code,
+    text,
+    at: actor.now,
+    read: false,
+    ...(log !== undefined && { log }),
+  })
+}
 
 export function requireOwn<T extends { code: string; customerId: string }>(
   tickets: T[],

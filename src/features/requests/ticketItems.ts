@@ -34,8 +34,12 @@ export const ticketGroupLabels: Record<TicketGroup, string> = {
   done: 'Đã kết thúc',
 }
 
-const missionIcons: Record<MissionType, string> = { SPRAY: 'water_drop', FERTILIZE: 'compost', SURVEY: 'photo_camera' }
-const fieldIcons: Record<FieldAction, string> = {
+export const missionIcons: Record<MissionType, string> = {
+  SPRAY: 'water_drop',
+  FERTILIZE: 'compost',
+  SURVEY: 'photo_camera',
+}
+export const fieldIcons: Record<FieldAction, string> = {
   ADD_FIELD: 'add_circle',
   EDIT_FIELD: 'edit',
   DEACTIVATE_FIELD: 'pause_circle',

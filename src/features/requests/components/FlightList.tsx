@@ -9,8 +9,8 @@ export default function FlightList({ flights }: { flights: UpcomingFlight[] }) {
       {flights.map((flight) => {
         const [, month, day] = flight.date.split('-')
         return (
-          <li key={flight.code}>
-            <Link to={requestPaths.missionTicket(flight.code)}>
+          <li key={flight.to ?? flight.code}>
+            <Link to={flight.to ?? requestPaths.missionTicket(flight.code)}>
               <time dateTime={flight.date}>
                 <strong>{day}</strong>
                 Tháng {Number(month)}

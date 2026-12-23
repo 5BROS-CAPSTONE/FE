@@ -1,0 +1,82 @@
+import { useState } from 'react'
+import { Field, NumberInput } from '@/components/ui/FormFields'
+import { inputClass } from '@/components/ui/inputClass'
+import Segmented from '@/components/ui/Segmented'
+import { earliestMissionDate } from '@/features/requests/dates'
+import type { MissionTicket } from '@/features/requests/types'
+import type { MissionProposal } from '../missionRules'
+import ActionDialog from './ActionDialog'
+
+interface ProposeDialogProps {
+  ticket: MissionTicket
+  area: number
+  onConfirm: (proposal: MissionProposal) => string | null
+  onClose: () => void
+}
+
+/** Điền sẵn nội dung đang có hiệu lực, Manager chỉ sửa phần cần đổi. */
+export default function ProposeDialog({ ticket, area, onConfirm, onClose }: ProposeDialogProps) {
+  const [proposal, setProposal] = useState<MissionProposal>({
+    date: ticket.terms.date,
+    shift: ticket.terms.shift,
+    summary: ticket.terms.summary,
+    areaHa: String(area),
+    reason: '',
+  })
+  const change = (patch: Partial<MissionProposal>) => setProposal((current) => ({ ...current, ...patch }))
+  return (
+    <ActionDialog
+      title="Đề xuất thay đổi"
+      description="Sửa phần cần đổi. Nội dung hiện tại giữ nguyên cho tới khi khách đồng ý."
+      confirm="Gửi khách xác nhận"
+      onConfirm={() => onConfirm(proposal)}
+      onClose={onClose}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Ngày bay" htmlFor="propose-date">
+          <input
+            id="propose-date"
+            type="date"
+            className={inputClass()}
+            min={earliestMissionDate()}
+            value={proposal.date}
+            onChange={(event) => change({ date: event.target.value })}
+          />
+        </Field>
+        <Field label="Diện tích thực hiện" htmlFor="propose-area">
+          <NumberInput id="propose-area" unit="ha" value={proposal.areaHa} onChange={(areaHa) => change({ areaHa })} />
+        </Field>
+      </div>
+      <Field label="Khung giờ" htmlFor="propose-shift">
+        <Segmented
+          name="propose-shift"
+          label="Khung giờ"
+          value={proposal.shift}
+          options={[
+            { value: 'MORNING', label: 'Ca sáng' },
+            { value: 'AFTERNOON', label: 'Ca chiều' },
+          ]}
+          onChange={(shift) => change({ shift })}
+        />
+      </Field>
+      <Field label="Nội dung yêu cầu" htmlFor="propose-summary">
+        <textarea
+          id="propose-summary"
+          className={inputClass()}
+          maxLength={1000}
+          value={proposal.summary}
+          onChange={(event) => change({ summary: event.target.value })}
+        />
+      </Field>
+      <Field label="Lý do thay đổi" htmlFor="propose-reason" required>
+        <textarea
+          id="propose-reason"
+          className={inputClass()}
+          maxLength={1000}
+          value={proposal.reason}
+          onChange={(event) => change({ reason: event.target.value })}
+        />
+      </Field>
+    </ActionDialog>
+  )
+}

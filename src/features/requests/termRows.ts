@@ -7,7 +7,7 @@ export function termRows(terms: MissionTerms, fields: FieldRecord[]): [string, s
   const field = fields.find((item) => item.id === terms.fieldId)
   return [
     ['Loại nhiệm vụ', terms.type ? missionTypeLabels[terms.type] : ''],
-    ['Cánh đồng', field ? `${field.name} · ${field.areaHa.toFixed(1)} ha` : ''],
+    ['Cánh đồng', field ? `${field.name} · ${Number(terms.areaHa || field.areaHa).toFixed(1)} ha` : ''],
     ['Ngày mong muốn', terms.date ? formatDay(terms.date) : ''],
     ['Khung giờ', terms.shift ? shiftLabels[terms.shift] : ''],
     ...((terms.type === 'SURVEY' ? [] : [['Cây trồng', terms.crop]]) as [string, string][]),

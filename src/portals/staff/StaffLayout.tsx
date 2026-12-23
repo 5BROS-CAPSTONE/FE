@@ -1,4 +1,9 @@
-import AppLayout from '@/components/layout/AppLayout'
+import { RequestsProvider } from '@/features/requests/RequestsProvider'
+import StaffWorkspaceLayout from './StaffWorkspaceLayout'
 export default function StaffLayout() {
-  return <AppLayout portal="staff" />
+  return (
+    <RequestsProvider>
+      <StaffWorkspaceLayout />
+    </RequestsProvider>
+  )
 }

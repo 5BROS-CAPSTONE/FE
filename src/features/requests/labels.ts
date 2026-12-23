@@ -1,5 +1,5 @@
 import type { BadgeTone } from '@/components/ui/Badge'
-import type { FieldAction, MissionChange, MissionType, Shift, TicketStatus } from './types'
+import type { FieldAction, FlightStatus, MissionChange, MissionType, Shift, TicketStatus } from './types'
 
 export const ticketStatusLabels: Record<TicketStatus, string> = {
   DRAFT: 'Nháp',
@@ -51,4 +51,20 @@ export const changeStatusLabels: Record<MissionChange['status'], { label: string
   APPROVED: { label: 'Đã đồng ý', tone: 'success' },
   REVISION_REQUESTED: { label: 'Yêu cầu chỉnh lại', tone: 'danger' },
   SUPERSEDED: { label: 'Đã bị thay thế', tone: 'muted' },
+}
+
+export const flightStatusLabels: Record<FlightStatus, string> = {
+  PLANNED: 'Đã lên lịch',
+  IN_FLIGHT: 'Đang bay',
+  COMPLETED: 'Hoàn thành',
+  ABORTED: 'Dừng giữa chừng',
+  CANCELLED: 'Đã hủy',
+}
+
+export const flightStatusTones: Record<FlightStatus, BadgeTone> = {
+  PLANNED: 'outline',
+  IN_FLIGHT: 'warning',
+  COMPLETED: 'success',
+  ABORTED: 'danger',
+  CANCELLED: 'muted',
 }

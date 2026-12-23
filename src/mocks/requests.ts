@@ -1,4 +1,6 @@
 import { vnDate } from '@/features/requests/dates'
+import { flightLog, moreMissions, seedOverrides, seedStaffNotifications, seedStations } from './manager'
+import { managers, operators } from './staff'
 import type { Point } from '@/features/operations/geometry'
 import type {
   FieldRecord,
@@ -11,11 +13,11 @@ import type {
 
 // Dữ liệu mẫu lấy từ prototype S7, S8 và C2 của nhóm. Khi nối API thì bỏ file này,
 // các luật và màn hình trong src/features/requests giữ nguyên.
-const manager = 'Trần Minh Quân'
-const otherManager = 'Nguyễn Minh'
-const operator = 'Phạm Quốc Huy'
 export const otherCustomerId = 'KH-0412'
 const otherCustomer = 'Lê Thị Mai'
+const cooperative = { id: 'KH-0377', name: 'HTX Phước Thiền' }
+const otherManager = managers[1]
+const operator = operators[0]
 
 /** Bản vẽ trong prototype dùng pixel; quy về WGS84 quanh Long Thành, 1 pixel khoảng 2,71 m. */
 const at = (x: number, y: number): Point => [
@@ -25,7 +27,12 @@ const at = (x: number, y: number): Point => [
 const shape = (text: string) => text.split(' ').map((pair) => at(...(pair.split(',').map(Number) as [number, number])))
 const time = (day: string, clock: string) => `2026-${day}T${clock}:00+07:00`
 
-export function seedRequests(customerId: string, customer: string, now = new Date()): RequestsData {
+export function seedRequests(
+  customerId: string,
+  customer: string,
+  now = new Date(),
+  manager = managers[0],
+): RequestsData {
   const address = 'Ấp 3, xã An Bình, Long Thành'
   const fields: FieldRecord[] = [
     {
@@ -55,7 +62,7 @@ export function seedRequests(customerId: string, customer: string, now = new Dat
       areaHa: 1.5,
       address,
       polygon: [],
-      pin: at(400, 90),
+      pin: at(425, 90),
       active: true,
     },
     {
@@ -74,7 +81,27 @@ export function seedRequests(customerId: string, customer: string, now = new Dat
       name: 'Cánh đồng Tân Lập A',
       areaHa: 6.3,
       address: 'Xã Tân Lập, Long Thành',
-      polygon: shape('100,60 260,50 280,150 110,170'),
+      polygon: shape('100,210 260,200 280,300 110,320'),
+      pin: null,
+      active: true,
+    },
+    {
+      id: 'CD-006',
+      customerId: cooperative.id,
+      name: 'Lô 1 Phước Thiền',
+      areaHa: 12,
+      address: 'Xã Phước Thiền, Nhơn Trạch',
+      polygon: shape('330,220 500,215 510,340 340,350'),
+      pin: null,
+      active: false,
+    },
+    {
+      id: 'CD-007',
+      customerId: cooperative.id,
+      name: 'Lô 2 Phước Thiền',
+      areaHa: 9.4,
+      address: 'Xã Phước Thiền, Nhơn Trạch',
+      polygon: shape('540,60 660,55 670,150 550,165'),
       pin: null,
       active: true,
     },
@@ -89,6 +116,8 @@ export function seedRequests(customerId: string, customer: string, now = new Dat
     manager: null,
     accepted: false,
     assignee: null,
+    handler: value.manager ?? null,
+    done: '',
     needPhase: null,
     needs: '',
     decisionReason: '',
@@ -163,6 +192,46 @@ export function seedRequests(customerId: string, customer: string, now = new Dat
       },
       history: [{ at: time('12-14', '17:05'), actor: otherCustomer, label: 'Khách gửi phiếu', status: 'SUBMITTED' }],
     }),
+    fieldTicket({
+      code: 'FT-2026-0110',
+      title: 'Ngưng lô 1',
+      customerId: cooperative.id,
+      action: 'DEACTIVATE_FIELD',
+      fieldId: 'CD-006',
+      status: 'CLOSED',
+      manager,
+      accepted: true,
+      proposal: { ...proposal, areaMode: 'AREA', reason: 'HTX ngừng hợp đồng dịch vụ năm 2027' },
+      result: 'Đã ngưng Lô 1 Phước Thiền.',
+      resultVersion: 1,
+      done: 'Đã ngưng cánh đồng Lô 1 Phước Thiền',
+      history: [
+        { at: time('11-26', '08:00'), actor: cooperative.name, label: 'Khách gửi phiếu', status: 'SUBMITTED' },
+        { at: time('11-26', '09:00'), actor: manager, label: 'Manager tiếp nhận', status: 'IN_PROGRESS' },
+        {
+          at: time('11-28', '16:40'),
+          actor: manager,
+          label: 'Manager xác nhận kết quả (phiên bản 1)',
+          status: 'RESOLVED',
+        },
+        { at: time('11-29', '10:00'), actor: cooperative.name, label: 'Khách đồng ý và đóng phiếu', status: 'CLOSED' },
+      ],
+    }),
+    fieldTicket({
+      code: 'FT-2026-0105',
+      title: 'Thêm ao nuôi cá',
+      customerId: otherCustomerId,
+      action: 'ADD_FIELD',
+      fieldId: null,
+      status: 'REJECTED',
+      proposal: { ...proposal, areaMode: 'AREA', name: 'Ao nuôi cá', areaHa: '0.4' },
+      decisionReason: 'Ao nuôi cá không phải khu vực phun thuốc hay rải phân.',
+      history: [
+        { at: time('11-20', '15:00'), actor: otherCustomer, label: 'Khách gửi phiếu', status: 'SUBMITTED' },
+        { at: time('11-21', '09:00'), actor: manager, label: 'Manager mở phiếu', status: 'UNDER_REVIEW' },
+        { at: time('11-21', '09:15'), actor: manager, label: 'Manager từ chối', status: 'REJECTED' },
+      ],
+    }),
   ]
 
   const terms = (value: Partial<MissionTerms>): MissionTerms => ({
@@ -228,6 +297,8 @@ export function seedRequests(customerId: string, customer: string, now = new Dat
       cancelReason: '',
       results: [],
       logs: [],
+      planDraft: null,
+      handler: ['DRAFT', 'SUBMITTED'].includes(value.status) ? null : manager,
       history,
       messages: [],
       submittedAt: value.status === 'DRAFT' ? null : time('12-10', '09:00'),
@@ -309,7 +380,17 @@ export function seedRequests(customerId: string, customer: string, now = new Dat
           at: time('12-13', '15:30'),
         },
       ],
-      logs: [{ number: 1, operator, date: '2026-12-13', status: 'Hoàn thành' }],
+      logs: [
+        flightLog({
+          operator,
+          date: '2026-12-13',
+          start: '07:10',
+          end: '08:15',
+          droneId: 'd-t20p-1',
+          status: 'COMPLETED',
+          landed: { stationId: null, place: 'Lối vào cánh đồng', at: time('12-13', '08:12'), receivedAt: null },
+        }),
+      ],
       updatedAt: time('12-13', '15:30'),
     }),
     mission({
@@ -345,10 +426,29 @@ export function seedRequests(customerId: string, customer: string, now = new Dat
   ]
 
   return {
+    customers: [{ id: customerId, name: customer }, { id: otherCustomerId, name: otherCustomer }, cooperative],
+    stations: seedStations(manager),
+    droneStations: {
+      'd-t20p-1': 'ST-001',
+      'd-t20p-2': 'ST-002',
+      'd-t20p-3': 'ST-001',
+      'd-t25-1': 'ST-001',
+      'd-t25-2': 'ST-002',
+      'd-t30-1': null,
+    },
+    overrides: seedOverrides(),
     fields,
     fieldTickets,
-    missionTickets,
+    missionTickets: [
+      ...missionTickets,
+      ...moreMissions({
+        now,
+        manager,
+        customers: { [otherCustomerId]: otherCustomer, [cooperative.id]: cooperative.name },
+      }),
+    ],
     notifications: [
+      ...seedStaffNotifications(now, manager),
       {
         id: 'TB-04',
         customerId,

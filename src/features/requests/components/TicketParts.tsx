@@ -47,12 +47,22 @@ export function FactRows({ items }: { items: [string, ReactNode][] }) {
 interface ConversationProps {
   messages: Message[]
   /** Trả câu lỗi, hoặc null khi đã gửi. Không truyền thì chỉ xem. */
-  onSend?: (text: string) => string | null
+  onSend?: (text: string, internal: boolean) => string | null
+  /** Nhân viên được ghi chú nội bộ, khách không thấy. */
+  allowInternal?: boolean
   readOnlyNote?: string
+  placeholder?: string
 }
 
-export function Conversation({ messages, onSend, readOnlyNote }: ConversationProps) {
+export function Conversation({
+  messages,
+  onSend,
+  allowInternal,
+  readOnlyNote,
+  placeholder = 'Nhắn cho đội vận hành',
+}: ConversationProps) {
   const [text, setText] = useState('')
+  const [internal, setInternal] = useState(false)
   const [error, setError] = useState('')
   return (
     <div className="space-y-4">
@@ -62,6 +72,7 @@ export function Conversation({ messages, onSend, readOnlyNote }: ConversationPro
             <li key={index} className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2">
               <p className="text-xs text-on-surface-variant">
                 <strong className="font-semibold text-on-surface">{message.actor}</strong> · {formatMoment(message.at)}
+                {message.internal && ' · Nội bộ, khách không thấy'}
               </p>
               <p className="mt-1 whitespace-pre-line break-words text-sm">{message.text}</p>
             </li>
@@ -74,7 +85,7 @@ export function Conversation({ messages, onSend, readOnlyNote }: ConversationPro
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            const problem = onSend(text)
+            const problem = onSend(text, internal)
             setError(problem ?? '')
             if (!problem) setText('')
           }}
@@ -83,15 +94,21 @@ export function Conversation({ messages, onSend, readOnlyNote }: ConversationPro
             <textarea
               id="ticket-comment"
               className={`${inputClass(error)} ticket-comment`}
-              placeholder="Nhắn cho đội vận hành"
+              placeholder={internal ? 'Ghi chú cho nhân viên' : placeholder}
               maxLength={1000}
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
           </Field>
-          <div className="mt-3 flex justify-end">
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+            {allowInternal && (
+              <label className="mr-auto flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" checked={internal} onChange={(event) => setInternal(event.target.checked)} />
+                Ghi chú nội bộ, khách không thấy
+              </label>
+            )}
             <Button type="submit" variant="outline" icon="send">
-              Gửi trao đổi
+              {internal ? 'Lưu ghi chú' : 'Gửi trao đổi'}
             </Button>
           </div>
         </form>

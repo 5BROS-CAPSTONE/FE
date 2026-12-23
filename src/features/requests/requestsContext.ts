@@ -4,8 +4,9 @@ import type { RequestsData } from './types'
 
 export interface RequestsStore {
   data: RequestsData
+  /** Rỗng khi người dùng là nhân viên. */
   customerId: string
-  customerName: string
+  userName: string
   toast: string | null
   /**
    * Chạy một thao tác nghiệp vụ. Thành công thì lưu và trả kết quả; sai luật thì không lưu gì

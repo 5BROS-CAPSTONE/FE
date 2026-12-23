@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoAccounts } from '@/auth/demoAccounts'
 import type { AppRole, Portal } from '@/auth/model'
 import { RequirePortal } from '@/auth/RouteGuards'
-import { OperationsProvider } from '@/features/operations/operationsStore'
 import { adminRoute } from '@/portals/admin/routes'
 import { customerRoute } from '@/portals/customer/routes'
 import { staffRoute } from '@/portals/staff/routes'
@@ -45,9 +44,7 @@ function visit(role: AppRole, portal: Portal, route: string) {
   render(
     renderWorkspace(
       <FleetProvider>
-        <OperationsProvider>
-          <Router portal={portal} />
-        </OperationsProvider>
+        <Router portal={portal} />
       </FleetProvider>,
       { portal: portalOf[role], route, user },
     ),
@@ -77,13 +74,35 @@ describe('mỗi role chỉ vào được cổng của mình', () => {
 describe('trong cổng nhân viên, role khác nhau không vào màn của nhau', () => {
   // Nguồn đối chiếu: roles và permission trong portals/staff/navigation.ts và mocks/rolePermissions.ts.
   const allowed: Record<string, AppRole[]> = {
-    '/staff/nhiem-vu': ['MANAGER', 'EXPERT', 'OPERATOR'],
-    '/staff/lap-ke-hoach': ['MANAGER'],
+    '/staff/nhiem-vu': ['EXPERT', 'OPERATOR'],
     '/staff/danh-gia-kha-thi': ['MANAGER', 'EXPERT'],
     '/staff/pin': ['TECHNICIAN'],
-    '/staff/quan-ly-phieu': ['MANAGER'],
     '/staff/du-lieu-moi-truong': ['EXPERT'],
-    '/staff/bao-cao': ['MANAGER'],
+    '/staff/ra-soat-override': ['MANAGER', 'EXPERT'],
+    '/staff/ra-soat-override/DSS-0031': ['MANAGER', 'EXPERT'],
+    ...Object.fromEntries(
+      [
+        'quan-ly-phieu',
+        'quan-ly-phieu/S8-020',
+        'phieu-canh-dong',
+        'phieu-canh-dong/moi',
+        'phieu-canh-dong/FT-2026-0126',
+        'phieu-canh-dong/FT-2026-0126/sua',
+        'lap-ke-hoach',
+        'lap-ke-hoach/S8-020',
+        'log-bay',
+        'log-bay/S8-017/1',
+        'khu-vuc-canh-tac',
+        'khu-vuc-canh-tac/moi',
+        'khu-vuc-canh-tac/CD-001/sua',
+        'tram-drone',
+        'tram-drone/moi',
+        'tram-drone/ST-001',
+        'tram-drone/ST-001/sua',
+        'bao-cao',
+        'quyet-dinh-dss',
+      ].map((path) => [`/staff/${path}`, ['MANAGER'] as AppRole[]]),
+    ),
   }
   for (const [path, allowedRoles] of Object.entries(allowed))
     it(`${path} chỉ mở cho ${allowedRoles.join(', ')}`, () => {

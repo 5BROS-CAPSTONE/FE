@@ -12,6 +12,8 @@ export interface UpcomingFlight {
   shift: string
   fieldName: string
   state: { label: string; tone: BadgeTone }
+  /** Nơi mở khi bấm vào; bỏ trống thì là phiếu của khách. */
+  to?: string
 }
 
 /** Ngày trên phiếu là ngày khách mong muốn, nên phải nói rõ đội vận hành đã nhận hay chưa. */

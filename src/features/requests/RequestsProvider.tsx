@@ -1,59 +1,82 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '@/auth/authContext'
+import { demoAccounts } from '@/auth/demoAccounts'
+import type { AuthSession } from '@/auth/model'
 import { seedRequests } from '@/mocks/requests'
 import { RequestsContext, type RequestsStore } from './requestsContext'
 import { RuleError } from './ticketRules'
 import type { RequestsData } from './types'
 
-// Mỗi khách một ngăn riêng để hai tài khoản dùng chung trình duyệt không thấy dữ liệu của nhau.
-const storageKey = (customerId: string) => `smartdronehub-requests-v1:${customerId}`
+const demoCustomer = demoAccounts.find((account) => account.roles.includes('CUSTOMER'))!
 
-function load(customerId: string, customerName: string): RequestsData {
+/**
+ * Bản demo: khách và nhân viên dùng chung một kho để phiếu gửi bên này hiện bên kia.
+ * Tài khoản thật: mỗi người một ngăn riêng, vì dữ liệu mẫu chưa được máy chủ phân quyền.
+ */
+const keyFor = (session: AuthSession | null) =>
+  `smartdronehub-requests-v2:${session?.mode === 'api' ? session.user.id : 'demo'}`
+
+const read = (key: string): RequestsData | null => {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey(customerId)) ?? 'null') as RequestsData | null
-    if (saved && [saved.fields, saved.fieldTickets, saved.missionTickets, saved.notifications].every(Array.isArray))
-      return saved
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as RequestsData | null
+    const complete =
+      saved &&
+      [saved.fields, saved.fieldTickets, saved.missionTickets, saved.stations, saved.customers].every(Array.isArray)
+    return complete ? saved : null
   } catch {
     // Bản lưu hỏng thì dựng lại dữ liệu mẫu.
+    return null
   }
-  return seedRequests(customerId, customerName)
 }
 
-/** Lớp dữ liệu mẫu cho phần phiếu của khách. Khi nối API chỉ thay file này. */
+function seedFor(session: AuthSession | null) {
+  const user = session?.user
+  if (user && session.portal === 'customer') return seedRequests(user.customerId ?? user.id, user.fullName)
+  const manager = user?.roles.includes('MANAGER') ? user.fullName : undefined
+  return seedRequests(demoCustomer.customerId!, demoCustomer.fullName, new Date(), manager)
+}
+
+/** Lớp dữ liệu mẫu cho phiếu, cánh đồng, lịch bay và trạm. Khi nối API chỉ thay file này. */
 export function RequestsProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth()
-  const customerId = session?.user.customerId ?? session?.user.id ?? ''
-  const customerName = session?.user.fullName ?? ''
   return (
-    <CustomerRequests key={customerId} customerId={customerId} customerName={customerName}>
+    <SharedRequests key={keyFor(session)} session={session}>
       {children}
-    </CustomerRequests>
+    </SharedRequests>
   )
 }
 
-function CustomerRequests({
-  customerId,
-  customerName,
-  children,
-}: {
-  customerId: string
-  customerName: string
-  children: ReactNode
-}) {
-  const [data, setData] = useState(() => load(customerId, customerName))
+function SharedRequests({ session, children }: { session: AuthSession | null; children: ReactNode }) {
+  const storageKey = keyFor(session)
+  // Nhân viên không có mã khách; họ chọn khách khi lập phiếu thay.
+  const customerId = session?.portal === 'customer' ? (session.user.customerId ?? session.user.id) : ''
+  const userName = session?.user.fullName ?? ''
+  const [data, setData] = useState(() => read(storageKey) ?? seedFor(session))
   const [toast, setToast] = useState<string | null>(null)
   const latest = useRef(data)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Cổng còn lại đang mở ở tab khác vừa lưu thì lấy theo, để hai bên không ghi đè nhau.
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key !== storageKey) return
+      const saved = read(storageKey)
+      if (!saved) return
+      latest.current = saved
+      setData(saved)
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [storageKey])
 
   const run: RequestsStore['run'] = (action, success) => {
     const draft = structuredClone(latest.current)
     try {
-      const value = action(draft, { customerId, name: customerName, now: new Date().toISOString() })
+      const value = action(draft, { customerId, name: userName, now: new Date().toISOString() })
       latest.current = draft
       setData(draft)
       try {
-        localStorage.setItem(storageKey(customerId), JSON.stringify(draft))
+        localStorage.setItem(storageKey, JSON.stringify(draft))
       } catch {
         // Trình duyệt chặn hoặc hết chỗ lưu: dữ liệu mẫu vẫn dùng được trong phiên này.
       }
@@ -70,8 +93,6 @@ function CustomerRequests({
   }
 
   return (
-    <RequestsContext.Provider value={{ data, customerId, customerName, toast, run }}>
-      {children}
-    </RequestsContext.Provider>
+    <RequestsContext.Provider value={{ data, customerId, userName, toast, run }}>{children}</RequestsContext.Provider>
   )
 }

@@ -12,7 +12,7 @@ import { ConfirmDialog, Conversation, ReasonDialog, TicketBadge } from '../compo
 import { TicketStatusCard } from '../components/TicketProgress'
 import TicketSidePanel from '../components/TicketSidePanel'
 import { formatDay, formatMoment } from '../dates'
-import { changeStatusLabels } from '../labels'
+import { changeStatusLabels, flightStatusLabels } from '../labels'
 import {
   cancelMissionTicket,
   closeMissionTicket,
@@ -145,7 +145,8 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
                 <ul className="border-t border-outline-variant p-5 text-body-sm text-on-surface-variant">
                   {ticket.logs.map((log) => (
                     <li key={log.number}>
-                      Chuyến bay {log.number} · {formatDay(log.date)} · {log.operator} · {log.status}
+                      Chuyến bay {log.number} · {formatDay(log.date)} · {log.operator} ·{' '}
+                      {flightStatusLabels[log.status]}
                     </li>
                   ))}
                 </ul>
@@ -187,7 +188,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
             <Panel title="Trao đổi với đội vận hành">
               <div className="p-5">
                 <Conversation
-                  messages={ticket.messages}
+                  messages={ticket.messages.filter((message) => !message.internal)}
                   readOnlyNote="Bạn nhắn được khi phiếu đang chờ bạn bổ sung, xác nhận thay đổi hoặc xác nhận kết quả."
                   onSend={
                     actions.comment

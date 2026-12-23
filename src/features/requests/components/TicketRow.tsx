@@ -3,8 +3,17 @@ import Icon from '@/components/ui/Icon'
 import type { TicketItem } from '../ticketItems'
 import { TicketBadge } from './TicketParts'
 
+interface TicketRowProps {
+  item: Pick<TicketItem, 'code' | 'title' | 'icon' | 'fieldName' | 'day' | 'status' | 'step'>
+  compact?: boolean
+  /** Hai cột giữa; bỏ trống thì là cánh đồng và ngày. */
+  columns?: [string | undefined, string | undefined]
+  /** Việc cần làm, ghi cạnh mã phiếu. */
+  hint?: string
+}
+
 /** Một phiếu trong danh sách, thông tin nằm thẳng cột với các dòng khác. Cả dòng bấm được. */
-export default function TicketRow({ item, compact }: { item: TicketItem; compact?: boolean }) {
+export default function TicketRow({ item, compact, columns = [item.fieldName, item.day], hint }: TicketRowProps) {
   const { step } = item
   return (
     <Link to={step.to} className="ticket-row" data-compact={compact}>
@@ -15,13 +24,14 @@ export default function TicketRow({ item, compact }: { item: TicketItem; compact
         <strong>{item.title}</strong>
         <small>
           {item.code}
-          {!compact && item.fieldName && <span className="ticket-row-place"> · {item.fieldName}</span>}
+          {hint && ` · ${hint}`}
+          {!compact && columns[0] && <span className="ticket-row-place"> · {columns[0]}</span>}
         </small>
       </span>
       {!compact && (
         <>
-          <span className="ticket-row-fact ticket-row-field">{item.fieldName ?? '—'}</span>
-          <span className="ticket-row-fact">{item.day ?? '—'}</span>
+          <span className="ticket-row-fact ticket-row-field">{columns[0] || '—'}</span>
+          <span className="ticket-row-fact">{columns[1] || '—'}</span>
         </>
       )}
       <span className="ticket-row-status">

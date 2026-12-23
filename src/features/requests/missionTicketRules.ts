@@ -1,5 +1,5 @@
 import { earliestMissionDate, formatDay } from './dates'
-import { nextCode, ownFields, requireOwn, requireStatus, requireText, RuleError } from './ticketRules'
+import { nextCode, notifyStaff, ownFields, requireOwn, requireStatus, requireText, RuleError } from './ticketRules'
 import type { Actor } from './ticketRules'
 import type { MissionInput, MissionTerms, MissionTicket, RequestsData, TicketStatus } from './types'
 
@@ -91,6 +91,8 @@ export function saveMissionDraft(data: RequestsData, actor: Actor, code: string 
     manager: null,
     accepted: false,
     assignee: 'customer',
+    handler: null,
+    planDraft: null,
     version: 1,
     pending: null,
     requested: '',
@@ -151,8 +153,10 @@ export function supplementMissionTicket(data: RequestsData, actor: Actor, code: 
   ticket.messages.push({ at: actor.now, actor: actor.name, text: requireText(text, 'Vui lòng nhập nội dung bổ sung') })
   ticket.status = ticket.accepted ? 'IN_PROGRESS' : 'SUBMITTED'
   ticket.assignee = 'manager'
+  ticket.handler = ticket.manager
   ticket.pending = null
   log(ticket, actor, 'Khách gửi bổ sung thông tin')
+  notifyStaff(data, ticket, actor, 'Khách đã bổ sung thông tin.')
 }
 
 function pendingChange(ticket: MissionTicket, version: number) {
@@ -174,8 +178,10 @@ export function approveChange(data: RequestsData, actor: Actor, code: string, ve
   ticket.version = change.version
   ticket.status = 'IN_PROGRESS'
   ticket.assignee = 'manager'
+  ticket.handler = ticket.manager
   ticket.pending = null
   log(ticket, actor, `Khách đồng ý thay đổi (phiên bản ${change.version})`)
+  notifyStaff(data, ticket, actor, 'Khách đồng ý thay đổi, bạn lập kế hoạch tiếp.')
 }
 
 export interface ChangeRevision {
@@ -214,8 +220,10 @@ export function requestChangeRevision(
   ticket.messages.push({ at: actor.now, actor: actor.name, text: change.reply })
   ticket.status = 'IN_PROGRESS'
   ticket.assignee = 'manager'
+  ticket.handler = ticket.manager
   ticket.pending = null
   log(ticket, actor, `Khách yêu cầu chỉnh lại đề xuất phiên bản ${change.version}`)
+  notifyStaff(data, ticket, actor, 'Khách chưa đồng ý đề xuất và muốn chỉnh lại.')
 }
 
 /** Trước khi tiếp nhận thì hủy được ngay. */
@@ -227,6 +235,7 @@ export function cancelMissionTicket(data: RequestsData, actor: Actor, code: stri
   ticket.assignee = null
   ticket.pending = null
   log(ticket, actor, 'Khách hủy phiếu')
+  notifyStaff(data, ticket, actor, 'Khách đã hủy phiếu.')
 }
 
 /** Sau khi tiếp nhận: trạng thái giữ nguyên cho tới khi Manager duyệt. */
@@ -241,6 +250,7 @@ export function requestMissionCancel(data: RequestsData, actor: Actor, code: str
     response: '',
   }
   log(ticket, actor, 'Khách gửi yêu cầu hủy')
+  notifyStaff(data, ticket, actor, 'Khách xin hủy phiếu, chờ bạn duyệt.')
 }
 
 export function closeMissionTicket(data: RequestsData, actor: Actor, code: string) {
@@ -258,7 +268,9 @@ export function reopenMissionTicket(data: RequestsData, actor: Actor, code: stri
   ticket.messages.push({ at: actor.now, actor: actor.name, text })
   ticket.status = 'RE_OPEN'
   ticket.assignee = 'manager'
+  ticket.handler = ticket.manager
   log(ticket, actor, 'Khách yêu cầu xử lý lại')
+  notifyStaff(data, ticket, actor, 'Khách yêu cầu xử lý lại.')
 }
 
 export function commentMissionTicket(data: RequestsData, actor: Actor, code: string, text: string) {

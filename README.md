@@ -145,7 +145,9 @@ src/
 │   │   ├── components/     #     Component riêng của module (popup đổi trạng thái)
 │   │   ├── pages/
 │   │   └── routes.tsx
-│   └── operations/         #   S7 Farm/Field và S8 phiếu yêu cầu
+│   ├── requests/           #   Phiếu, cánh đồng phía khách và kho dữ liệu mẫu dùng chung
+│   ├── manager/            #   Màn hình Manager: phiếu, lịch bay, trạm, báo cáo
+│   └── operations/         #   Tính toán bản đồ và vài mảnh giao diện dùng chung
 ├── pages/                  # Trang chung: ComingSoon, NotFound
 ├── store/                  # State dùng chung (FleetProvider) – hiện là dữ liệu giả lập
 ├── mocks/                  # Dữ liệu mẫu (khớp tài liệu bàn giao)

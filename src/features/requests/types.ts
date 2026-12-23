@@ -13,6 +13,7 @@ export type TicketStatus =
   | 'REJECTED'
   | 'CANCELLED'
 
+/** Bên đang giữ phiếu; 'manager' là phía nhân viên, tên người cụ thể nằm ở `handler`. */
 export type Assignee = 'customer' | 'manager' | null
 
 export interface HistoryEntry {
@@ -26,6 +27,13 @@ export interface Message {
   at: string
   actor: string
   text: string
+  /** Trao đổi nội bộ giữa nhân viên, không hiện cho khách. */
+  internal?: boolean
+}
+
+export interface Customer {
+  id: string
+  name: string
 }
 
 export interface FieldRecord {
@@ -38,6 +46,11 @@ export interface FieldRecord {
   polygon: Point[]
   pin: Point | null
   active: boolean
+  /** Ranh giới lấy từ đâu; bỏ trống khi chưa có ranh giới hoặc không rõ. */
+  source?: 'KML' | 'DRAW'
+  description?: string
+  /** Các lần nhân viên thay đổi, kèm mã phiếu hoặc lý do. */
+  changes?: { at: string; actor: string; text: string }[]
 }
 
 export type FieldAction = 'ADD_FIELD' | 'EDIT_FIELD' | 'DEACTIVATE_FIELD'
@@ -71,6 +84,10 @@ interface TicketBase {
   manager: string | null
   accepted: boolean
   assignee: Assignee
+  /** Nhân viên đang xử lý; null khi chưa ai mở phiếu. */
+  handler: string | null
+  /** Nhân viên lập phiếu thay khách. Bản nháp loại này không hiện cho khách. */
+  createdBy?: string
   history: HistoryEntry[]
   messages: Message[]
   submittedAt: string | null
@@ -85,6 +102,8 @@ export interface FieldTicket extends TicketBase, FieldTicketInput {
   reopenReason: string
   result: string
   resultVersion: number
+  /** Manager đã cập nhật cánh đồng theo phiếu; rỗng khi chưa làm. */
+  done: string
 }
 
 export type MissionType = 'SPRAY' | 'FERTILIZE' | 'SURVEY'
@@ -102,6 +121,8 @@ export interface MissionTerms {
   fertilizerMassKg: string
   output: string
   summary: string
+  /** Diện tích thực hiện khi khác diện tích cánh đồng; rỗng thì làm cả cánh đồng. */
+  areaHa?: string
 }
 
 export interface MissionInput {
@@ -130,11 +151,96 @@ export interface CancelRequest {
   response: string
 }
 
-export interface FlightLog {
-  number: number
-  operator: string
+export type FlightStatus = 'PLANNED' | 'IN_FLIGHT' | 'COMPLETED' | 'ABORTED' | 'CANCELLED'
+export type StartMode = 'ON_SITE' | 'FROM_STATION'
+
+export interface FlightPlan {
   date: string
-  status: string
+  mode: StartMode
+  stationId: string
+  /** Mã điểm tại cánh đồng, chỉ dùng khi xuất phát tại ruộng. */
+  takeoff: string
+  /** Mã điểm tại cánh đồng, hoặc `station:<mã trạm>`. */
+  landing: string
+  /** HH:MM */
+  start: string
+  droneId: string
+  operator: string
+}
+
+/** Kế hoạch đang soạn; chưa giữ lịch của drone hay Operator. */
+export interface PlanDraft extends FlightPlan {
+  step: number
+  /** Số log đang sửa; null khi lập log mới. */
+  editing: number | null
+  reason: string
+  /** Phiên bản yêu cầu của phiếu lúc soạn. */
+  requirement: number
+  waiting: string
+}
+
+/** Đánh giá trước bay Operator gửi kèm khi xin bay có điều kiện. Số mẫu cho tới khi có DSS thật. */
+export interface PreflightCheck {
+  at: string
+  result: DssDecision
+  /** Phút bay tương đương. */
+  neededMin: number
+  availableMin: number
+  reservePct: number
+  /** Số đo tại ruộng: gió, pin, nhiệt độ. */
+  inputs: [label: string, value: string][]
+  /** Luật cứng bị vi phạm. */
+  blocks: string[]
+  warnings: string[]
+  /** Cách bay an toàn hơn mà Operator cam kết áp dụng. */
+  actions: string[]
+}
+
+/** Operator ghi lại sau khi hạ cánh. */
+export interface FlightExecution {
+  areaHa: number
+  minutes: number
+  summary: string
+  /** Chỉ có khi dừng giữa chừng. */
+  stopReason: string
+  battery: string
+  /** Lượng dung dịch hoặc phân đã dùng; rỗng khi khảo sát. */
+  material: string
+  evidence: string
+}
+
+export interface FlightIncident {
+  type: string
+  severe: boolean
+  at: string
+  details: string
+  action: string
+  result: string
+}
+
+export interface FlightLog extends FlightPlan {
+  number: number
+  end: string
+  status: FlightStatus
+  version: number
+  requirement: number
+  history: { version: number; at: string; text: string; reason: string }[]
+  conditional: {
+    reason: string
+    at: string
+    status: 'PENDING' | 'APPROVED' | 'REJECTED'
+    response: string
+  } | null
+  /** Operator báo không cất cánh, chờ Manager xác nhận hủy log. */
+  returned: { reason: string; at: string } | null
+  cancelReason: string
+  landed: { stationId: string | null; place: string; at: string; receivedAt: string | null } | null
+  /** Cánh đồng, trạm hoặc drone vừa thay đổi nên phải xem lại kế hoạch; rỗng là không vướng. */
+  review?: string
+  /** Mới nhất đứng đầu. */
+  checks?: PreflightCheck[]
+  execution?: FlightExecution
+  incidents?: FlightIncident[]
 }
 
 export interface MissionTicket extends TicketBase {
@@ -148,11 +254,17 @@ export interface MissionTicket extends TicketBase {
   cancelReason: string
   results: Message[]
   logs: FlightLog[]
+  planDraft: PlanDraft | null
 }
 
-export interface CustomerNotification {
+export interface AppNotification {
   id: string
+  /** Khách nhận; rỗng khi gửi cho nhân viên. */
   customerId: string
+  /** Tên nhân viên nhận. */
+  staff?: string
+  /** Số chuyến bay cần mở, bỏ trống thì mở phiếu. */
+  log?: number
   kind: 'mission' | 'field'
   code: string
   text: string
@@ -160,9 +272,66 @@ export interface CustomerNotification {
   read: boolean
 }
 
+export interface LandingPoint {
+  code: string
+  name: string
+  position: Point
+  use: 'BOTH' | 'TAKEOFF' | 'LANDING'
+  active: boolean
+}
+
+export interface Station {
+  id: string
+  name: string
+  address: string
+  position: Point
+  radiusKm: number
+  capacity: number
+  chargePorts: number
+  hours: string
+  contact: string
+  phone: string
+  note: string
+  active: boolean
+  points: LandingPoint[]
+  history: { at: string; actor: string; text: string }[]
+}
+
+export type DssDecision = 'FLY' | 'DEGRADED' | 'NO_FLY'
+export type ReviewConclusion = 'REASONABLE' | 'RULE_ISSUE' | 'THRESHOLD_ISSUE' | 'OPERATOR_ISSUE'
+
+/** Một quyết định của Manager khác khuyến nghị DSS, hoặc nhiệm vụ bị chặn, chờ rà soát. */
+export interface OverrideCase {
+  code: string
+  type: MissionType
+  fieldName: string
+  day: string
+  kind: 'OVERRIDE' | 'BLOCK'
+  recommended: DssDecision
+  decided: string
+  reason: string
+  outcome: string
+  score: string
+  inputs: [label: string, value: string][]
+  rules: { code: string; name: string; passed: boolean; detail: string }[]
+  review: {
+    conclusion: ReviewConclusion
+    note: string
+    rule: string
+    proposal: string
+    actor: string
+    at: string
+  } | null
+}
+
 export interface RequestsData {
+  customers: Customer[]
+  stations: Station[]
+  /** Drone đang gán ở trạm nào; null là chưa có trạm. */
+  droneStations: Record<string, string | null>
+  overrides: OverrideCase[]
   fields: FieldRecord[]
   fieldTickets: FieldTicket[]
   missionTickets: MissionTicket[]
-  notifications: CustomerNotification[]
+  notifications: AppNotification[]
 }

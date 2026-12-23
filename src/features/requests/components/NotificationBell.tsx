@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from '@/components/ui/Icon'
 import { formatMoment } from '@/features/requests/dates'
-import { requestPaths } from '@/features/requests/paths'
 import { useRequests } from '@/features/requests/requestsContext'
-import { ownNotifications } from '@/features/requests/ticketRules'
-import type { CustomerNotification } from '@/features/requests/types'
+import type { AppNotification } from '@/features/requests/types'
 
-export default function NotificationBell() {
-  const { data, customerId, run } = useRequests()
+interface NotificationBellProps {
+  notifications: AppNotification[]
+  /** Màn cần mở khi bấm vào một thông báo. */
+  pathOf: (item: AppNotification) => string
+}
+
+export default function NotificationBell({ notifications, pathOf }: NotificationBellProps) {
+  const { run } = useRequests()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const items = ownNotifications(data, customerId).toSorted((a, b) => b.at.localeCompare(a.at))
+  const items = notifications.toSorted((a, b) => b.at.localeCompare(a.at))
   const unread = items.filter((item) => !item.read).length
 
   useEffect(() => {
@@ -31,12 +35,12 @@ export default function NotificationBell() {
     }
   }, [open])
 
-  const openItem = (item: CustomerNotification) => {
+  const openItem = (item: AppNotification) => {
     run((draft) => {
       for (const saved of draft.notifications) if (saved.id === item.id) saved.read = true
     })
     setOpen(false)
-    navigate(item.kind === 'field' ? requestPaths.fieldTicket(item.code) : requestPaths.missionTicket(item.code))
+    navigate(pathOf(item))
   }
   return (
     <div ref={box} className="customer-bell">

@@ -1,17 +1,26 @@
 import { useAuth } from '@/auth/authContext'
 import AppLayout from '@/components/layout/AppLayout'
+import NotificationBell from '@/features/requests/components/NotificationBell'
+import { requestPaths } from '@/features/requests/paths'
 import { useRequests } from '@/features/requests/requestsContext'
+import { ownNotifications } from '@/features/requests/ticketRules'
 import CustomerBottomNav from './CustomerBottomNav'
-import NotificationBell from './NotificationBell'
 
 export default function CustomerWorkspaceLayout() {
   const { session } = useAuth()
-  const { toast } = useRequests()
+  const { data, customerId, toast } = useRequests()
   return (
     <AppLayout
       portal="customer"
       toast={toast}
-      headerActions={<NotificationBell />}
+      headerActions={
+        <NotificationBell
+          notifications={ownNotifications(data, customerId)}
+          pathOf={(item) =>
+            item.kind === 'field' ? requestPaths.fieldTicket(item.code) : requestPaths.missionTicket(item.code)
+          }
+        />
+      }
       bottomNav={<CustomerBottomNav />}
       note={
         session?.mode === 'api'

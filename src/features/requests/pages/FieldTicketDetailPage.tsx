@@ -152,7 +152,7 @@ export default function FieldTicketDetailPage() {
           <Panel title="Trao đổi với đội vận hành">
             <div className="p-5">
               <Conversation
-                messages={ticket.messages}
+                messages={ticket.messages.filter((message) => !message.internal)}
                 readOnlyNote="Phiếu đã kết thúc nên chỉ xem lại trao đổi."
                 onSend={
                   canCommentFieldTicket(ticket)
