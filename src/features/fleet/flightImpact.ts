@@ -18,7 +18,8 @@ export const heldFlights = (data: RequestsData, droneId: string) =>
 export const plannedFlights = (data: RequestsData, droneIds: string[]) =>
   droneIds.flatMap((id) => heldFlights(data, id)).filter(({ log }) => log.status === 'PLANNED')
 
-export const flightText = ({ ticket, log }: ScheduledLog) => `${ticket.code} · ${formatDay(log.date)}, ${log.start}`
+export const flightText = ({ ticket, log }: ScheduledLog) =>
+  `${ticket.code} · ${formatDay(log.date)}, ${log.start} · Lần ${log.number}`
 
 /** Drone vẫn dùng được nhưng thông số đã đổi: giữ drone, báo Manager xem lại kế hoạch. */
 export const reviewFlights = (data: RequestsData, actor: Actor, droneIds: string[], reason: string) =>

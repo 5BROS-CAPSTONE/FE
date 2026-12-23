@@ -72,10 +72,10 @@ function BatteryForm({ battery }: { battery?: Battery }) {
         crumbs={[
           { label: 'Pin', to: '/pin' },
           ...(battery
-            ? [{ label: battery.code, to: `/pin/${encodeURIComponent(battery.code)}` }, { label: 'Sửa' }]
+            ? [{ label: battery.code, to: `/pin/${encodeURIComponent(battery.code)}` }, { label: 'Chỉnh sửa' }]
             : [{ label: 'Thêm pin' }]),
         ]}
-        title={battery ? `Sửa ${battery.code}` : 'Thêm pin'}
+        title={battery ? `Chỉnh sửa pin ${battery.code}` : 'Thêm pin'}
       />
       {error && (
         <Notice tone="error" alert>
@@ -93,7 +93,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
         <Panel title="Thông tin pin">
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <div className={battery ? undefined : 'sm:col-span-2'}>
-              <Field label="Mã pin (serial)" htmlFor="battery-code" required hint="Không trùng với pin đã có">
+              <Field label="Mã pin (serial)" htmlFor="battery-code" required hint="Không được trùng">
                 <input
                   id="battery-code"
                   className={inputClass()}
@@ -108,7 +108,9 @@ function BatteryForm({ battery }: { battery?: Battery }) {
               label="Dòng drone"
               htmlFor="battery-profile"
               required
-              hint={drone ? `Đang gắn vào ${drone.name}, vị trí ${battery?.slot}. Tháo pin mới đổi được.` : undefined}
+              hint={
+                drone ? `Không đổi được khi pin đang gắn vào drone ${drone.name}, vị trí ${battery?.slot}` : undefined
+              }
             >
               <Select
                 id="battery-profile"
@@ -127,7 +129,11 @@ function BatteryForm({ battery }: { battery?: Battery }) {
               label="Dung lượng danh định"
               htmlFor="battery-capacity"
               required
-              hint={battery ? undefined : 'Điền sẵn theo UAV Profile'}
+              hint={
+                battery
+                  ? 'Đổi dung lượng sẽ làm các đánh giá liên quan hết hiệu lực'
+                  : 'Điền sẵn theo UAV Profile, sửa nếu pin khác'
+              }
             >
               <NumberInput
                 id="battery-capacity"
@@ -138,10 +144,10 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             </Field>
             {!battery && (
               <>
-                <Field label="SoH ban đầu" htmlFor="battery-soh" required hint="Pin mới thường là 100%, sửa nếu đã đo">
+                <Field label="SoH ban đầu" htmlFor="battery-soh" required hint="Gợi ý 100%, Kỹ thuật viên xác nhận">
                   <NumberInput id="battery-soh" unit="%" value={form.soh} onChange={(soh) => set({ soh })} />
                 </Field>
-                <Field label="Ngày đo SoH" htmlFor="battery-soh-date" required>
+                <Field label="Ngày đo SoH ban đầu" htmlFor="battery-soh-date" required>
                   <input
                     id="battery-soh-date"
                     type="date"
@@ -165,7 +171,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             <p className="text-body-sm text-on-surface-variant">
               {battery
                 ? `SoH hiện hành ${currentSoh(battery).value}%. Đo lại thì dùng Cập nhật SoH.`
-                : 'Pin mới ở trạng thái Chưa gán. Gắn vào drone ở mục Bộ pin của drone.'}
+                : 'Pin mới được lưu ở trạng thái Chưa gán. Gắn vào drone ở mục Bộ pin của drone.'}
             </p>
             <Button type="submit" icon="save" className="w-full">
               {battery ? 'Lưu thay đổi' : 'Lưu pin'}

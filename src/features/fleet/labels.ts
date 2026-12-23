@@ -3,7 +3,7 @@ import type { BatteryStatus, Capability, DroneStatus, MaintenanceTicket, SohSour
 
 export const droneStatusLabels: Record<DroneStatus, string> = {
   available: 'Sẵn sàng',
-  'in-mission': 'Đang bay',
+  'in-mission': 'Đang làm nhiệm vụ',
   unavailable: 'Không khả dụng',
   retired: 'Ngưng sử dụng',
 }
@@ -14,9 +14,9 @@ export const droneStatusTones: Record<DroneStatus, BadgeTone> = {
   retired: 'muted',
 }
 export const unavailableLabels: Record<UnavailableKind, string> = {
-  NO_BATTERY: 'Thiếu pin',
-  MAINTENANCE: 'Đang bảo trì',
-  OTHER: 'Lý do khác',
+  NO_BATTERY: 'Chưa gắn pin',
+  MAINTENANCE: 'Bảo trì',
+  OTHER: 'Khác',
 }
 
 export const batteryStatusLabels: Record<BatteryStatus, string> = {
@@ -38,8 +38,8 @@ export const sohSourceLabels: Record<SohSource, string> = {
 
 export const capabilityLabels: Record<Capability, string> = {
   SPRAY: 'Phun thuốc',
-  FERTILIZE: 'Rải hạt, phân',
-  SURVEY: 'Khảo sát, chụp ảnh',
+  FERTILIZE: 'Rải hạt/phân',
+  SURVEY: 'Khảo sát/chụp ảnh',
 }
 export const capabilities = Object.keys(capabilityLabels) as Capability[]
 

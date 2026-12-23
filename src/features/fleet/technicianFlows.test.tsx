@@ -87,16 +87,17 @@ it('bảo trì từ lúc mở tới lúc đóng phiếu, có linh kiện', async
 it('sửa UAV Profile thành phiên bản mới và xem lại được bản cũ', async () => {
   const user = open('/staff/uav-profiles/p-t20p/edit')
   expect((screen.getByLabelText(/Tên model/) as HTMLInputElement).disabled).toBe(true)
-  await click(user, 'Lưu thành v3')
+  await click(user, 'Lưu thành phiên bản mới')
   expect(screen.getByRole('alert').textContent).toContain('Chưa có thay đổi')
   const wind = screen.getByLabelText(/gió/i)
   await user.clear(wind)
   await user.type(wind, '7')
-  await click(user, 'Lưu thành v3')
+  await click(user, 'Lưu thành phiên bản mới')
   expect(dialog().getByText('7 m/s')).toBeTruthy()
-  await confirm(user, 'Lưu v3')
+  expect(screen.getByRole('dialog').textContent).toContain('Đánh giá bị ảnh hưởng')
+  await confirm(user, 'Xác nhận lưu')
   await click(user, 'Xem phiên bản v2')
-  expect(screen.getByRole('dialog').textContent).toContain('Hiện hành: 7 m/s')
+  expect(screen.getByRole('dialog').textContent).toContain('Khác phiên bản hiện hành: 7 m/s')
 })
 
 it('không ngưng được profile còn drone, và chỉ rõ là drone nào', async () => {
@@ -129,7 +130,7 @@ it('drone không khả dụng thì chuyến đã xếp báo Manager chọn drone
   const [code] = /S8-\d+/.exec(screen.getByRole('dialog').textContent ?? '')!
   await user.type(dialog().getByLabelText(/Lý do/), 'Gãy cánh quạt')
   await confirm(user, 'Chuyển sang Không khả dụng')
-  expect(text()).toContain('Chưa có chuyến bay nào giữ chỗ')
+  expect(text()).toContain('Chưa có nhiệm vụ nào đang giữ chỗ')
   open(`/staff/quan-ly-phieu/${code}`, 'MANAGER')
   expect(text()).toContain('Cần chọn drone khác')
 })
@@ -137,7 +138,7 @@ it('drone không khả dụng thì chuyến đã xếp báo Manager chọn drone
 it('Manager xem được drone nhưng không có nút thao tác nào', () => {
   open('/staff/drones/d-t25-2?muc=pin', 'MANAGER')
   expect(text()).toContain('PIN-T25-01')
-  for (const name of [/^Tháo$/, /^Thay$/, /Gắn pin/, /Ghi kết quả/, /Ngưng sử dụng/, /Sửa thông tin/])
+  for (const name of [/^Tháo$/, /^Thay$/, /Gắn pin/, /Ghi kết quả/, /Ngưng sử dụng/, /Chỉnh sửa/])
     expect(screen.queryByRole('button', { name })).toBeNull()
 })
 
@@ -162,4 +163,89 @@ it('mục Bảo trì ở menu: xem phiếu cả đội, lọc và mở phiếu m
   await click(user, 'Bắt đầu bảo trì')
   open('/staff/bao-tri')
   expect(text()).toContain('Kiểm tra vòi phun')
+})
+
+const headers = (name: string) =>
+  within(screen.getByRole('table', { name }))
+    .getAllByRole('columnheader')
+    .map((item) => item.textContent)
+
+it('các danh sách đủ cột như prototype', () => {
+  open('/staff/uav-profiles')
+  expect(headers('Danh sách UAV Profile')).toEqual([
+    'Tên model',
+    'Hãng',
+    'Phiên bản',
+    'Tải trọng tối đa',
+    'Gió tối đa',
+    'Số pin / drone',
+    'Số drone đang dùng',
+    'Trạng thái',
+    'Thao tác',
+  ])
+  expect(text()).toContain('Hiển thị 1 - 4 trong tổng số 4 hồ sơ')
+  open('/staff/drones')
+  expect(headers('Danh sách drone')).toEqual([
+    'Tên drone',
+    'Serial',
+    'UAV Profile',
+    'Trạm gốc',
+    'Pin đang gắn',
+    'Trạng thái',
+    'Nhiệm vụ đang giữ chỗ',
+    'Thao tác',
+  ])
+  open('/staff/pin')
+  expect(headers('Danh sách pin')).toEqual([
+    'Mã pin',
+    'Dòng drone',
+    'Dung lượng danh định',
+    'Trạng thái',
+    'Drone đang gắn',
+    'SoH hiện hành',
+    'Thao tác',
+  ])
+  // Drone và pin đã ngưng chỉ còn xem.
+  expect(screen.getByRole('link', { name: 'Xem chi tiết PIN-T30-04' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa PIN-T30-04' })).toBeNull()
+})
+
+it('lọc drone bằng thẻ trạng thái rồi đặt lại bộ lọc', async () => {
+  const user = open('/staff/drones')
+  await click(user, /^Ngưng sử dụng1$/)
+  expect(text()).toContain('trong tổng số 1 drone')
+  expect(screen.queryByRole('link', { name: 'T20P(1)' })).toBeNull()
+  await click(user, 'Đặt lại bộ lọc')
+  expect(text()).toContain('trong tổng số 7 drone')
+})
+
+it('tạo UAV Profile không điền sẵn, đếm đủ 12 trường bắt buộc', async () => {
+  const user = open('/staff/uav-profiles/new')
+  expect(text()).toContain('0/12 trường bắt buộc đã nhập')
+  await user.type(screen.getByLabelText(/Hãng sản xuất/), 'XAG')
+  expect(text()).toContain('1/12 trường bắt buộc đã nhập')
+  await click(user, 'Lưu UAV Profile')
+  expect(screen.getAllByRole('alert').length).toBeGreaterThan(10)
+})
+
+it('chi tiết drone có thông tin chung, lịch sử trạng thái và lịch sử thay đổi', async () => {
+  const user = open('/staff/drones/d-t20p-2')
+  expect(headers('Pin đang gắn')).toHaveLength(6)
+  await user.click(screen.getByRole('tab', { name: /Lịch sử trạng thái/ }))
+  expect(headers('Lịch sử trạng thái')).toEqual(['Thời điểm', 'Từ → Sang', 'Lý do', 'Người thực hiện'])
+  expect(headers('Lịch sử thay đổi thông tin')).toEqual(['Thời điểm', 'Trường', 'Cũ → Mới', 'Người thực hiện'])
+  expect(text()).toContain('T20P-02 → T20P(2)')
+})
+
+it('sửa drone phải xác nhận thay đổi, không đổi gì thì không lưu', async () => {
+  const user = open('/staff/drones/d-t20p-1/edit')
+  await click(user, 'Lưu thay đổi')
+  expect(screen.getByRole('alert').textContent).toContain('Chưa có thay đổi')
+  const name = screen.getByLabelText(/Tên drone/)
+  await user.clear(name)
+  await user.type(name, 'T20P(1A)')
+  await click(user, 'Lưu thay đổi')
+  expect(screen.getByRole('dialog').textContent).toContain('T20P(1) → T20P(1A)')
+  await confirm(user, 'Xác nhận lưu')
+  expect(screen.getByRole('heading', { name: 'T20P(1A)' })).toBeTruthy()
 })

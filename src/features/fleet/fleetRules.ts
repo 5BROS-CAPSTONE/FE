@@ -169,7 +169,6 @@ export interface DroneInput {
   name: string
   serial: string
   profileId: string
-  note: string
 }
 
 export function createDrone(data: FleetData, actor: FleetActor, input: DroneInput) {
@@ -185,7 +184,6 @@ export function createDrone(data: FleetData, actor: FleetActor, input: DroneInpu
     name,
     serial,
     profileId: input.profileId,
-    note: input.note.trim(),
     // Drone mới chưa có pin nên chưa dùng được ngay.
     status: 'unavailable',
     unavailableKind: 'NO_BATTERY',
@@ -209,9 +207,7 @@ export function updateDrone(data: FleetData, actor: FleetActor, id: string, inpu
     drone.profileId = input.profileId
   }
   change(drone, actor, 'Tên drone', drone.name, name)
-  change(drone, actor, 'Ghi chú', drone.note || 'Trống', input.note.trim() || 'Trống')
   drone.name = name
-  drone.note = input.note.trim()
 }
 
 export function markUnavailable(data: FleetData, actor: FleetActor, id: string, reason: string) {

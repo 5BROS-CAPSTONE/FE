@@ -4,8 +4,6 @@ import Button from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
 import { Field, Select } from '@/components/ui/FormFields'
 import PageHeading from '@/components/ui/PageHeading'
-import { MaintenanceBadge } from '@/features/fleet/components/FleetBadges'
-import { FleetRow, FleetRows } from '@/features/fleet/components/FleetRow'
 import ListFilters from '@/features/fleet/components/ListFilters'
 import { maintenanceProblem } from '@/features/fleet/fleetRules'
 import { maintenanceState } from '@/features/fleet/labels'
@@ -13,8 +11,8 @@ import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import { useListParams } from '@/features/fleet/useListParams'
 import ActionDialog from '@/features/manager/components/ActionDialog'
-import { formatDay } from '@/features/requests/dates'
 import type { MaintenanceResult } from '@/types'
+import MaintenanceTable from '../components/MaintenanceTable'
 
 const states: { value: string; result: MaintenanceResult | null }[] = [
   { value: 'dang-bao-tri', result: null },
@@ -24,7 +22,6 @@ const states: { value: string; result: MaintenanceResult | null }[] = [
 
 /** Phiếu bảo trì của cả đội drone, phiếu đang mở đứng đầu. */
 export default function MaintenanceListPage() {
-  const navigate = useNavigate()
   const { fleet, getDrone } = useFleetWork()
   const { get, set, clear } = useListParams()
   const [starting, setStarting] = useState(false)
@@ -79,35 +76,9 @@ export default function MaintenanceListPage() {
         </div>
       </ListFilters>
       {rows.length ? (
-        <FleetRows head={['Nội dung', 'Thời gian', 'Drone', 'Tình trạng']}>
-          {rows.map((ticket) => {
-            const time = `${formatDay(ticket.startDate)}${ticket.endDate ? ` đến ${formatDay(ticket.endDate)}` : ''}`
-            return (
-              <FleetRow
-                key={ticket.id}
-                to={fleetPaths.maintenance(ticket.droneId, ticket.id)}
-                icon="build"
-                title={ticket.content}
-                detail={`${ticket.id} · ${ticket.closedBy || ticket.openedBy}`}
-                brief={`${nameOf(ticket.droneId)} · ${time}`}
-                field={time}
-                fact={nameOf(ticket.droneId)}
-                status={<MaintenanceBadge ticket={ticket} />}
-                menu={
-                  ticket.result
-                    ? undefined
-                    : [
-                        {
-                          label: 'Ghi kết quả',
-                          onClick: () => navigate(fleetPaths.maintenanceResult(ticket.droneId, ticket.id)),
-                        },
-                        { label: 'Xem drone', onClick: () => navigate(fleetPaths.drone(ticket.droneId, 'bao-tri')) },
-                      ]
-                }
-              />
-            )
-          })}
-        </FleetRows>
+        <div className="operation-panel overflow-hidden bg-surface-container-lowest">
+          <MaintenanceTable editable tickets={rows} droneName={nameOf} resetKey={[state, droneId, search].join('|')} />
+        </div>
       ) : (
         <EmptyState icon="search_off" title="Không có phiếu bảo trì nào khớp">
           <Button variant="outline" className="mt-2" onClick={clear}>

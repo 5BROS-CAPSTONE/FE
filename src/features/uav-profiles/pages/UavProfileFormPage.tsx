@@ -14,6 +14,7 @@ import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import ActionDialog from '@/features/manager/components/ActionDialog'
 import { vnDate } from '@/features/requests/dates'
+import { FactRows } from '@/features/requests/components/TicketParts'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import type { Capability, UavProfile } from '@/types'
 import ProfileVersions from '../components/ProfileVersions'
@@ -31,9 +32,9 @@ import {
 } from '../profileFields'
 
 const hints: Partial<Record<NumericKey, string>> = {
-  batteryEnergyWh: 'Để trống nếu hãng không công bố',
-  batteriesPerDrone: 'Số pin lắp cùng lúc khi bay',
-  maxFlightTimeMin: 'Khi không mang tải',
+  batteryEnergyWh: 'Không bắt buộc. Để trống nếu hãng không công bố',
+  batteriesPerDrone: 'Số viên lắp đồng thời khi bay',
+  maxFlightTimeMin: 'Điều kiện không tải',
 }
 
 export default function UavProfileFormPage() {
@@ -81,6 +82,8 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
     using.map((drone) => drone.id),
   )
   const filled = requiredKeys.filter((key) => values[key].trim()).length
+  const percent = Math.round((filled / requiredKeys.length) * 100)
+  const ready = !Object.keys(errors).length
   const next = (profile?.version ?? 0) + 1
   const names = (items: Capability[]) =>
     capabilities
@@ -97,12 +100,12 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
             values[key] ? `${values[key]} ${unit}` : 'Trống',
           ]),
         ...(names(values.capabilities) !== names(original.capabilities)
-          ? [['Làm được', names(original.capabilities), names(values.capabilities)] as [string, string, string]]
+          ? [['Năng lực', names(original.capabilities), names(values.capabilities)] as [string, string, string]]
           : []),
         ...(['sourceUrl', 'sourceDate'] as const)
           .filter((key) => values[key].trim() !== original[key])
           .map((key): [string, string, string] => [
-            key === 'sourceUrl' ? 'Đường dẫn nguồn' : 'Ngày xem nguồn',
+            key === 'sourceUrl' ? 'Link nguồn thông số' : 'Ngày truy cập nguồn',
             original[key] || 'Trống',
             values[key] || 'Trống',
           ]),
@@ -152,7 +155,7 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
     )
 
   const numberField = (key: NumericKey) => {
-    const { label, unit, required, step } = numericFields[key]
+    const { label, unit, required, step, sample } = numericFields[key]
     const locked = key === 'batteriesPerDrone' && using.length > 0
     const changed = !!profile && values[key] !== original[key]
     return (
@@ -163,9 +166,9 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
         required={required}
         hint={
           locked
-            ? `Không đổi được khi còn ${using.length} drone đang dùng`
+            ? `Không đổi được khi còn ${using.length} drone hoạt động thuộc profile`
             : changed
-              ? `Trước đó: ${original[key] || 'trống'} ${unit}`
+              ? `Đã thay đổi: ${original[key] || 'trống'} → ${values[key] || 'trống'} ${unit}`
               : hints[key]
         }
         error={errorOf(key)}
@@ -175,6 +178,7 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
           unit={unit}
           step={step}
           disabled={locked}
+          placeholder={`Ví dụ: ${sample}`}
           value={values[key]}
           error={errorOf(key)}
           onChange={set(key)}
@@ -188,16 +192,24 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
         crumbs={[
           { label: 'UAV Profile', to: '/uav-profiles' },
           ...(profile
-            ? [{ label: profile.model, to: `/uav-profiles/${profile.id}` }, { label: 'Sửa' }]
+            ? [{ label: profile.model, to: `/uav-profiles/${profile.id}` }, { label: 'Chỉnh sửa' }]
             : [{ label: 'Tạo mới' }]),
         ]}
-        title={profile ? `Sửa ${profile.model}` : 'Tạo UAV Profile'}
+        title={profile ? `Chỉnh sửa UAV Profile – ${profile.model}` : 'Tạo UAV Profile'}
         subtitle={
           profile
-            ? `Đang dùng phiên bản v${profile.version}. Lưu sẽ tạo phiên bản v${next}, bản cũ vẫn giữ nguyên.`
-            : 'Nhập thông số theo tài liệu chính thức của hãng.'
+            ? `Phiên bản hiện tại: v${profile.version}`
+            : 'Nhập thông số kỹ thuật chuẩn hóa từ tài liệu chính thức của nhà sản xuất.'
         }
       />
+      {profile && (
+        <Notice tone="warning" title="Lưu thay đổi sẽ ảnh hưởng tới đánh giá DSS">
+          Phiên bản v{next} được tạo mới, phiên bản cũ giữ nguyên.{' '}
+          {flights.length
+            ? `${flights.length} đánh giá DSS chưa bay đang dùng drone thuộc dòng này sẽ hết hiệu lực và Mission Manager sẽ được thông báo.`
+            : 'Hiện không có đánh giá DSS nào chưa bay đang dùng drone thuộc dòng này.'}
+        </Notice>
+      )}
       {problem && (
         <Notice tone="error" alert>
           {problem}
@@ -212,20 +224,20 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
         }}
       >
         <div className="min-w-0 space-y-5">
-          <Panel title="Định danh">
+          <Panel title="1. Định danh" aside="Tên thương hiệu và tên model chính thức">
             <div className="grid gap-4 p-5 sm:grid-cols-2">
               <Field
                 label="Hãng sản xuất"
                 htmlFor="manufacturer"
                 required
-                hint={profile && 'Không sửa được'}
+                hint={profile && 'Không sửa hãng và model'}
                 error={errorOf('manufacturer')}
               >
                 <input
                   id="manufacturer"
                   className={inputClass(errorOf('manufacturer'))}
                   maxLength={60}
-                  placeholder="Ví dụ: DJI, XAG, Hylio"
+                  placeholder="Ví dụ: DJI, XAG, Hylio..."
                   disabled={!!profile}
                   value={values.manufacturer}
                   onChange={(event) => set('manufacturer')(event.target.value)}
@@ -235,14 +247,14 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
                 label="Tên model"
                 htmlFor="model"
                 required
-                hint={profile ? 'Không sửa được' : 'Không trùng với dòng đã có'}
+                hint={profile ? 'Không sửa hãng và model' : 'Không trùng với dòng đã có'}
                 error={errorOf('model')}
               >
                 <input
                   id="model"
                   className={inputClass(errorOf('model'))}
                   maxLength={60}
-                  placeholder="Ví dụ: Agras T40"
+                  placeholder="Ví dụ: Agras T40, P100 Pro..."
                   disabled={!!profile}
                   value={values.model}
                   onChange={(event) => set('model')(event.target.value)}
@@ -250,21 +262,21 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
               </Field>
             </div>
           </Panel>
-          {specGroups.map((group) => (
-            <Panel key={group.title} title={group.title}>
-              <div className={`grid gap-4 p-5 sm:grid-cols-2 ${group.keys.length === 3 ? 'xl:grid-cols-3' : ''}`}>
+          {specGroups.map((group, index) => (
+            <Panel key={group.title} title={`${index + 2}. ${group.title}`} aside={group.hint}>
+              <div className="grid gap-4 p-5 sm:grid-cols-2 sm:[&>:last-child:nth-child(odd)]:col-span-2">
                 {group.keys.map(numberField)}
               </div>
             </Panel>
           ))}
-          <Panel title="Làm được việc gì">
+          <Panel title="6. Năng lực *" aside="Chọn ít nhất 1 năng lực">
             <div className="space-y-3 p-5">
               {submitted && errors.capabilities && (
                 <p role="alert" className="text-body-sm text-error">
                   {errors.capabilities}
                 </p>
               )}
-              <div className="pick-list" role="group" aria-label="Việc drone làm được">
+              <div className="pick-list" role="group" aria-label="Năng lực">
                 {capabilities.map((item) => (
                   <label key={item}>
                     <input type="checkbox" checked={values.capabilities.includes(item)} onChange={() => toggle(item)} />
@@ -274,20 +286,25 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
               </div>
             </div>
           </Panel>
-          <Panel title="Nguồn thông số" aside="Không bắt buộc">
+          <Panel title="7. Nguồn thông số" aside="Không bắt buộc">
             <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field label="Đường dẫn tài liệu" htmlFor="sourceUrl" error={errorOf('sourceUrl')}>
+              <Field label="Link nguồn thông số" htmlFor="sourceUrl" error={errorOf('sourceUrl')}>
                 <input
                   id="sourceUrl"
                   type="url"
                   className={inputClass(errorOf('sourceUrl'))}
                   maxLength={300}
-                  placeholder="https://"
+                  placeholder="https://..."
                   value={values.sourceUrl}
                   onChange={(event) => set('sourceUrl')(event.target.value)}
                 />
               </Field>
-              <Field label="Ngày xem tài liệu" htmlFor="sourceDate" error={errorOf('sourceDate')}>
+              <Field
+                label="Ngày truy cập nguồn"
+                htmlFor="sourceDate"
+                hint="Không ở tương lai"
+                error={errorOf('sourceDate')}
+              >
                 <input
                   id="sourceDate"
                   type="date"
@@ -299,9 +316,10 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
               </Field>
             </div>
           </Panel>
+          {profile && <ProfileVersions profile={profile} />}
         </div>
         <aside className="space-y-5 lg:sticky lg:top-24">
-          <Panel title={profile ? `Lưu phiên bản v${next}` : 'Lưu profile'}>
+          <Panel title={profile ? `Phiên bản dự kiến: v${next}` : 'Tổng kết hồ sơ'}>
             <div className="space-y-4 p-5">
               {profile ? (
                 <>
@@ -310,16 +328,17 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
                       id="profile-reason"
                       className={inputClass()}
                       maxLength={300}
+                      placeholder="Ví dụ: Cập nhật sức chịu gió theo tài liệu hãng mới"
                       value={reason}
                       onChange={(event) => setReason(event.target.value)}
                     />
                   </Field>
-                  <FlightImpact flights={flights} />
                 </>
               ) : (
                 <div>
-                  <p className="mb-2 text-body-sm">
-                    Đã nhập {filled}/{requiredKeys.length} ô bắt buộc
+                  <p className="mb-2 flex justify-between gap-3 text-body-sm">
+                    <span>Tiến độ hoàn tất hồ sơ</span>
+                    <strong className="font-semibold">{percent}%</strong>
                   </p>
                   <progress
                     className="profile-progress"
@@ -327,12 +346,23 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
                     value={filled}
                     max={requiredKeys.length}
                   />
-                  <p className="mt-3 text-body-sm text-on-surface-variant">Profile mới bắt đầu ở phiên bản v1.</p>
+                  <p className="mt-2 text-body-sm">
+                    {filled}/{requiredKeys.length} trường bắt buộc đã nhập
+                  </p>
+                  <p className="mt-3 text-body-sm">
+                    Trạng thái:{' '}
+                    {ready
+                      ? 'Sẵn sàng tạo hồ sơ'
+                      : filled < requiredKeys.length
+                        ? 'Còn thiếu thông tin'
+                        : 'Còn chỗ cần sửa'}
+                  </p>
+                  <p className="mt-1 text-body-sm text-on-surface-variant">Sẽ lưu thành phiên bản 1.</p>
                 </div>
               )}
               <div className="space-y-3">
                 <Button type="submit" icon="save" className="w-full">
-                  {profile ? `Lưu thành v${next}` : 'Tạo UAV Profile'}
+                  {profile ? 'Lưu thành phiên bản mới' : 'Lưu UAV Profile'}
                 </Button>
                 <Button
                   variant="secondary"
@@ -344,17 +374,17 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
               </div>
             </div>
           </Panel>
-          {profile && <ProfileVersions profile={profile} />}
         </aside>
       </form>
       {confirming && profile && (
         <ActionDialog
-          title={`Lưu ${profile.model} thành v${next}?`}
-          description={`Phiên bản v${profile.version} vẫn được giữ để tra lại.`}
-          confirm={`Lưu v${next}`}
+          title={`Xác nhận tạo phiên bản v${next}`}
+          description={`Phiên bản v${profile.version} sẽ được giữ nguyên để truy vết.`}
+          confirm="Xác nhận lưu"
           onClose={() => setConfirming(false)}
           onConfirm={() => confirmVersion(profile)}
         >
+          <h3 className="font-semibold">Thay đổi</h3>
           <ul className="divide-y divide-outline-variant rounded-lg border border-outline-variant">
             {changes.map(([label, from, to]) => (
               <li key={label} className="px-4 py-3 text-body-md">
@@ -363,7 +393,8 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
               </li>
             ))}
           </ul>
-          <FlightImpact flights={flights} />
+          <FactRows items={[['Lý do sửa', reason.trim()]]} />
+          <FlightImpact flights={flights} showEmpty />
         </ActionDialog>
       )}
     </>

@@ -7,8 +7,9 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
+import FlightImpact from '@/features/fleet/components/FlightImpact'
 import { attachedTo, batteryCount, createDrone, profileLabel, updateDrone } from '@/features/fleet/fleetRules'
-import { capabilityLabels } from '@/features/fleet/labels'
+import { plannedFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import ActionDialog from '@/features/manager/components/ActionDialog'
@@ -39,8 +40,7 @@ function DroneForm({ drone }: { drone?: Drone }) {
   const [form, setForm] = useState({
     name: drone?.name ?? '',
     serial: drone?.serial ?? '',
-    profileId: drone?.profileId ?? active[0]?.id ?? '',
-    note: drone?.note ?? '',
+    profileId: drone?.profileId ?? '',
   })
   const [stationId, setStationId] = useState('')
   const [submitted, setSubmitted] = useState(false)
@@ -65,8 +65,18 @@ function DroneForm({ drone }: { drone?: Drone }) {
           )
         ? 'Serial đã có trong đội drone'
         : '',
+    profileId: form.profileId ? '' : 'Vui lòng chọn UAV Profile',
   }
   const errorOf = (key: keyof typeof errors) => (submitted && errors[key]) || undefined
+
+  const changes: [label: string, from: string, to: string][] = [
+    ...(drone && form.name.trim() !== drone.name
+      ? [['Tên drone', drone.name, form.name.trim()] as [string, string, string]]
+      : []),
+    ...(profileChanged && before && profile
+      ? [['UAV Profile', profileLabel(before), profileLabel(profile)] as [string, string, string]]
+      : []),
+  ]
 
   const persist = () =>
     drone
@@ -86,9 +96,10 @@ function DroneForm({ drone }: { drone?: Drone }) {
         )
   const save = () => {
     setSubmitted(true)
-    if (errors.name || errors.serial) return
-    if (profileChanged) setConfirming(true)
-    else setProblem(persist() ?? '')
+    if (Object.values(errors).some(Boolean)) return
+    if (!drone) setProblem(persist() ?? '')
+    else if (changes.length) setConfirming(true)
+    else setProblem('Chưa có thay đổi nào để lưu.')
   }
 
   return (
@@ -96,9 +107,11 @@ function DroneForm({ drone }: { drone?: Drone }) {
       <PageHeading
         crumbs={[
           { label: 'Danh sách drone', to: '/drones' },
-          ...(drone ? [{ label: drone.name, to: `/drones/${drone.id}` }, { label: 'Sửa' }] : [{ label: 'Thêm drone' }]),
+          ...(drone
+            ? [{ label: drone.name, to: `/drones/${drone.id}` }, { label: 'Chỉnh sửa' }]
+            : [{ label: 'Thêm drone' }]),
         ]}
-        title={drone ? `Sửa ${drone.name}` : 'Thêm drone'}
+        title={drone ? `Chỉnh sửa drone ${drone.name}` : 'Thêm drone'}
         badge={drone && <DroneBadge drone={drone} detailed />}
       />
       {problem && (
@@ -130,7 +143,7 @@ function DroneForm({ drone }: { drone?: Drone }) {
               label="Serial"
               htmlFor="drone-serial"
               required
-              hint={drone ? 'Không sửa được serial' : 'Không trùng với drone đã có'}
+              hint={drone ? 'Không thể sửa serial' : 'Serial không được trùng với drone đã có'}
               error={errorOf('serial')}
             >
               <input
@@ -147,28 +160,40 @@ function DroneForm({ drone }: { drone?: Drone }) {
               label="UAV Profile"
               htmlFor="drone-profile"
               required
+              error={errorOf('profileId')}
               hint={
-                hasBatteries
-                  ? `Đang gắn ${batteryCount(fleet, drone)} pin. Tháo hết pin mới đổi được.`
+                profileChanged && before && profile
+                  ? `Đã thay đổi: ${profileLabel(before)} → ${profileLabel(profile)}`
                   : drone
-                    ? 'Chỉ đổi khi đã khai nhầm dòng drone'
-                    : 'Chỉ hiện profile đang hoạt động'
+                    ? `Chỉ đổi khi khai báo nhầm dòng drone và drone không còn pin gắn (bộ pin hiện ${batteryCount(fleet, drone)})`
+                    : 'Chỉ hiển thị UAV Profile đang hoạt động'
               }
             >
               <Select
                 id="drone-profile"
                 value={form.profileId}
                 disabled={hasBatteries}
+                placeholder={drone ? undefined : 'Chọn UAV Profile'}
+                error={errorOf('profileId')}
                 onChange={(profileId) => set({ profileId })}
                 options={active.map((item) => ({ value: item.id, label: profileLabel(item) }))}
               />
             </Field>
             {drone ? (
-              <Field label="Trạm gốc" htmlFor="drone-station" hint="Manager gán hoặc chuyển trạm ở mục Trạm drone">
-                <input id="drone-station" className={inputClass()} disabled value={home?.name ?? 'Chưa gán trạm'} />
+              <Field label="Trạm gốc" htmlFor="drone-station" hint="Manager gán, gỡ, chuyển trạm ở mục Trạm drone">
+                <input
+                  id="drone-station"
+                  className={inputClass()}
+                  disabled
+                  value={home ? `${home.name} · ${home.id}` : 'Chưa gán trạm'}
+                />
               </Field>
             ) : (
-              <Field label="Trạm gốc" htmlFor="drone-station" hint="Không bắt buộc. Chỉ hiện trạm còn chỗ.">
+              <Field
+                label="Trạm gốc"
+                htmlFor="drone-station"
+                hint="Không bắt buộc. Chỉ hiện trạm đang hoạt động còn chỗ. Manager gán, gỡ hoặc chuyển trạm sau ở mục Trạm drone."
+              >
                 <Select
                   id="drone-station"
                   value={stationId}
@@ -181,30 +206,18 @@ function DroneForm({ drone }: { drone?: Drone }) {
                 />
               </Field>
             )}
-            <div className="sm:col-span-2">
-              <Field label="Ghi chú" htmlFor="drone-note">
-                <textarea
-                  id="drone-note"
-                  className={inputClass()}
-                  maxLength={500}
-                  value={form.note}
-                  onChange={(event) => set({ note: event.target.value })}
-                />
-              </Field>
-            </div>
           </div>
         </Panel>
         <aside className="space-y-5 lg:sticky lg:top-24">
           {profile && (
-            <Panel title={`Thông số ${profileLabel(profile)}`}>
+            <Panel title="Thông số theo UAV Profile" aside={profileLabel(profile)}>
               <div className="p-5">
                 <FactRows
                   items={[
                     ['Tải trọng tối đa', `${profile.maxPayloadKg} kg`],
-                    ['Chịu gió tối đa', `${profile.maxWindMs} m/s`],
+                    ['Sức chịu gió tối đa', `${profile.maxWindMs} m/s`],
                     ['Thời gian bay', `${profile.maxFlightTimeMin} phút`],
-                    ['Số pin mỗi drone', String(profile.batteriesPerDrone)],
-                    ['Làm được', profile.capabilities.map((item) => capabilityLabels[item]).join(', ')],
+                    ['Số pin trên một drone', String(profile.batteriesPerDrone)],
                   ]}
                 />
               </div>
@@ -214,7 +227,7 @@ function DroneForm({ drone }: { drone?: Drone }) {
             <div className="space-y-3 p-5">
               {!drone && (
                 <Notice className="">
-                  Drone mới chưa có pin nên ở trạng thái Không khả dụng. Gắn pin rồi bấm Mở lại để đưa vào sử dụng.
+                  Drone mới được lưu ở trạng thái Không khả dụng · Chưa gắn pin. Gắn pin rồi bấm Mở lại drone.
                 </Notice>
               )}
               <Button type="submit" icon="save" className="w-full">
@@ -231,18 +244,25 @@ function DroneForm({ drone }: { drone?: Drone }) {
           </Panel>
         </aside>
       </form>
-      {confirming && drone && before && profile && (
+      {confirming && drone && (
         <ActionDialog
-          title={`Đổi UAV Profile của ${drone.name}?`}
-          description={`Từ ${profileLabel(before)} sang ${profileLabel(profile)}.`}
-          confirm="Đổi và lưu"
+          title={
+            profileChanged ? `Xác nhận đổi UAV Profile của ${drone.name}` : `Xác nhận lưu thay đổi của ${drone.name}`
+          }
+          confirm="Xác nhận lưu"
           onClose={() => setConfirming(false)}
           onConfirm={persist}
         >
-          <Notice className="">
-            Drone vẫn Không khả dụng vì chưa có pin. Gắn pin dòng {profile.model} rồi mở lại. Không có chuyến bay nào
-            đang giữ chỗ drone này.
-          </Notice>
+          <div>
+            <h3 className="mb-2 font-semibold">Thay đổi</h3>
+            <FactRows items={changes.map(([label, from, to]) => [label, `${from} → ${to}`])} />
+          </div>
+          {profileChanged && (
+            <>
+              <FlightImpact flights={plannedFlights(requests, [drone.id])} showEmpty />
+              <Notice className="">Drone giữ trạng thái Không khả dụng · Chưa gắn pin.</Notice>
+            </>
+          )}
         </ActionDialog>
       )}
     </>

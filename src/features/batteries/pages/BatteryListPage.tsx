@@ -1,19 +1,18 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import Button from '@/components/ui/Button'
+import DataTable, { RowActions } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import { Select } from '@/components/ui/FormFields'
 import PageHeading from '@/components/ui/PageHeading'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
-import { BatteryBadge } from '@/features/fleet/components/FleetBadges'
-import { FleetRow, FleetRows } from '@/features/fleet/components/FleetRow'
+import { BatteryBadge, SohValue } from '@/features/fleet/components/FleetBadges'
 import ListFilters from '@/features/fleet/components/ListFilters'
-import { batteryStatus, currentSoh, editBatteryProblem, isSohExpired, sohMaxAgeDays } from '@/features/fleet/fleetRules'
+import { batteryStatus, editBatteryProblem, isSohExpired, sohMaxAgeDays } from '@/features/fleet/fleetRules'
 import { batteryStatusLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import { useListParams } from '@/features/fleet/useListParams'
-import { formatDay } from '@/features/requests/dates'
 import type { Battery, BatteryStatus } from '@/types'
 import RetireBatteryDialog from '../components/RetireBatteryDialog'
 
@@ -61,7 +60,7 @@ export default function BatteryListPage() {
             label: batteryStatusLabels[value],
             count: matching.filter((battery) => batteryStatus(battery) === value).length,
           })),
-          { value: expired, label: 'Cần đo lại SoH', count: matching.filter(needsReading).length },
+          { value: expired, label: 'SoH quá hạn', count: matching.filter(needsReading).length },
         ]}
         value={state}
         onChip={(value) => set('tinhTrang', value)}
@@ -81,49 +80,55 @@ export default function BatteryListPage() {
         </div>
       </ListFilters>
       {rows.length ? (
-        <FleetRows head={['Pin', 'Drone đang gắn', 'SoH', 'Trạng thái']}>
-          {rows.map((battery) => {
-            const soh = currentSoh(battery)
-            const drone = battery.droneId && getDrone(battery.droneId)
-            return (
-              <FleetRow
-                key={battery.code}
-                to={fleetPaths.battery(battery.code)}
-                icon="battery_full"
-                title={battery.code}
-                detail={`${getProfile(battery.profileId)?.model} · ${battery.capacityAh} Ah`}
-                brief={`${drone ? drone.name : 'Không gắn'} · SoH ${soh.value}%`}
-                field={drone ? drone.name : '—'}
-                fact={
-                  <>
-                    {soh.value}%<small>{formatDay(soh.date)}</small>
-                  </>
-                }
-                status={<BatteryBadge battery={battery} />}
-                statusNote={needsReading(battery) ? `SoH đo quá ${sohMaxAgeDays} ngày, cần đo lại` : undefined}
-                menu={
-                  battery.retiredAt
-                    ? undefined
-                    : [
-                        { label: 'Cập nhật SoH', onClick: () => navigate(fleetPaths.soh(battery.code)) },
-                        {
-                          label: 'Sửa thông tin',
-                          onClick: () =>
+        <div className="operation-panel overflow-hidden bg-surface-container-lowest">
+          <DataTable
+            label="Danh sách pin"
+            unit="pin"
+            resetKey={[state, profileId, search].join('|')}
+            rows={rows}
+            keyOf={(battery) => battery.code}
+            columns={[
+              { label: 'Mã pin', cell: ({ code }) => <Link to={fleetPaths.battery(code)}>{code}</Link> },
+              { label: 'Dòng drone', cell: (battery) => getProfile(battery.profileId)?.model },
+              { label: 'Dung lượng danh định', cell: (battery) => `${battery.capacityAh} Ah` },
+              { label: 'Trạng thái', cell: (battery) => <BatteryBadge battery={battery} /> },
+              {
+                label: 'Drone đang gắn',
+                cell: ({ droneId, slot }) =>
+                  droneId ? (
+                    <>
+                      <Link to={fleetPaths.drone(droneId, 'pin')}>{getDrone(droneId)?.name ?? droneId}</Link>
+                      <small>Vị trí {slot}</small>
+                    </>
+                  ) : (
+                    '—'
+                  ),
+              },
+              { label: 'SoH hiện hành', cell: (battery) => <SohValue battery={battery} /> },
+              {
+                label: 'Thao tác',
+                cell: (battery) => (
+                  <RowActions
+                    name={battery.code}
+                    view={fleetPaths.battery(battery.code)}
+                    onEdit={
+                      battery.retiredAt
+                        ? undefined
+                        : () =>
                             editBatteryProblem(fleet, battery, flying)
                               ? setDialog({ kind: 'edit', battery })
-                              : navigate(fleetPaths.editBattery(battery.code)),
-                        },
-                        {
-                          label: 'Ngưng sử dụng',
-                          danger: true,
-                          onClick: () => setDialog({ kind: 'retire', battery }),
-                        },
-                      ]
-                }
-              />
-            )
-          })}
-        </FleetRows>
+                              : navigate(fleetPaths.editBattery(battery.code))
+                    }
+                    onRetire={battery.retiredAt ? undefined : () => setDialog({ kind: 'retire', battery })}
+                  />
+                ),
+              },
+            ]}
+          />
+          <p className="border-t border-outline-variant px-5 py-3 text-body-sm text-on-surface-variant">
+            SoH quá hạn khi bản đo cũ hơn {sohMaxAgeDays} ngày.
+          </p>
+        </div>
       ) : (
         <EmptyState icon="search_off" title="Không có pin nào khớp">
           <Button variant="outline" className="mt-2" onClick={clear}>
@@ -133,7 +138,7 @@ export default function BatteryListPage() {
       )}
       {dialog?.kind === 'retire' && <RetireBatteryDialog battery={dialog.battery} onClose={close} />}
       {dialog?.kind === 'edit' && (
-        <BlockedDialog title={`Chưa sửa ${dialog.battery.code} được`} onClose={close}>
+        <BlockedDialog title={`Không thể sửa pin ${dialog.battery.code}`} onClose={close}>
           {editBatteryProblem(fleet, dialog.battery, flying)}
         </BlockedDialog>
       )}

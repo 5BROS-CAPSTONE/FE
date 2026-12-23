@@ -37,19 +37,21 @@ export default function UavProfileDetailPage() {
         actions={
           editable && (
             <Button icon="edit" onClick={() => navigate(fleetPaths.editProfile(id))}>
-              Sửa thông số
+              Chỉnh sửa
             </Button>
           )
         }
       />
       <div className="ticket-layout">
-        <Panel title="Thông số hiện hành">
-          <div className="p-5">
-            <SpecFacts specs={profile} />
-          </div>
-        </Panel>
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
+          <Panel title="Thông số hiện hành">
+            <div className="p-5">
+              <SpecFacts specs={profile} />
+            </div>
+          </Panel>
           <ProfileVersions profile={profile} />
+        </div>
+        <div className="space-y-5">
           <Panel title="Drone đang dùng" aside={`${using.length} drone`}>
             <ul className="divide-y divide-outline-variant">
               {using.map((drone) => (
@@ -61,6 +63,7 @@ export default function UavProfileDetailPage() {
                   ) : (
                     drone.name
                   )}
+                  <small className="block text-body-sm text-on-surface-variant">{drone.serial}</small>
                 </li>
               ))}
               {!using.length && <li className="p-5 text-body-sm text-on-surface-variant">Chưa có drone nào.</li>}

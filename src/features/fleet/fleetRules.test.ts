@@ -75,7 +75,7 @@ describe('UAV Profile', () => {
 
 describe('drone', () => {
   it('drone mới chưa bay được, gắn đủ pin vẫn phải mở lại', () => {
-    const input = { name: 'T20P(4)', serial: 'SN-0004', profileId: 'p-t20p', note: '' }
+    const input = { name: 'T20P(4)', serial: 'SN-0004', profileId: 'p-t20p' }
     const id = createDrone(data, actor, input)
     expect(() => createDrone(data, actor, { ...input, serial: 'sn-0004' })).toThrow('Serial đã có')
     expect(() => reopenDrone(data, actor, id)).toThrow('0/1')
@@ -98,7 +98,7 @@ describe('drone', () => {
   })
 
   it('đổi UAV Profile phải tháo hết pin, và được ghi vào lịch sử', () => {
-    const change = { name: 'T20P(1)', profileId: 'p-t25', note: '' }
+    const change = { name: 'T20P(1)', profileId: 'p-t25' }
     expect(() => updateDrone(data, actor, 'd-t20p-1', change)).toThrow('Tháo hết pin')
     markUnavailable(data, actor, 'd-t20p-1', 'Khai nhầm dòng')
     detachBattery(data, actor, 'd-t20p-1', 'PIN-T20P-01', '')

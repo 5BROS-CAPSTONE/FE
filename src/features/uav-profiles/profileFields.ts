@@ -11,20 +11,24 @@ export interface NumericField {
   unit: string
   required: boolean
   step?: string
+  /** Số ví dụ hiện mờ trong ô trống, chỉ để người nhập biết dạng số. */
+  sample: string
 }
 
 export const numericFields: Record<NumericKey, NumericField> = {
-  emptyWeightKg: { key: 'emptyWeightKg', label: 'Khối lượng rỗng', unit: 'kg', required: true },
-  maxPayloadKg: { key: 'maxPayloadKg', label: 'Tải trọng tối đa', unit: 'kg', required: true },
-  mtowKg: { key: 'mtowKg', label: 'Cất cánh tối đa (MTOW)', unit: 'kg', required: true },
+  emptyWeightKg: { key: 'emptyWeightKg', sample: '26.0', label: 'Khối lượng rỗng', unit: 'kg', required: true },
+  maxPayloadKg: { key: 'maxPayloadKg', sample: '20.0', label: 'Tải trọng tối đa', unit: 'kg', required: true },
+  mtowKg: { key: 'mtowKg', sample: '52.0', label: 'Khối lượng cất cánh tối đa – MTOW', unit: 'kg', required: true },
   batteryCapacityAh: {
     key: 'batteryCapacityAh',
+    sample: '13.0',
     label: 'Dung lượng pin',
     unit: 'Ah',
     required: true,
   },
   batteryEnergyWh: {
     key: 'batteryEnergyWh',
+    sample: '679',
     label: 'Năng lượng pin',
     unit: 'Wh',
     required: false,
@@ -32,17 +36,19 @@ export const numericFields: Record<NumericKey, NumericField> = {
   },
   batteriesPerDrone: {
     key: 'batteriesPerDrone',
+    sample: '1',
     label: 'Số pin trên một drone',
     unit: 'cái',
     required: true,
     step: '1',
   },
-  maxWindMs: { key: 'maxWindMs', label: 'Sức chịu gió tối đa', unit: 'm/s', required: true },
-  minTempC: { key: 'minTempC', label: 'Nhiệt độ tối thiểu', unit: '°C', required: true, step: '1' },
-  maxTempC: { key: 'maxTempC', label: 'Nhiệt độ tối đa', unit: '°C', required: true, step: '1' },
-  maxSpeedMs: { key: 'maxSpeedMs', label: 'Tốc độ bay tối đa', unit: 'm/s', required: true },
+  maxWindMs: { key: 'maxWindMs', sample: '6.0', label: 'Sức chịu gió tối đa', unit: 'm/s', required: true },
+  minTempC: { key: 'minTempC', sample: '0', label: 'Nhiệt độ tối thiểu', unit: '°C', required: true, step: '1' },
+  maxTempC: { key: 'maxTempC', sample: '45', label: 'Nhiệt độ tối đa', unit: '°C', required: true, step: '1' },
+  maxSpeedMs: { key: 'maxSpeedMs', sample: '10.0', label: 'Tốc độ bay tối đa', unit: 'm/s', required: true },
   maxFlightTimeMin: {
     key: 'maxFlightTimeMin',
+    sample: '14.5',
     label: 'Thời gian bay tối đa',
     unit: 'phút',
     required: true,
@@ -54,14 +60,14 @@ export type FieldKey = NumericKey | TextKey
 export type FormValues = Record<FieldKey, string> & { capabilities: Capability[] }
 
 export const emptyForm: FormValues = {
-  manufacturer: 'DJI',
+  manufacturer: '',
   model: '',
   emptyWeightKg: '',
   maxPayloadKg: '',
   mtowKg: '',
   batteryCapacityAh: '',
   batteryEnergyWh: '',
-  batteriesPerDrone: '1',
+  batteriesPerDrone: '',
   maxWindMs: '',
   minTempC: '',
   maxTempC: '',
@@ -132,19 +138,35 @@ export function validate(values: FormValues, takenModels: string[]): ProfileErro
   if (!errors.maxTempC && !errors.minTempC && Number(values.maxTempC) <= Number(values.minTempC)) {
     errors.maxTempC = 'Nhiệt độ tối đa phải lớn hơn nhiệt độ tối thiểu'
   }
-  if (!values.capabilities.length) errors.capabilities = 'Chọn ít nhất 1 việc drone làm được'
+  if (!values.capabilities.length) errors.capabilities = 'Chọn ít nhất 1 năng lực'
   if (values.sourceUrl.trim() && !/^https?:\/\/\S+$/i.test(values.sourceUrl.trim()))
     errors.sourceUrl = 'Đường dẫn phải bắt đầu bằng http:// hoặc https://'
-  if (values.sourceDate > vnDate(new Date())) errors.sourceDate = 'Ngày xem không được ở tương lai'
+  if (values.sourceDate > vnDate(new Date())) errors.sourceDate = 'Ngày truy cập không được ở tương lai'
   return errors
 }
 
-/** Bảy nhóm thông số, dùng cho cả trang chi tiết lẫn hộp xem phiên bản cũ. */
-export const specGroups: { title: string; keys: NumericKey[] }[] = [
-  { title: 'Khối lượng', keys: ['emptyWeightKg', 'maxPayloadKg', 'mtowKg'] },
-  { title: 'Pin', keys: ['batteryCapacityAh', 'batteryEnergyWh', 'batteriesPerDrone'] },
-  { title: 'Giới hạn môi trường', keys: ['maxWindMs', 'minTempC', 'maxTempC'] },
-  { title: 'Hiệu năng', keys: ['maxSpeedMs', 'maxFlightTimeMin'] },
+/** Bốn nhóm thông số dạng số, dùng cho cả trang chi tiết lẫn hộp xem phiên bản cũ. */
+export const specGroups: { title: string; hint: string; keys: NumericKey[] }[] = [
+  {
+    title: 'Khối lượng',
+    hint: 'Khối lượng rỗng, tải trọng và ngưỡng an toàn MTOW',
+    keys: ['emptyWeightKg', 'maxPayloadKg', 'mtowKg'],
+  },
+  {
+    title: 'Pin',
+    hint: 'Dung lượng, năng lượng và số pin lắp trên drone',
+    keys: ['batteryCapacityAh', 'batteryEnergyWh', 'batteriesPerDrone'],
+  },
+  {
+    title: 'Giới hạn môi trường',
+    hint: 'Điều kiện thời tiết còn cho phép cất cánh an toàn',
+    keys: ['maxWindMs', 'minTempC', 'maxTempC'],
+  },
+  {
+    title: 'Hiệu năng',
+    hint: 'Tốc độ và thời gian bay theo công bố của hãng',
+    keys: ['maxSpeedMs', 'maxFlightTimeMin'],
+  },
 ]
 
 export const specText = (specs: ProfileSpecs, key: NumericKey) =>
