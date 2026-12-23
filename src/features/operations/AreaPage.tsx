@@ -203,7 +203,6 @@ export default function AreaPage() {
     return (
       <>
         <PageIntro
-          eyebrow="S7 · Chi tiết Farm"
           title={farm.name}
           description={`${farm.id} · Customer ${customerName(farm.customerId)} · Farm logic, không gắn địa chỉ`}
           actions={detailActions(farm)}
@@ -289,7 +288,6 @@ export default function AreaPage() {
     return (
       <>
         <PageIntro
-          eyebrow="S7 · Chi tiết Field"
           title={field.name}
           description={`${field.id} · ${field.province} · Farm ${farm.name}`}
           actions={
@@ -385,7 +383,6 @@ export default function AreaPage() {
       return (
         <>
           <PageIntro
-            eyebrow="S7 · Customer"
             title="Farm của tôi"
             description="Một Farm logic; Field thuộc Farm có thể ở nhiều tỉnh thành."
             actions={
@@ -453,7 +450,6 @@ export default function AreaPage() {
     return (
       <>
         <PageIntro
-          eyebrow="S7 · Quản lý khu vực canh tác"
           title="Trang trại"
           description="Một Customer có đúng một Farm. Vị trí thuộc về Field, có thể ở nhiều tỉnh khác nhau."
           actions={<Button onClick={() => openFarmDialog()}>Thêm trang trại</Button>}
@@ -744,7 +740,6 @@ function FieldForm({ farmId, sourceTicketId, onBack }: { farmId: string; sourceT
   return (
     <>
       <PageIntro
-        eyebrow="S7 · Manager xác minh"
         title="Tạo / sửa Field chính thức"
         description={
           source

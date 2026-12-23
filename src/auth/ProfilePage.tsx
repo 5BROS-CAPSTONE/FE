@@ -120,7 +120,7 @@ export default function ProfilePage() {
   }
   return (
     <>
-      <PageIntro eyebrow="Tài khoản" title="Hồ sơ của tôi" description="Thông tin tài khoản và bảo mật đăng nhập." />
+      <PageIntro title="Hồ sơ của tôi" description="Thông tin tài khoản và bảo mật đăng nhập." />
       <div className="grid gap-5 xl:grid-cols-2">
         <Panel title="Thông tin cá nhân">
           {editing ? (

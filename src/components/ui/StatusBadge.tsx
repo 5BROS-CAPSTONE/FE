@@ -2,7 +2,7 @@ import type { DroneStatus } from '@/types'
 import { droneStatusLabel } from '@/utils/format'
 
 const styles: Record<DroneStatus, { pill: string; dot: string }> = {
-  available: { pill: 'bg-surface-container-low text-primary-container', dot: 'bg-primary-container' },
+  available: { pill: 'bg-success-container text-on-success-container', dot: 'bg-success' },
   'in-mission': { pill: 'bg-tertiary-fixed text-tertiary', dot: 'bg-tertiary' },
   unavailable: {
     pill: 'bg-warning-container text-on-warning-container ring-1 ring-warning-outline',
@@ -15,7 +15,7 @@ export function DroneStatusBadge({ status }: { status: DroneStatus }) {
   const s = styles[status]
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-label-sm text-label-sm font-semibold ${s.pill}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2 py-0.5 font-label-sm text-label-sm font-semibold ${s.pill}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
       {droneStatusLabel[status]}
@@ -25,12 +25,12 @@ export function DroneStatusBadge({ status }: { status: DroneStatus }) {
 
 export function ProfileStatusBadge({ active }: { active: boolean }) {
   return active ? (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-fixed/60 px-2.5 py-1 font-label-sm text-label-sm font-semibold text-on-primary-fixed-variant">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded bg-success-container px-2 py-0.5 font-label-sm text-label-sm font-semibold text-on-success-container">
       <span className="h-1.5 w-1.5 rounded-full bg-primary" />
       Đang hoạt động
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-container px-2.5 py-1 font-label-sm text-label-sm font-semibold text-outline">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded bg-surface-container px-2 py-0.5 font-label-sm text-label-sm font-semibold text-outline">
       <span className="h-1.5 w-1.5 rounded-full bg-outline" />
       Ngưng sử dụng
     </span>

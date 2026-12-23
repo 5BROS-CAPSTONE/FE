@@ -97,10 +97,7 @@ function UnavailableDialog({ drone, onClose }: { drone: Drone; onClose: () => vo
       }
     >
       <div className="flex flex-col">
-        <label
-          htmlFor="reason"
-          className="mb-1.5 font-label-sm text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant"
-        >
+        <label htmlFor="reason" className="mb-1.5 font-label-sm text-label-sm font-semibold text-on-surface-variant">
           Lý do *
         </label>
         <textarea

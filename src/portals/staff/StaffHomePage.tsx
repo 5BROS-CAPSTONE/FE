@@ -21,7 +21,6 @@ export default function StaffHomePage() {
         </div>
       </section>
       <PageIntro
-        eyebrow="Dành cho bạn"
         title="Không gian làm việc"
         description="Các công cụ được sắp xếp theo vai trò và quyền truy cập của bạn."
       />

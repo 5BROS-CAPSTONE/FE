@@ -22,8 +22,7 @@ export function Th({ children, align = 'left' }: { children: ReactNode; align?: 
   return <th className={`px-space-md py-2 ${align === 'right' ? 'text-right' : ''}`}>{children}</th>
 }
 
-export const theadRowClass =
-  'h-10 bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider'
+export const theadRowClass = 'h-10 bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm'
 
 export function TableFooter({ shown, total, unit }: { shown: number; total: number; unit: string }) {
   return (

@@ -1,25 +1,28 @@
 import { useId, type MouseEvent, type ReactNode } from 'react'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
+import MetricCard from '@/components/ui/MetricCard'
+import PageHeading from '@/components/ui/PageHeading'
 import { formatArea, measurePolygon, provinceCenters, type Point } from './geometry'
 import { ticketStatusText } from './operationLabels'
 import type { TicketStatus } from './operationsModel'
 
-const statusStyles: Record<string, string> = {
-  DRAFT: 'bg-surface-container text-on-surface-variant',
-  SUBMITTED: 'bg-tertiary-fixed text-tertiary',
-  UNDER_REVIEW: 'bg-warning-container text-on-warning-container',
-  NEEDS_INFO: 'bg-warning-container text-on-warning-container',
-  INFO_UPDATED: 'bg-warning-container text-on-warning-container',
-  ACCEPTED: 'bg-primary-fixed/40 text-primary',
-  IN_PROGRESS: 'bg-tertiary-fixed text-tertiary',
-  RESOLVED: 'bg-primary-fixed/40 text-primary',
-  CLOSED: 'bg-surface-container text-on-surface-variant',
-  REJECTED: 'bg-error-container text-error',
-  CANCELLED: 'bg-error-container text-error',
-  ACTIVE: 'bg-primary-fixed/40 text-primary',
-  INACTIVE: 'bg-error-container text-error',
-  VERIFIED: 'bg-primary-fixed/40 text-primary',
-  UNVERIFIED: 'bg-warning-container text-on-warning-container',
+const statusTones: Record<string, BadgeTone> = {
+  DRAFT: 'muted',
+  SUBMITTED: 'outline',
+  UNDER_REVIEW: 'outline',
+  NEEDS_INFO: 'warning',
+  INFO_UPDATED: 'warning',
+  ACCEPTED: 'warning',
+  IN_PROGRESS: 'warning',
+  RESOLVED: 'info',
+  CLOSED: 'success',
+  REJECTED: 'muted',
+  CANCELLED: 'muted',
+  ACTIVE: 'success',
+  INACTIVE: 'muted',
+  VERIFIED: 'success',
+  UNVERIFIED: 'warning',
 }
 
 export function StatusPill({ status }: { status: string }) {
@@ -27,85 +30,27 @@ export function StatusPill({ status }: { status: string }) {
     ticketStatusText[status as TicketStatus] ??
     { ACTIVE: 'Hoạt động', INACTIVE: 'Ngưng sử dụng', VERIFIED: 'Đã xác minh', UNVERIFIED: 'Chưa xác minh' }[status] ??
     status
-  return (
-    <span
-      className={`inline-flex whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold ${statusStyles[status] ?? statusStyles.DRAFT}`}
-    >
-      {label}
-    </span>
-  )
+  return <Badge tone={statusTones[status]}>{label}</Badge>
 }
 
 export function PageIntro({
-  eyebrow,
   title,
   description,
   actions,
 }: {
-  eyebrow: string
   title: string
   description?: string
   actions?: ReactNode
 }) {
-  return (
-    <div className="operation-intro mb-5 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <p className="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-primary">{eyebrow}</p>
-        <h1 className="text-3xl font-bold tracking-tight text-on-surface">{title}</h1>
-        {description && <p className="mt-1.5 text-sm text-on-surface-variant">{description}</p>}
-      </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
-  )
-}
-
-export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warning' | 'error' }) {
-  const style =
-    tone === 'error'
-      ? 'border-error/20 bg-error-container/50 text-error'
-      : tone === 'warning'
-        ? 'border-warning-outline bg-warning-container text-on-warning-container'
-        : 'border-primary/10 bg-primary-fixed/10 text-on-surface-variant'
-  return <div className={`mb-5 rounded-xl border px-4 py-3 text-sm ${style}`}>{children}</div>
-}
-
-export function Panel({
-  title,
-  aside,
-  children,
-  className = '',
-}: {
-  title: string
-  aside?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <section
-      className={`operation-panel overflow-hidden rounded-xl border border-outline-variant/40 bg-surface-container-lowest shadow-sm ${className}`}
-    >
-      <div className="flex min-h-14 items-center justify-between gap-3 border-b border-outline-variant/40 px-5 py-3">
-        <h2 className="text-base font-semibold text-on-surface">{title}</h2>
-        {aside && <div className="text-xs text-on-surface-variant">{aside}</div>}
-      </div>
-      {children}
-    </section>
-  )
+  return <PageHeading title={title} subtitle={description} actions={actions} />
 }
 
 export function Metrics({ items }: { items: { label: string; value: string | number; note?: string }[] }) {
   const columns = items.length === 3 ? 'xl:grid-cols-3' : items.length === 2 ? 'xl:grid-cols-2' : 'xl:grid-cols-4'
   return (
-    <div className={`operation-metrics mb-5 grid gap-3 sm:grid-cols-2 ${columns}`}>
+    <div className={`mb-5 grid gap-3 sm:grid-cols-2 ${columns}`}>
       {items.map((item) => (
-        <div
-          key={item.label}
-          className="operation-metric rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-5 py-4 shadow-sm"
-        >
-          <p className="text-xs text-on-surface-variant">{item.label}</p>
-          <p className="mt-1 text-2xl font-bold text-on-surface">{item.value}</p>
-          {item.note && <p className="mt-1 text-xs text-on-surface-variant">{item.note}</p>}
-        </div>
+        <MetricCard key={item.label} {...item} />
       ))}
     </div>
   )
@@ -116,9 +61,11 @@ export const inputClass =
 export const textareaClass = `${inputClass} min-h-24 resize-y`
 export const labelClass = 'mb-1.5 block text-sm font-semibold text-on-surface'
 export const tableClass = 'w-full min-w-[750px] text-left text-sm'
-export const thClass =
-  'bg-surface-container-low/60 px-4 py-3 text-xs font-semibold uppercase tracking-wider text-on-surface-variant'
+export const thClass = 'px-4 py-2.5 text-xs font-semibold'
 export const tdClass = 'border-t border-outline-variant/30 px-4 py-3 align-top'
+
+export { default as Notice } from '@/components/ui/Notice'
+export { default as Panel } from '@/components/ui/Panel'
 
 export function TextLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
@@ -179,8 +126,8 @@ export function BoundaryMap({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-outline-variant/50 bg-[#eaf2e9]">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#e0ecdf] px-4 py-2 text-xs font-semibold text-[#315f42]">
+    <div className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-low">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-container px-4 py-2 text-xs font-semibold text-on-surface">
         <span>Lưới tọa độ WGS84 mô phỏng · {province}</span>
         {onChange ? (
           <span className="flex gap-2">
@@ -214,33 +161,39 @@ export function BoundaryMap({
       >
         <defs>
           <pattern id={patternId} width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#cadbcd" strokeWidth="1" />
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--map-grid)" strokeWidth="1" />
           </pattern>
         </defs>
-        <rect width="640" height="300" fill="#eaf2e9" />
+        <rect width="640" height="300" fill="var(--map-ground)" />
         <rect width="640" height="300" fill={`url(#${patternId})`} />
-        <path d="M -20 190 Q 145 175 250 235 T 680 175" fill="none" stroke="#a6c8d5" strokeWidth="19" opacity=".48" />
-        <path d="M 0 68 Q 120 95 220 55 T 640 92" fill="none" stroke="#d3dfb8" strokeWidth="15" opacity=".5" />
+        <path
+          d="M -20 190 Q 145 175 250 235 T 680 175"
+          fill="none"
+          stroke="var(--map-water)"
+          strokeWidth="19"
+          opacity=".48"
+        />
+        <path d="M 0 68 Q 120 95 220 55 T 640 92" fill="none" stroke="var(--line)" strokeWidth="15" opacity=".5" />
         {points.length >= 3 ? (
-          <polygon points={polygon} fill="#1c9864" fillOpacity=".28" stroke="#128655" strokeWidth="3" />
+          <polygon points={polygon} fill="var(--lime)" fillOpacity=".7" stroke="var(--forest)" strokeWidth="3" />
         ) : points.length > 1 ? (
-          <polyline points={polygon} fill="none" stroke="#128655" strokeWidth="3" />
+          <polyline points={polygon} fill="none" stroke="var(--forest)" strokeWidth="3" />
         ) : null}
         {points.map((point, index) => {
           const [x, y] = coordinates(point)
           return (
             <g key={index}>
-              <circle cx={x} cy={y} r="6" fill="white" stroke="#0c7f4e" strokeWidth="3" />
-              <text x={x + 10} y={y - 8} fontSize="12" fontWeight="700" fill="#24563c">
+              <circle cx={x} cy={y} r="6" fill="white" stroke="var(--forest)" strokeWidth="3" />
+              <text x={x + 10} y={y - 8} fontSize="12" fontWeight="700" fill="var(--forest)">
                 {index + 1}
               </text>
             </g>
           )
         })}
-        <text x="16" y="25" fontSize="10" fill="#5d816b">
+        <text x="16" y="25" fontSize="10" fill="var(--muted)">
           {center[1].toFixed(4)}°N · {center[0].toFixed(4)}°E
         </text>
-        <text x="440" y="283" fontSize="10" fill="#5d816b">
+        <text x="440" y="283" fontSize="10" fill="var(--muted)">
           BẢN ĐỒ MÔ PHỎNG
         </text>
       </svg>

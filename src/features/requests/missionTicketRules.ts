@@ -1,0 +1,269 @@
+import { earliestMissionDate, formatDay } from './dates'
+import { nextCode, ownFields, requireOwn, requireStatus, requireText, RuleError } from './ticketRules'
+import type { Actor } from './ticketRules'
+import type { MissionInput, MissionTerms, MissionTicket, RequestsData, TicketStatus } from './types'
+
+export const emptyTerms = (): MissionTerms => ({
+  type: null,
+  fieldId: null,
+  date: '',
+  shift: null,
+  crop: '',
+  purpose: '',
+  sprayVolumeL: '',
+  fertilizerMassKg: '',
+  output: '',
+  summary: '',
+})
+
+export type MissionErrors = Partial<Record<'title' | keyof MissionTerms, string>>
+
+const positive = (value: string) => Number(value.replace(',', '.')) > 0
+
+/** Lưu nháp chỉ cần tên phiếu và loại nhiệm vụ; rà soát để gửi thì kiểm tra đủ. */
+export function missionErrors({ title, terms }: MissionInput, submit: boolean, now = new Date()): MissionErrors {
+  const errors: MissionErrors = {}
+  if (!title.trim()) errors.title = 'Vui lòng nhập Tên phiếu'
+  if (!terms.type) errors.type = 'Vui lòng chọn Loại nhiệm vụ'
+  if (!submit) return errors
+  if (!terms.fieldId) errors.fieldId = 'Vui lòng chọn Cánh đồng'
+  const earliest = earliestMissionDate(now)
+  if (!terms.date) errors.date = 'Vui lòng chọn Ngày mong muốn'
+  else if (terms.date < earliest) errors.date = `Ngày sớm nhất là ${formatDay(earliest)}. Đặt trước ít nhất 2 ngày.`
+  if (!terms.shift) errors.shift = 'Vui lòng chọn Khung giờ'
+  if (terms.type && !terms.purpose.trim()) errors.purpose = 'Vui lòng nhập Mục đích'
+  if (terms.type === 'SPRAY' || terms.type === 'FERTILIZE') {
+    if (!terms.crop.trim()) errors.crop = 'Vui lòng nhập Cây trồng'
+  }
+  if (terms.type === 'SPRAY' && !positive(terms.sprayVolumeL))
+    errors.sprayVolumeL = 'Lượng dung dịch phải lớn hơn 0 lít'
+  if (terms.type === 'FERTILIZE' && !positive(terms.fertilizerMassKg))
+    errors.fertilizerMassKg = 'Khối lượng phân phải lớn hơn 0 kg'
+  if (terms.type === 'SURVEY' && !terms.output.trim()) errors.output = 'Vui lòng nhập Kết quả mong muốn'
+  if (!terms.summary.trim()) errors.summary = 'Vui lòng nhập Nội dung yêu cầu'
+  return errors
+}
+
+/** Bỏ những ô không thuộc loại nhiệm vụ đang chọn để không gửi kèm dữ liệu thừa. */
+export function cleanTerms(terms: MissionTerms): MissionTerms {
+  const survey = terms.type === 'SURVEY'
+  return {
+    ...terms,
+    crop: survey ? '' : terms.crop.trim(),
+    purpose: terms.purpose.trim(),
+    sprayVolumeL: terms.type === 'SPRAY' ? terms.sprayVolumeL.trim() : '',
+    fertilizerMassKg: terms.type === 'FERTILIZE' ? terms.fertilizerMassKg.trim() : '',
+    output: survey ? terms.output.trim() : '',
+    summary: terms.summary.trim(),
+  }
+}
+
+function checkInput(data: RequestsData, input: MissionInput, actor: Actor, submit: boolean) {
+  const [error] = Object.values(missionErrors(input, submit, new Date(actor.now)))
+  if (error) throw new RuleError(error)
+  if (!input.terms.fieldId) return
+  const field = ownFields(data, actor.customerId).find((item) => item.id === input.terms.fieldId)
+  if (!field?.active) throw new RuleError('Chỉ chọn được cánh đồng đang sử dụng của bạn.')
+}
+
+const log = (ticket: MissionTicket, actor: Actor, label: string) => {
+  ticket.history.push({ at: actor.now, actor: actor.name, label, status: ticket.status })
+  ticket.updatedAt = actor.now
+}
+
+const own = (data: RequestsData, actor: Actor, code: string) => requireOwn(data.missionTickets, actor.customerId, code)
+
+export function saveMissionDraft(data: RequestsData, actor: Actor, code: string | null, input: MissionInput) {
+  checkInput(data, input, actor, false)
+  const content = { title: input.title.trim(), terms: cleanTerms(input.terms) }
+  if (code) {
+    const ticket = own(data, actor, code)
+    requireStatus(ticket.status, ['DRAFT'])
+    Object.assign(ticket, content, { updatedAt: actor.now })
+    return code
+  }
+  const codes = data.missionTickets.map((ticket) => ticket.code)
+  const ticket: MissionTicket = {
+    ...content,
+    code: nextCode(codes, 'S8-', 3),
+    customerId: actor.customerId,
+    status: 'DRAFT',
+    manager: null,
+    accepted: false,
+    assignee: 'customer',
+    version: 1,
+    pending: null,
+    requested: '',
+    changes: [],
+    cancelRequest: null,
+    cancelReason: '',
+    results: [],
+    logs: [],
+    history: [],
+    messages: [],
+    submittedAt: null,
+    updatedAt: actor.now,
+  }
+  log(ticket, actor, 'Tạo bản nháp')
+  data.missionTickets.unshift(ticket)
+  return ticket.code
+}
+
+export function submitMissionTicket(data: RequestsData, actor: Actor, code: string | null, input: MissionInput) {
+  checkInput(data, input, actor, true)
+  const savedCode = saveMissionDraft(data, actor, code, input)
+  const ticket = own(data, actor, savedCode)
+  ticket.status = 'SUBMITTED'
+  ticket.assignee = 'manager'
+  ticket.submittedAt = actor.now
+  log(ticket, actor, 'Khách gửi phiếu')
+  return savedCode
+}
+
+const cancelPending = (ticket: MissionTicket) => ticket.cancelRequest?.status === 'PENDING'
+
+function requireNoPendingCancel(ticket: MissionTicket) {
+  if (cancelPending(ticket))
+    throw new RuleError('Phiếu đang chờ Manager duyệt yêu cầu hủy nên chưa làm được việc khác.')
+}
+
+const awaitsCustomer = (ticket: MissionTicket, status: TicketStatus) =>
+  ticket.status === status && ticket.assignee === 'customer' && !cancelPending(ticket)
+
+/** Những việc khách được làm trên phiếu lúc này. Màn hình và rule cùng dùng một nguồn. */
+export function missionActions(ticket: MissionTicket) {
+  return {
+    edit: ticket.status === 'DRAFT',
+    supplement: awaitsCustomer(ticket, 'NEEDS_INFO') && ticket.pending === 'supplement',
+    respondChange: awaitsCustomer(ticket, 'NEEDS_INFO') && ticket.pending === 'change',
+    decideResult: awaitsCustomer(ticket, 'RESOLVED'),
+    cancel: !ticket.accepted && ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEEDS_INFO'].includes(ticket.status),
+    requestCancel:
+      ticket.accepted && !cancelPending(ticket) && ['IN_PROGRESS', 'NEEDS_INFO', 'RE_OPEN'].includes(ticket.status),
+    comment: ticket.assignee === 'customer' && ['NEEDS_INFO', 'RESOLVED'].includes(ticket.status),
+  }
+}
+
+export function supplementMissionTicket(data: RequestsData, actor: Actor, code: string, text: string) {
+  const ticket = own(data, actor, code)
+  requireNoPendingCancel(ticket)
+  if (!missionActions(ticket).supplement) throw new RuleError('Phiếu này không chờ bạn bổ sung thông tin.')
+  ticket.messages.push({ at: actor.now, actor: actor.name, text: requireText(text, 'Vui lòng nhập nội dung bổ sung') })
+  ticket.status = ticket.accepted ? 'IN_PROGRESS' : 'SUBMITTED'
+  ticket.assignee = 'manager'
+  ticket.pending = null
+  log(ticket, actor, 'Khách gửi bổ sung thông tin')
+}
+
+function pendingChange(ticket: MissionTicket, version: number) {
+  requireNoPendingCancel(ticket)
+  const change = ticket.changes.find((item) => item.version === version && item.status === 'PENDING')
+  if (!missionActions(ticket).respondChange || !change)
+    throw new RuleError('Đề xuất này không còn hiệu lực. Hãy mở bản mới nhất của phiếu.')
+  return change
+}
+
+/** Đồng ý: áp dụng nội dung mới, tăng phiên bản và giao lại cho Manager. */
+export function approveChange(data: RequestsData, actor: Actor, code: string, version: number) {
+  const ticket = own(data, actor, code)
+  const change = pendingChange(ticket, version)
+  change.status = 'APPROVED'
+  change.respondedAt = actor.now
+  change.previous = structuredClone({ version: ticket.version, terms: ticket.terms })
+  ticket.terms = structuredClone(change.terms)
+  ticket.version = change.version
+  ticket.status = 'IN_PROGRESS'
+  ticket.assignee = 'manager'
+  ticket.pending = null
+  log(ticket, actor, `Khách đồng ý thay đổi (phiên bản ${change.version})`)
+}
+
+export interface ChangeRevision {
+  date: string
+  shift: MissionTerms['shift']
+  content: string
+  reason: string
+}
+
+/** Yêu cầu chỉnh lại: giữ nguyên phiên bản đang có hiệu lực, gửi mong muốn của khách cho Manager. */
+export function requestChangeRevision(
+  data: RequestsData,
+  actor: Actor,
+  code: string,
+  version: number,
+  revision: ChangeRevision,
+) {
+  const ticket = own(data, actor, code)
+  const change = pendingChange(ticket, version)
+  const content = revision.content.trim()
+  if (!revision.date && !revision.shift && !content)
+    throw new RuleError('Hãy cho biết ngày, khung giờ hoặc nội dung bạn muốn đổi')
+  const earliest = earliestMissionDate(new Date(actor.now))
+  if (revision.date && revision.date < earliest)
+    throw new RuleError(`Ngày sớm nhất là ${formatDay(earliest)}. Đặt trước ít nhất 2 ngày.`)
+  const reason = requireText(revision.reason, 'Vui lòng nhập lý do cần điều chỉnh')
+  const wishes = [
+    revision.date && `Ngày: ${formatDay(revision.date)}`,
+    revision.shift && `Khung giờ: ${revision.shift === 'MORNING' ? 'ca sáng' : 'ca chiều'}`,
+    content && `Nội dung: ${content}`,
+  ].filter(Boolean)
+  change.status = 'REVISION_REQUESTED'
+  change.respondedAt = actor.now
+  change.previous = structuredClone({ version: ticket.version, terms: ticket.terms })
+  change.reply = `${wishes.join('. ')}. Lý do: ${reason}`
+  ticket.messages.push({ at: actor.now, actor: actor.name, text: change.reply })
+  ticket.status = 'IN_PROGRESS'
+  ticket.assignee = 'manager'
+  ticket.pending = null
+  log(ticket, actor, `Khách yêu cầu chỉnh lại đề xuất phiên bản ${change.version}`)
+}
+
+/** Trước khi tiếp nhận thì hủy được ngay. */
+export function cancelMissionTicket(data: RequestsData, actor: Actor, code: string, reason: string) {
+  const ticket = own(data, actor, code)
+  if (!missionActions(ticket).cancel) throw new RuleError('Phiếu đã được tiếp nhận, bạn cần gửi yêu cầu hủy.')
+  ticket.cancelReason = requireText(reason, 'Vui lòng nhập lý do hủy')
+  ticket.status = 'CANCELLED'
+  ticket.assignee = null
+  ticket.pending = null
+  log(ticket, actor, 'Khách hủy phiếu')
+}
+
+/** Sau khi tiếp nhận: trạng thái giữ nguyên cho tới khi Manager duyệt. */
+export function requestMissionCancel(data: RequestsData, actor: Actor, code: string, reason: string) {
+  const ticket = own(data, actor, code)
+  requireNoPendingCancel(ticket)
+  if (!missionActions(ticket).requestCancel) throw new RuleError('Phiếu này không gửi yêu cầu hủy được.')
+  ticket.cancelRequest = {
+    reason: requireText(reason, 'Vui lòng nhập lý do hủy'),
+    at: actor.now,
+    status: 'PENDING',
+    response: '',
+  }
+  log(ticket, actor, 'Khách gửi yêu cầu hủy')
+}
+
+export function closeMissionTicket(data: RequestsData, actor: Actor, code: string) {
+  const ticket = own(data, actor, code)
+  if (!missionActions(ticket).decideResult) throw new RuleError('Phiếu chưa có kết quả chờ bạn xác nhận.')
+  ticket.status = 'CLOSED'
+  ticket.assignee = null
+  log(ticket, actor, 'Khách đồng ý và đóng phiếu')
+}
+
+export function reopenMissionTicket(data: RequestsData, actor: Actor, code: string, reason: string) {
+  const ticket = own(data, actor, code)
+  if (!missionActions(ticket).decideResult) throw new RuleError('Phiếu chưa có kết quả chờ bạn xác nhận.')
+  const text = requireText(reason, 'Vui lòng nhập lý do yêu cầu xử lý lại')
+  ticket.messages.push({ at: actor.now, actor: actor.name, text })
+  ticket.status = 'RE_OPEN'
+  ticket.assignee = 'manager'
+  log(ticket, actor, 'Khách yêu cầu xử lý lại')
+}
+
+export function commentMissionTicket(data: RequestsData, actor: Actor, code: string, text: string) {
+  const ticket = own(data, actor, code)
+  if (!missionActions(ticket).comment) throw new RuleError('Bạn chỉ có thể xem trao đổi trên phiếu ở trạng thái này.')
+  ticket.messages.push({ at: actor.now, actor: actor.name, text: requireText(text, 'Vui lòng nhập nội dung trao đổi') })
+  ticket.updatedAt = actor.now
+}

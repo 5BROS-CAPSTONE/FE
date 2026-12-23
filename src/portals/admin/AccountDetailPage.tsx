@@ -6,7 +6,8 @@ import { canUsePortal, portalInfo, roleLabels, type AppRole, type AuthUser, type
 import { Notice, Panel } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
-import { Badge, EmptyState } from './AdminUi'
+import { Badge } from '@/components/ui/Badge'
+import EmptyState from '@/components/ui/EmptyState'
 import {
   ActivationLinkDialog,
   EditAccountDialog,

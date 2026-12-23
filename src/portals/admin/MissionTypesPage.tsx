@@ -4,7 +4,10 @@ import { inputClass, labelClass, Notice, PageIntro, Panel, textareaClass } from 
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
 import Modal, { InfoNote } from '@/components/ui/Modal'
-import { Badge, EmptyState, PreviewBanner, Tabs } from './AdminUi'
+import { Badge } from '@/components/ui/Badge'
+import EmptyState from '@/components/ui/EmptyState'
+import Tabs from '@/components/ui/Tabs'
+import { PreviewBanner } from './AdminUi'
 import { useAction } from './adminHelpers'
 import {
   createMissionType,
@@ -58,7 +61,6 @@ export default function MissionTypesPage() {
   return (
     <>
       <PageIntro
-        eyebrow="Cấu hình nghiệp vụ"
         title="Loại nhiệm vụ"
         description="Khai báo loại nhiệm vụ khách được đặt: thông tin bắt buộc trên phiếu, chế độ xuất phát và tham số tác nghiệp."
         actions={
@@ -189,7 +191,7 @@ export default function MissionTypesPage() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">{title}</p>
+      <p className="mb-1.5 text-xs font-semibold text-on-surface-variant">{title}</p>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
   )

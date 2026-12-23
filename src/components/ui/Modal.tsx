@@ -101,9 +101,7 @@ export default function Modal({ title, description, tone = 'warning', onClose, c
 
 export function ModalSectionLabel({ children }: { children: ReactNode }) {
   return (
-    <span className="mb-1.5 block font-label-sm text-label-sm font-semibold uppercase tracking-wider text-on-surface-variant">
-      {children}
-    </span>
+    <span className="mb-1.5 block font-label-sm text-label-sm font-semibold text-on-surface-variant">{children}</span>
   )
 }
 

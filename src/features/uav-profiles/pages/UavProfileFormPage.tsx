@@ -406,9 +406,7 @@ function CreateSummary({ values, progress, filled }: { values: FormValues; progr
           </div>
         </div>
         <div className="flex flex-col gap-space-sm">
-          <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary">
-            Thông số chính cấu hình
-          </span>
+          <span className="font-label-sm text-label-sm text-secondary">Thông số chính cấu hình</span>
           <div className="flex flex-wrap gap-2">
             {chips.map(([label, value]) => (
               <div

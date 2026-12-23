@@ -44,7 +44,6 @@ export default function RolesPage() {
   return (
     <>
       <PageIntro
-        eyebrow="Người dùng và truy cập"
         title="Vai trò và quyền"
         description="Mỗi tài khoản có đúng một vai trò. Quyền của vai trò do hệ thống quy định; muốn đổi cần dev lead duyệt và sửa ở BE."
         actions={
@@ -98,7 +97,7 @@ export default function RolesPage() {
                       <tr>
                         <td
                           colSpan={roles.length + 1}
-                          className="bg-surface-container-low/60 px-4 py-2 text-xs font-bold uppercase tracking-wider text-on-surface-variant"
+                          className="bg-surface-container-low/60 px-4 py-2 text-xs font-bold text-on-surface-variant"
                         >
                           {resourceLabels[resource] ?? resource}
                         </td>

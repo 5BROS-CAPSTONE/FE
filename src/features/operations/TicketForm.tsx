@@ -203,7 +203,6 @@ export default function TicketForm() {
   return (
     <>
       <PageIntro
-        eyebrow="S8.1 · Customer"
         title={existing ? 'Chỉnh sửa phiếu yêu cầu' : 'Tạo phiếu yêu cầu'}
         description="Chọn loại phiếu yêu cầu, sau đó điền các thông tin tương ứng bên dưới."
         actions={

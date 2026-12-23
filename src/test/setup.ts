@@ -19,3 +19,10 @@ if (!HTMLDialogElement.prototype.showModal) {
     this.open = false
   }
 }
+
+// jsdom không tính layout nên cũng không có ResizeObserver; thanh thao tác cuối form cần nó.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}

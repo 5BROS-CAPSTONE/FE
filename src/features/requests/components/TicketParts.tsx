@@ -1,0 +1,201 @@
+import { useState, type ReactNode } from 'react'
+import { Badge } from '@/components/ui/Badge'
+import Button from '@/components/ui/Button'
+import { Field } from '@/components/ui/FormFields'
+import Modal from '@/components/ui/Modal'
+import { inputClass } from '@/components/ui/inputClass'
+import { formatMoment } from '../dates'
+import { ticketStatusLabels, ticketStatusTones } from '../labels'
+import type { NextStep } from '../nextStep'
+import type { Message, TicketStatus } from '../types'
+
+/** Phiếu đang chờ khách thì nói rõ chờ gì, còn lại hiện trạng thái. */
+export function TicketBadge({ status, step }: { status: TicketStatus; step: NextStep }) {
+  if (step.badge) return <Badge tone="warning">{step.badge}</Badge>
+  return <Badge tone={ticketStatusTones[status]}>{ticketStatusLabels[status]}</Badge>
+}
+
+export function Facts({ items, columns = 2 }: { items: [string, ReactNode][]; columns?: 2 | 4 }) {
+  return (
+    <dl className={`grid gap-x-8 gap-y-5 sm:grid-cols-2 ${columns === 4 ? 'xl:grid-cols-4' : ''}`}>
+      {items.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-body-sm text-on-surface-variant">{label}</dt>
+          <dd className="mt-0.5 whitespace-pre-line break-words text-body-md font-medium text-on-surface">
+            {value || '—'}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Thông tin phụ ở cột bên: nhãn trái, giá trị phải. */
+export function FactRows({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <dl className="space-y-3 text-sm">
+      {items.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-4">
+          <dt className="shrink-0 text-on-surface-variant">{label}</dt>
+          <dd className="min-w-0 break-words text-right font-medium">{value || '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+interface ConversationProps {
+  messages: Message[]
+  /** Trả câu lỗi, hoặc null khi đã gửi. Không truyền thì chỉ xem. */
+  onSend?: (text: string) => string | null
+  readOnlyNote?: string
+}
+
+export function Conversation({ messages, onSend, readOnlyNote }: ConversationProps) {
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  return (
+    <div className="space-y-4">
+      {messages.length > 0 ? (
+        <ul className="space-y-2">
+          {messages.map((message, index) => (
+            <li key={index} className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2">
+              <p className="text-xs text-on-surface-variant">
+                <strong className="font-semibold text-on-surface">{message.actor}</strong> · {formatMoment(message.at)}
+              </p>
+              <p className="mt-1 whitespace-pre-line break-words text-sm">{message.text}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !onSend && <p className="text-sm text-on-surface-variant">Chưa có trao đổi nào.</p>
+      )}
+      {onSend ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            const problem = onSend(text)
+            setError(problem ?? '')
+            if (!problem) setText('')
+          }}
+        >
+          <Field label="Nội dung trao đổi" htmlFor="ticket-comment" error={error}>
+            <textarea
+              id="ticket-comment"
+              className={`${inputClass(error)} ticket-comment`}
+              placeholder="Nhắn cho đội vận hành"
+              maxLength={1000}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </Field>
+          <div className="mt-3 flex justify-end">
+            <Button type="submit" variant="outline" icon="send">
+              Gửi trao đổi
+            </Button>
+          </div>
+        </form>
+      ) : (
+        readOnlyNote && <p className="text-xs text-on-surface-variant">{readOnlyNote}</p>
+      )}
+    </div>
+  )
+}
+
+interface ReasonDialogProps {
+  title: string
+  description?: string
+  label: string
+  confirm: string
+  danger?: boolean
+  /** Trả câu lỗi để giữ hộp thoại, null khi xong. */
+  onConfirm: (text: string) => string | null
+  onClose: () => void
+}
+
+/** Hộp thoại bắt buộc nhập nội dung trước khi làm thao tác. */
+export function ReasonDialog({ title, description, label, confirm, danger, onConfirm, onClose }: ReasonDialogProps) {
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  return (
+    <Modal
+      title={title}
+      description={description}
+      tone={danger ? 'error' : 'info'}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Quay lại
+          </Button>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            onClick={() => {
+              const problem = onConfirm(text)
+              if (problem) setError(problem)
+              else onClose()
+            }}
+          >
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      <Field label={label} htmlFor="ticket-reason" required error={error}>
+        <textarea
+          id="ticket-reason"
+          className={inputClass(error)}
+          maxLength={1000}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </Field>
+    </Modal>
+  )
+}
+
+export function ConfirmDialog({
+  title,
+  description,
+  confirm,
+  onConfirm,
+  onClose,
+}: {
+  title: string
+  description: string
+  confirm: string
+  onConfirm: () => string | null
+  onClose: () => void
+}) {
+  const [error, setError] = useState('')
+  return (
+    <Modal
+      title={title}
+      description={description}
+      tone="info"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Quay lại
+          </Button>
+          <Button
+            onClick={() => {
+              const problem = onConfirm()
+              if (problem) setError(problem)
+              else onClose()
+            }}
+          >
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      {error && (
+        <p role="alert" className="text-sm text-error">
+          {error}
+        </p>
+      )}
+    </Modal>
+  )
+}

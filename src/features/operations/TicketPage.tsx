@@ -91,7 +91,6 @@ export default function TicketPage() {
       ) : (
         <>
           <PageIntro
-            eyebrow={role === 'manager' ? 'S8 · Manager' : 'S8 · Customer'}
             title={role === 'manager' ? 'Hàng đợi phiếu yêu cầu' : 'Phiếu của tôi'}
             description={
               role === 'manager'
@@ -336,7 +335,6 @@ function TicketDetail({
   return (
     <>
       <PageIntro
-        eyebrow={isManager ? 'S8.2 · Manager' : 'S8 · Customer'}
         title={`${ticket.id} · ${ticket.type === 'FIELD_REQUEST' ? actionText[ticket.action ?? 'CREATE'] : 'Yêu cầu bay'}`}
         description={
           isManager

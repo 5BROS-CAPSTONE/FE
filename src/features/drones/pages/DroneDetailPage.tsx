@@ -149,7 +149,7 @@ export default function DroneDetailPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="h-10 bg-surface-container-low font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">
+                  <tr className="h-10 bg-surface-container-low font-label-sm text-label-sm text-on-surface-variant">
                     <th className="px-space-sm">Mã pin</th>
                     <th className="px-space-sm">Dung lượng danh định</th>
                     <th className="px-space-sm text-right">Gắn từ</th>
