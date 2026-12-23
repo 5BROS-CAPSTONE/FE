@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '@/auth/authContext'
 import { demoAccounts } from '@/auth/demoAccounts'
-import type { AuthSession } from '@/auth/model'
+import type { AppRole, AuthSession } from '@/auth/model'
 import { seedRequests } from '@/mocks/requests'
 import { RequestsContext, type RequestsStore } from './requestsContext'
 import { RuleError } from './ticketRules'
@@ -32,8 +32,8 @@ const read = (key: string): RequestsData | null => {
 function seedFor(session: AuthSession | null) {
   const user = session?.user
   if (user && session.portal === 'customer') return seedRequests(user.customerId ?? user.id, user.fullName)
-  const manager = user?.roles.includes('MANAGER') ? user.fullName : undefined
-  return seedRequests(demoCustomer.customerId!, demoCustomer.fullName, new Date(), manager)
+  const as = (role: AppRole) => (user?.roles.includes(role) ? user.fullName : undefined)
+  return seedRequests(demoCustomer.customerId!, demoCustomer.fullName, new Date(), as('MANAGER'), as('OPERATOR'))
 }
 
 /** Lớp dữ liệu mẫu cho phiếu, cánh đồng, lịch bay và trạm. Khi nối API chỉ thay file này. */

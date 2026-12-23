@@ -4,6 +4,7 @@ import { RequireAccess } from '@/auth/RouteGuards'
 import ProfilePage from '@/auth/ProfilePage'
 import { droneRoutes } from '@/features/drones/routes'
 import { managerRoutes } from '@/features/manager/routes'
+import { operatorRoutes } from '@/features/operator/routes'
 import { uavProfileRoutes } from '@/features/uav-profiles/routes'
 import AuditLogPage from '@/portals/admin/AuditLogPage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
@@ -42,6 +43,7 @@ export const staffRoute: RouteObject = {
       ],
     },
     ...managerRoutes,
+    ...operatorRoutes,
     {
       element: <RequireAccess permission="audit:read-operations" />,
       children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],

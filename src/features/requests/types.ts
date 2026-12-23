@@ -194,6 +194,26 @@ export interface PreflightCheck {
   warnings: string[]
   /** Cách bay an toàn hơn mà Operator cam kết áp dụng. */
   actions: string[]
+  fixes?: string[]
+  /** Điều làm tăng năng lượng cần dùng, để Operator hiểu kết quả. */
+  factors?: string[]
+  /** Số vừa nhập, để điền lại khi chỉ sửa một ô. */
+  entered?: {
+    batteries: string[]
+    batteryAt: string
+    wind: string
+    rain: 'yes' | 'no'
+    rainfall: string
+    source: string
+    temperature: string
+    weatherAt: string
+  }
+  /** Phiên bản kế hoạch và người đo; kế hoạch hoặc Operator đổi thì phải đo lại. */
+  planVersion?: number
+  operator?: string
+  validUntil?: string
+  /** Lý do đo lại khi số đo trước còn hiệu lực. */
+  correction?: string
 }
 
 /** Operator ghi lại sau khi hạ cánh. */
@@ -207,6 +227,9 @@ export interface FlightExecution {
   /** Lượng dung dịch hoặc phân đã dùng; rỗng khi khảo sát. */
   material: string
   evidence: string
+  /** Vùng thực tế đã làm, khi khác cả cánh đồng. */
+  areaNote?: string
+  batteryAt?: string
 }
 
 export interface FlightIncident {
@@ -216,6 +239,8 @@ export interface FlightIncident {
   details: string
   action: string
   result: string
+  actedAt?: string
+  evidence?: string
 }
 
 export interface FlightLog extends FlightPlan {
@@ -239,7 +264,14 @@ export interface FlightLog extends FlightPlan {
   review?: string
   /** Mới nhất đứng đầu. */
   checks?: PreflightCheck[]
+  /** Operator báo đang tạm chờ, chuyến vẫn giữ lịch. */
+  hold?: { reason: string; at: string } | null
+  takeoffAt?: string
+  /** Operator xác nhận đã hạ cánh an toàn, chưa phải lúc lưu kết quả. */
+  safeAt?: string
   execution?: FlightExecution
+  /** Kết quả đã lưu nhưng `at` còn trống nghĩa là chưa giao cho Manager. */
+  handover?: { at: string | null }
   incidents?: FlightIncident[]
 }
 

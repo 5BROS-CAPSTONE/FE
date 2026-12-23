@@ -311,7 +311,9 @@ export function markForReview(data: RequestsData, actor: Actor, affected: Schedu
     if (log.status !== 'PLANNED') continue
     log.review = reason
     record(ticket, actor, `Chuyến ${log.number} cần xem lại: ${reason}`)
-    notifyStaff(data, ticket, actor, `Chuyến ${log.number} cần xem lại. ${reason}`, ticket.manager, log.number)
+    const text = `Chuyến ${log.number} cần xem lại. ${reason}`
+    notifyStaff(data, ticket, actor, text, ticket.manager, log.number)
+    notifyStaff(data, ticket, actor, text, log.operator, log.number)
   }
 }
 
@@ -437,12 +439,16 @@ export function publishPlan(
       landed: null,
     })
     record(ticket, actor, `Lên lịch chuyến ${number}: ${describe(plan)}`)
+    notifyStaff(data, ticket, actor, `Bạn được giao chuyến ${number}, ${slotText(plan)}.`, plan.operator, number)
     return number
   }
   const log = ticket.logs.find((item) => item.number === draft.editing)
   if (log?.status !== 'PLANNED') throw new RuleError('Chuyến bay này không còn sửa được.')
   const reason = requireText(draft.reason, 'Vui lòng nhập lý do đổi kế hoạch')
   log.history.unshift({ version: log.version, at: actor.now, text: describe(log), reason })
+  if (log.operator !== plan.operator)
+    notifyStaff(data, ticket, actor, `Chuyến ${log.number} đã giao cho người khác.`, log.operator)
+  notifyStaff(data, ticket, actor, `Kế hoạch chuyến ${log.number}: ${slotText(plan)}.`, plan.operator, log.number)
   // Kế hoạch đổi thì xác nhận bay có điều kiện của bản cũ không còn giá trị.
   Object.assign(log, plan, { version: log.version + 1, requirement: ticket.version, conditional: null, review: '' })
   record(ticket, actor, `Đổi kế hoạch chuyến ${log.number}: ${describe(plan)}`)
@@ -482,6 +488,7 @@ export function confirmReturned(data: RequestsData, actor: Actor, code: string, 
   log.cancelReason = requireText(reason, 'Vui lòng nhập lý do hủy chuyến')
   log.status = 'CANCELLED'
   record(ticket, actor, `Hủy chuyến ${log.number} do không cất cánh`)
+  notifyStaff(data, ticket, actor, `Manager đã hủy chuyến ${log.number}.`, log.operator, log.number)
 }
 
 function findLog(ticket: MissionTicket, number: number) {
@@ -522,6 +529,8 @@ export function changeOperator(
     reason: note.trim() || 'Đổi Operator',
   })
   record(ticket, actor, `Đổi Operator chuyến ${number}: ${log.operator} sang ${operator}`)
+  notifyStaff(data, ticket, actor, `Chuyến ${number} đã giao cho người khác.`, log.operator)
+  notifyStaff(data, ticket, actor, `Bạn được giao chuyến ${number}, ${slotText(log)}.`, operator, number)
   Object.assign(log, { operator, version: log.version + 1, conditional: null })
 }
 
@@ -549,6 +558,14 @@ export function decideConditional(
   log.conditional!.response = approve ? response.trim() : requireText(response, 'Vui lòng nhập lý do từ chối')
   log.conditional!.status = approve ? 'APPROVED' : 'REJECTED'
   record(ticket, actor, `${approve ? 'Đồng ý' : 'Từ chối'} bay có điều kiện chuyến ${number}`)
+  notifyStaff(
+    data,
+    ticket,
+    actor,
+    `Manager ${approve ? 'đồng ý' : 'từ chối'} cho bay có điều kiện chuyến ${number}.`,
+    log.operator,
+    number,
+  )
 }
 
 export const canReceiveDrone = (ticket: MissionTicket, log: FlightLog, me: string) =>

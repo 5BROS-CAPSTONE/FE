@@ -11,7 +11,7 @@ import type {
   Station,
   TicketStatus,
 } from '@/features/requests/types'
-import { managers, operators } from './staff'
+import { managers, operators as sampleOperators } from './staff'
 
 // Dữ liệu mẫu cho các màn Manager, lấy theo prototype C2, C5, S9 và M3 của nhóm.
 
@@ -45,7 +45,7 @@ const executed = (type: MissionType, areaHa: number, minutes: number, extra: Par
     minutes,
     summary: `${titles[type]} đủ vùng yêu cầu.`,
     stopReason: '',
-    battery: 'B-T20P-01: 34%',
+    battery: '34%',
     material:
       type === 'SPRAY'
         ? `${Math.round(areaHa * 12)} L dung dịch`
@@ -77,13 +77,18 @@ const trailLabels: Partial<Record<TicketStatus, string>> = {
 interface MissionSeeds {
   now: Date
   manager: string
+  /** Người thay cho Operator đầu danh sách mẫu. */
+  operator: string
   customers: Record<string, string>
 }
 
 /** Nhiệm vụ của các khách khác: đủ tình huống cho Manager và đủ lịch sử cho báo cáo. */
-export function moreMissions({ now, manager, customers }: MissionSeeds): MissionTicket[] {
+export function moreMissions({ now, manager, operator, customers }: MissionSeeds): MissionTicket[] {
+  const operators = [operator, ...sampleOperators.slice(1)]
   const [farmer, cooperative] = Object.keys(customers)
   const moment = (days: number, clock: string) => `${vnDate(now, days)}T${clock}:00+07:00`
+  /** Lệch vài phút so với lúc mở, để số đo mẫu còn hiệu lực. */
+  const around = (minutes: number) => new Date(+now + minutes * 60_000).toISOString()
   const build = (
     code: string,
     type: MissionType,
@@ -170,13 +175,19 @@ export function moreMissions({ now, manager, customers }: MissionSeeds): Mission
   ]
 
   return [
+    build('S8-028', 'FERTILIZE', farmer, 'IN_PROGRESS', [-4, 1], {
+      logs: [log(1, { operator, droneId: 'd-t20p-1', start: '07:10', end: '08:40', status: 'PLANNED' })],
+    }),
+    build('S8-027', 'SURVEY', cooperative, 'IN_PROGRESS', [-5, 0], {
+      logs: [log(0, { operator, droneId: 'd-t20p-2', start: '09:20', end: '10:35', status: 'PLANNED' })],
+    }),
     build('S8-020', 'FERTILIZE', cooperative, 'UNDER_REVIEW', [-1, 6]),
     build('S8-017', 'SPRAY', farmer, 'IN_PROGRESS', [-6, 0], {
       logs: [log(0, { operator: operators[1], droneId: 'd-t25-1', start: '06:00', end: '07:20', status: 'IN_FLIGHT' })],
     }),
-    build('S8-016', 'SPRAY', cooperative, 'IN_PROGRESS', [-5, 3], {
+    build('S8-016', 'SPRAY', cooperative, 'IN_PROGRESS', [-5, 0], {
       logs: [
-        log(3, {
+        log(0, {
           operator: operators[0],
           droneId: 'd-t20p-1',
           start: '07:10',
@@ -184,40 +195,43 @@ export function moreMissions({ now, manager, customers }: MissionSeeds): Mission
           status: 'PLANNED',
           conditional: {
             reason: 'Gió gần ngưỡng cho phép. Đề nghị giảm tải trọng và giới hạn tốc độ bay.',
-            at: moment(0, '06:40'),
+            at: around(-8),
             status: 'PENDING',
             response: '',
           },
           checks: [
             {
-              at: moment(0, '06:35'),
+              at: around(-10),
               result: 'DEGRADED',
               neededMin: 11,
               availableMin: 14,
               reservePct: 21,
+              planVersion: 1,
+              operator,
+              validUntil: around(20),
               inputs: [
                 ['Gió', '5,4 m/s'],
-                ['Pin yếu nhất', '88%'],
+                ['PIN-T20P-01', '88%'],
                 ['Nhiệt độ', '29 °C'],
                 ['Mưa', 'Không'],
               ],
               blocks: [],
-              warnings: ['Gió 5,4 m/s nằm trong vùng cảnh báo, từ 4,9 m/s.', 'Mức dự trữ 21% thấp hơn ngưỡng 25%.'],
+              warnings: ['Gió 5,4 m/s nằm trong vùng cảnh báo, từ 4,2 m/s.', 'Mức dự trữ 21% thấp hơn ngưỡng 25%.'],
               actions: ['Giảm tải trọng mỗi lượt', 'Giới hạn tốc độ bay'],
             },
             {
-              at: moment(0, '06:10'),
+              at: around(-35),
               result: 'NO_FLY',
               neededMin: 13,
               availableMin: 14,
               reservePct: 7,
               inputs: [
                 ['Gió', '7,3 m/s'],
-                ['Pin yếu nhất', '88%'],
+                ['PIN-T20P-01', '88%'],
                 ['Nhiệt độ', '28 °C'],
                 ['Mưa', 'Không'],
               ],
-              blocks: ['Gió 7,3 m/s vượt giới hạn 7 m/s của drone.'],
+              blocks: ['Gió 7,3 m/s vượt giới hạn 6 m/s của drone.'],
               warnings: [],
               actions: [],
             },
@@ -330,11 +344,11 @@ export function moreMissions({ now, manager, customers }: MissionSeeds): Mission
 }
 
 /** Việc vừa xảy ra trên các phiếu mẫu, khớp với trạng thái của chúng. */
-export function seedStaffNotifications(now: Date, staff: string): AppNotification[] {
+export function seedStaffNotifications(now: Date, manager: string, operator: string): AppNotification[] {
   const item = (code: string, clock: string, days: number, text: string, extra: Partial<AppNotification> = {}) => ({
     id: `TB-NV-${code}`,
     customerId: '',
-    staff,
+    staff: manager,
     kind: 'mission' as const,
     code,
     text,
@@ -343,6 +357,8 @@ export function seedStaffNotifications(now: Date, staff: string): AppNotificatio
     ...extra,
   })
   return [
+    item('S8-027', '15:00', -1, 'Bạn được giao chuyến 1.', { log: 1, staff: operator }),
+    item('S8-028', '15:20', -1, 'Bạn được giao chuyến 1.', { log: 1, staff: operator }),
     item('S8-015', '07:30', 0, 'Operator báo chuyến 1 không cất cánh.', { log: 1 }),
     item('S8-016', '06:40', 0, 'Operator xin bay có điều kiện chuyến 1.', { log: 1 }),
     item('S8-013', '16:10', -1, 'Khách xin hủy phiếu, chờ bạn duyệt.'),

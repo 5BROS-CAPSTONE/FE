@@ -130,7 +130,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
                     {step.cta}
                   </Button>
                 )}
-                {hasFlown(ticket) && (
+                {hasFlown(ticket) && !ticket.logs.some((log) => log.handover?.at === null) && (
                   <Button
                     variant={stepElsewhere ? 'outline' : 'primary'}
                     icon="task_alt"

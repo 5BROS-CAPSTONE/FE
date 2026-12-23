@@ -14,6 +14,7 @@ import { problemOf } from '@/features/requests/ticketRules'
 import type { FlightLog, MissionTicket } from '@/features/requests/types'
 import { customerName, fieldName, staffMissionTickets } from '../common'
 import ActionDialog from '../components/ActionDialog'
+import VersionHistory from '../components/VersionHistory'
 import { CheckSummary, ExecutionPanel, IncidentPanel } from '../components/FlightReport'
 import { LogBadge } from '../components/LogRow'
 import { staffPaths } from '../paths'
@@ -43,7 +44,8 @@ export default function LogDetailPage() {
   const { data } = useRequests()
   const ticket = staffMissionTickets(data).find((item) => item.code === code)
   const log = ticket?.logs.find((item) => String(item.number) === number)
-  if (!ticket || !log) return <TicketNotFound backTo={staffPaths.logs} text="Không có chuyến bay này" />
+  if (!ticket || !log)
+    return <TicketNotFound backTo={staffPaths.logs} title="Không tìm thấy chuyến bay" text="Không có chuyến bay này" />
   return <LogDetail key={`${ticket.code}-${log.number}`} ticket={ticket} log={log} />
 }
 
@@ -51,11 +53,14 @@ function LogDetail({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
   const { data, userName, run } = useRequests()
   const navigate = useNavigate()
   const drones = useDroneResources()
+  const [now] = useState(() => new Date().toISOString())
   const [note, setNote] = useState('')
   const [dialog, setDialog] = useState<'operator' | 'approve' | 'reject' | 'receive' | null>(null)
   const close = () => setDialog(null)
   const changeable = canChangeLog(ticket, log, userName)
   const { conditional, landed, returned } = log
+  const validUntil = log.checks?.[0]?.validUntil
+  const checkExpired = !!validUntil && Date.parse(validUntil) < Date.parse(now)
   const landing = landed && (
     <div className="space-y-4">
       <Facts
@@ -99,10 +104,25 @@ function LogDetail({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
               )}
             </Notice>
           )}
+          {log.hold && log.status === 'PLANNED' && (
+            <Notice tone="warning" className="" title={`Operator đang tạm chờ, báo lúc ${formatMoment(log.hold.at)}`}>
+              {log.hold.reason}
+            </Notice>
+          )}
           {isStale(ticket, log) && (
             <Notice tone="warning" className="" title="Kế hoạch cần cập nhật">
               {staleReason(ticket, log)} Cập nhật kế hoạch trước khi bay.
             </Notice>
+          )}
+          {log.handover?.at === null && (
+            <Notice className="">Operator đã lưu kết quả nhưng chưa giao. Bạn gửi khách được sau khi họ giao.</Notice>
+          )}
+          {!conditional && !!log.checks?.length && (
+            <Panel title="Kiểm tra trước bay">
+              <div className="p-5">
+                <CheckSummary checks={log.checks} />
+              </div>
+            </Panel>
           )}
           {conditional && (
             <Panel title="Bay có điều kiện" aside={conditionalText[conditional.status]}>
@@ -113,6 +133,11 @@ function LogDetail({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                 </p>
                 {!!log.checks?.length && <CheckSummary checks={log.checks} />}
                 {conditional.response && <p className="text-body-sm">Phản hồi: {conditional.response}</p>}
+                {canDecideConditional(ticket, log, userName) && checkExpired && (
+                  <Notice tone="warning" className="">
+                    Số đo đã hết hạn. Dù bạn đồng ý, Operator vẫn phải đo lại và xin duyệt lại nếu còn cảnh báo.
+                  </Notice>
+                )}
                 {canDecideConditional(ticket, log, userName) && (
                   <div className="flex flex-wrap gap-3">
                     <Button icon="check_circle" onClick={() => setDialog('approve')}>
@@ -146,27 +171,14 @@ function LogDetail({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                   ['Hạ cánh', landingLabel(data, log)],
                   ['Drone', drones.find((drone) => drone.id === log.droneId)?.name ?? log.droneId],
                   ['Operator', log.operator],
+                  ...(log.takeoffAt ? ([['Cất cánh lúc', formatMoment(log.takeoffAt)]] as [string, string][]) : []),
                   ['Đánh giá (mẫu)', sampleAssessment(log)],
                   ...(log.cancelReason ? ([['Lý do hủy', log.cancelReason]] as [string, string][]) : []),
                 ]}
               />
             </div>
           </Panel>
-          {log.history.length > 0 && (
-            <Panel title="Các phiên bản trước">
-              <ul className="divide-y divide-outline-variant">
-                {log.history.map((version) => (
-                  <li key={version.version} className="px-5 py-4">
-                    <strong className="font-semibold">Phiên bản {version.version}</strong>
-                    <p className="mt-1 text-body-sm">{version.text}</p>
-                    <p className="mt-1 text-body-sm text-on-surface-variant">
-                      Đổi lúc {formatMoment(version.at)}. Lý do: {version.reason}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
+          <VersionHistory history={log.history} />
         </div>
         <Panel title="Phiếu nhiệm vụ">
           <div className="p-5">

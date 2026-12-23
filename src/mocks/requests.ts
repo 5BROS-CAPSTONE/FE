@@ -17,7 +17,6 @@ export const otherCustomerId = 'KH-0412'
 const otherCustomer = 'Lê Thị Mai'
 const cooperative = { id: 'KH-0377', name: 'HTX Phước Thiền' }
 const otherManager = managers[1]
-const operator = operators[0]
 
 /** Bản vẽ trong prototype dùng pixel; quy về WGS84 quanh Long Thành, 1 pixel khoảng 2,71 m. */
 const at = (x: number, y: number): Point => [
@@ -32,6 +31,7 @@ export function seedRequests(
   customer: string,
   now = new Date(),
   manager = managers[0],
+  operator = operators[0],
 ): RequestsData {
   const address = 'Ấp 3, xã An Bình, Long Thành'
   const fields: FieldRecord[] = [
@@ -444,11 +444,12 @@ export function seedRequests(
       ...moreMissions({
         now,
         manager,
+        operator,
         customers: { [otherCustomerId]: otherCustomer, [cooperative.id]: cooperative.name },
       }),
     ],
     notifications: [
-      ...seedStaffNotifications(now, manager),
+      ...seedStaffNotifications(now, manager, operator),
       {
         id: 'TB-04',
         customerId,

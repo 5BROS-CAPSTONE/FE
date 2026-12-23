@@ -2,15 +2,8 @@ import { Field, Select } from '@/components/ui/FormFields'
 import Icon from '@/components/ui/Icon'
 import Segmented from '@/components/ui/Segmented'
 import type { MissionTicket, PlanDraft, RequestsData } from '@/features/requests/types'
-import FieldMap, { type MapShape } from '@/features/requests/components/FieldMap'
-import {
-  fieldPoints,
-  pointPosition,
-  startModeLabels,
-  stationChoices,
-  type Alternative,
-  type ResourceOption,
-} from '../planning'
+import TakeoffMap from './TakeoffMap'
+import { fieldPoints, startModeLabels, stationChoices, type Alternative, type ResourceOption } from '../planning'
 import { formatDay } from '@/features/requests/dates'
 import { shiftLabels } from '@/features/requests/labels'
 import Button from '@/components/ui/Button'
@@ -29,14 +22,6 @@ export function StartStep({ data, ticket, draft, onChange }: StartStepProps) {
   const describe = (name: string, distance: number, problem: string) =>
     `${name} · cách ${distance.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km${problem ? ` · ${problem}` : ''}`
   const takeoffStations = stationChoices(data, ticket, 'TAKEOFF')
-  const field = data.fields.find((item) => item.id === ticket.terms.fieldId)
-  const takeoff = draft.mode === 'ON_SITE' ? draft.takeoff : ''
-  const pin = (place: string, label: string): MapShape[] =>
-    fieldPoints[place] ? [{ id: label, label, polygon: [], pin: pointPosition(data, ticket, place) }] : []
-  const pins =
-    takeoff && takeoff === draft.landing
-      ? pin(takeoff, 'Cất và hạ cánh')
-      : [...pin(takeoff, 'Cất cánh'), ...pin(draft.landing, 'Hạ cánh')]
   return (
     <div className="space-y-5">
       <Field label="Xuất phát từ" htmlFor="plan-mode">
@@ -94,17 +79,12 @@ export function StartStep({ data, ticket, draft, onChange }: StartStepProps) {
           />
         </Field>
       </div>
-      {!!field?.polygon.length && pins.length > 0 && (
-        <div>
-          <FieldMap
-            title={`Điểm cất, hạ cánh tại ${field.name}`}
-            shapes={[{ id: field.id, label: field.name, polygon: field.polygon }, ...pins]}
-          />
-          <p className="mt-2 text-body-sm text-on-surface-variant">
-            Vị trí minh họa. Operator chốt điểm chính xác tại ruộng.
-          </p>
-        </div>
-      )}
+      <TakeoffMap
+        data={data}
+        ticket={ticket}
+        plan={draft}
+        note="Vị trí minh họa. Operator chốt điểm chính xác tại ruộng."
+      />
     </div>
   )
 }

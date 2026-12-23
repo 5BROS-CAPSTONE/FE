@@ -74,7 +74,9 @@ describe('mỗi role chỉ vào được cổng của mình', () => {
 describe('trong cổng nhân viên, role khác nhau không vào màn của nhau', () => {
   // Nguồn đối chiếu: roles và permission trong portals/staff/navigation.ts và mocks/rolePermissions.ts.
   const allowed: Record<string, AppRole[]> = {
-    '/staff/nhiem-vu': ['EXPERT', 'OPERATOR'],
+    '/staff/nhiem-vu': ['EXPERT'],
+    '/staff/chuyen-bay': ['OPERATOR'],
+    '/staff/chuyen-bay/S8-027/1': ['OPERATOR'],
     '/staff/danh-gia-kha-thi': ['MANAGER', 'EXPERT'],
     '/staff/pin': ['TECHNICIAN'],
     '/staff/du-lieu-moi-truong': ['EXPERT'],

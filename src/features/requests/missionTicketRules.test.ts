@@ -65,7 +65,7 @@ describe('kiểm tra phiếu nhiệm vụ', () => {
   it('lưu nháp chỉ cần tên và loại, và bỏ số liệu của loại khác', () => {
     expect(Object.keys(missionErrors({ title: '', terms: emptyTerms() }, false, now))).toEqual(['title', 'type'])
     const code = saveMissionDraft(data, me, null, spray({ type: 'SURVEY' }))
-    expect(code).toBe('S8-027')
+    expect(code).toBe('S8-029')
     expect(find(code).terms).toMatchObject({ sprayVolumeL: '', crop: '' })
   })
 })

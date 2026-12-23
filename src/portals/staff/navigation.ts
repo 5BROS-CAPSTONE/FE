@@ -9,7 +9,8 @@ export const staffNavigation: NavItem[] = [
       { to: '/staff/phieu-canh-dong', label: 'Phiếu cánh đồng', roles: ['MANAGER'] },
     ],
   },
-  { to: '/staff/nhiem-vu', label: 'Nhiệm vụ', icon: 'assignment', roles: ['EXPERT', 'OPERATOR'] },
+  { to: '/staff/chuyen-bay', label: 'Chuyến bay của tôi', icon: 'flight_takeoff', roles: ['OPERATOR'] },
+  { to: '/staff/nhiem-vu', label: 'Nhiệm vụ', icon: 'assignment', roles: ['EXPERT'] },
   {
     label: 'Kế hoạch bay',
     icon: 'calendar_month',

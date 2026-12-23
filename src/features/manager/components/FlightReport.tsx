@@ -38,12 +38,29 @@ export function CheckSummary({ checks }: { checks: PreflightCheck[] }) {
           ...latest.inputs,
           ['Năng lượng mỗi lượt', `Cần ${latest.neededMin}, có ${latest.availableMin} phút bay`],
           ['Mức dự trữ', `${latest.reservePct}%`],
-          ['Đo lúc', formatMoment(latest.at)],
+          latest.validUntil
+            ? ['Hiệu lực', `${formatMoment(latest.at)} đến ${formatMoment(latest.validUntil).slice(-5)}`]
+            : ['Đánh giá lúc', formatMoment(latest.at)],
         ]}
       />
       <Points title="Vi phạm luật cứng" items={latest.blocks} />
       <Points title="Cảnh báo" items={latest.warnings} />
+      <Points title="Cách khắc phục" items={latest.fixes ?? []} />
       <Points title="Operator cam kết áp dụng" items={latest.actions} />
+      {latest.factors && (
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold">Yếu tố ảnh hưởng</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-body-sm">
+            {latest.factors.map((factor) => (
+              <li key={factor}>{factor}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="text-body-sm text-on-surface-variant">
+        Công thức mẫu, chưa kiểm chứng với drone này. Đối chiếu thêm với thực tế tại ruộng.
+      </p>
+      {latest.correction && <p className="text-body-sm">Lý do đo lại: {latest.correction}</p>}
       {earlier.length > 0 && (
         <details>
           <summary className="cursor-pointer text-sm font-semibold">Các lần đánh giá trước ({earlier.length})</summary>
@@ -51,6 +68,7 @@ export function CheckSummary({ checks }: { checks: PreflightCheck[] }) {
             {earlier.map((check) => (
               <li key={check.at}>
                 {formatMoment(check.at)} · {dssLabels[check.result]} · dự trữ {check.reservePct}%
+                <span className="block">{check.inputs.map(([label, value]) => `${label}: ${value}`).join(' · ')}</span>
                 {[...check.blocks, ...check.warnings].map((text) => (
                   <span key={text} className="block text-on-surface-variant">
                     {text}
@@ -75,7 +93,9 @@ export function ExecutionPanel({ execution, landing }: { execution: FlightExecut
             ...(execution.stopReason ? ([['Lý do dừng', execution.stopReason]] as [string, string][]) : []),
             ['Diện tích đã làm', `${formatArea(execution.areaHa)} ha`],
             ['Thời lượng thực tế', `${execution.minutes} phút`],
-            ['Pin sau bay', execution.battery],
+            ['Pin sau bay', execution.battery || 'Chưa đo'],
+            ...(execution.batteryAt ? ([['Đo pin lúc', formatMoment(execution.batteryAt)]] as [string, string][]) : []),
+            ...(execution.areaNote ? ([['Vùng thực tế', execution.areaNote]] as [string, string][]) : []),
             ...(execution.material ? ([['Vật tư đã dùng', execution.material]] as [string, string][]) : []),
             ['Bằng chứng', execution.evidence],
           ]}
@@ -90,8 +110,8 @@ export function IncidentPanel({ incidents }: { incidents: FlightIncident[] }) {
   return (
     <Panel title="Sự cố trong chuyến bay" aside={`${incidents.length} sự cố`}>
       <ul className="divide-y divide-outline-variant">
-        {incidents.map((incident) => (
-          <li key={incident.at} className="space-y-3 p-5">
+        {incidents.map((incident, index) => (
+          <li key={index} className="space-y-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong className="font-semibold">
                 {incident.type} · {formatMoment(incident.at)}
@@ -102,7 +122,9 @@ export function IncidentPanel({ incidents }: { incidents: FlightIncident[] }) {
             <Facts
               items={[
                 ['Đã xử lý', incident.action],
+                ...(incident.actedAt ? ([['Xử lý lúc', formatMoment(incident.actedAt)]] as [string, string][]) : []),
                 ['Kết quả xử lý', incident.result],
+                ...(incident.evidence ? ([['Bằng chứng', incident.evidence]] as [string, string][]) : []),
               ]}
             />
           </li>

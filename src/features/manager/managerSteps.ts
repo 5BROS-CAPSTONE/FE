@@ -105,6 +105,8 @@ export function managerMissionStep(ticket: MissionTicket, me: string): NextStep 
       to: logPath(intake.number),
     }
   if (isFlying(ticket)) return idle('Đang bay', 'Chờ Operator báo kết quả chuyến bay.', to)
+  if (ticket.logs.some((log) => log.handover?.at === null))
+    return idle('Đã hạ cánh', 'Chờ Operator giao kết quả chuyến bay.', to)
   const planned = ticket.logs.find((log) => log.status === 'PLANNED')
   if (planned) return idle('Đã lên lịch bay', `${slotText(planned)}, Operator ${planned.operator}.`, to)
   // Phiếu mở lại thì chuyến bay cũ đã nằm trong kết quả trước, chưa chắc còn đáp ứng.
@@ -120,6 +122,15 @@ export function managerMissionStep(ticket: MissionTicket, me: string): NextStep 
       detail: 'Kiểm tra chuyến bay rồi gửi kết quả cho khách.',
       cta: 'Gửi kết quả',
       to,
+    }
+  const aborted = ticket.logs.at(-1)
+  if (aborted?.status === 'ABORTED')
+    return {
+      needsYou: true,
+      title: `Chuyến ${aborted.number} dừng giữa chừng`,
+      detail: `${aborted.execution?.stopReason || 'Operator đã báo kết quả'}. Xem kết quả rồi lập kế hoạch cho phần còn lại.`,
+      cta: 'Lập kế hoạch',
+      to: staffPaths.plan(ticket.code),
     }
   return {
     needsYou: true,

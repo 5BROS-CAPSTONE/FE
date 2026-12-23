@@ -159,6 +159,8 @@ export function resolveMission(data: RequestsData, actor: Actor, code: string, r
   if (isFlying(ticket)) throw new RuleError('Chờ chuyến đang bay kết thúc trước khi gửi kết quả.')
   if (ticket.logs.some((log) => log.status === 'PLANNED'))
     throw new RuleError('Còn chuyến bay chưa thực hiện. Hãy chờ bay xong hoặc hủy chuyến đó trước.')
+  if (ticket.logs.some((log) => log.handover?.at === null))
+    throw new RuleError('Operator chưa giao kết quả chuyến bay. Hãy chờ họ giao rồi mới gửi khách.')
   if (!hasFlown(ticket)) throw new RuleError('Phiếu chưa có chuyến bay hoàn thành nên chưa có kết quả để gửi.')
   ticket.results.push({
     at: actor.now,
@@ -179,10 +181,13 @@ export function restartMission(data: RequestsData, actor: Actor, code: string) {
 }
 
 /** Hủy cả phiếu thì trả lại lịch của các chuyến chưa bay. */
-function cancelWhole(ticket: MissionTicket, reason: string) {
+function cancelWhole(data: RequestsData, actor: Actor, ticket: MissionTicket, reason: string) {
   if (isFlying(ticket)) throw new RuleError('Chờ chuyến đang bay kết thúc trước khi hủy phiếu.')
   for (const log of ticket.logs)
-    if (log.status === 'PLANNED') Object.assign(log, { status: 'CANCELLED', cancelReason: reason, returned: null })
+    if (log.status === 'PLANNED') {
+      Object.assign(log, { status: 'CANCELLED', cancelReason: reason, returned: null })
+      notifyStaff(data, ticket, actor, `Chuyến ${log.number} đã hủy theo phiếu.`, log.operator, log.number)
+    }
   for (const change of ticket.changes) if (change.status === 'PENDING') change.status = 'SUPERSEDED'
   ticket.cancelReason = reason
   ticket.status = 'CANCELLED'
@@ -194,7 +199,7 @@ function cancelWhole(ticket: MissionTicket, reason: string) {
 export function cancelMission(data: RequestsData, actor: Actor, code: string, reason: string) {
   const ticket = find(data, code)
   allow(ticket, actor, 'cancel')
-  cancelWhole(ticket, requireText(reason, 'Vui lòng nhập lý do hủy'))
+  cancelWhole(data, actor, ticket, requireText(reason, 'Vui lòng nhập lý do hủy'))
   record(ticket, actor, 'Manager hủy phiếu')
   notifyCustomer(data, ticket, actor.now, 'Manager đã hủy phiếu.')
 }
@@ -209,7 +214,7 @@ export function decideMissionCancel(
   const ticket = find(data, code)
   allow(ticket, actor, 'decideCancel')
   const request = ticket.cancelRequest!
-  if (approve) cancelWhole(ticket, request.reason)
+  if (approve) cancelWhole(data, actor, ticket, request.reason)
   request.response = approve ? response.trim() : requireText(response, 'Vui lòng nhập lý do không duyệt')
   request.status = approve ? 'APPROVED' : 'REJECTED'
   record(ticket, actor, approve ? 'Manager duyệt yêu cầu hủy' : 'Manager không duyệt yêu cầu hủy')
