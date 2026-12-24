@@ -192,6 +192,9 @@
   box-shadow: 0 24px 90px #0a291a45;
   overflow: hidden;
 }
+.ui-dialog--wide {
+  width: min(760px, calc(100% - 32px));
+}
 .ui-dialog[open] {
   animation: dialog-enter 0.2s var(--ease-out);
 }
@@ -305,7 +308,8 @@
     min-width: 44px;
     min-height: 44px;
   }
-  .ui-dialog {
+  .ui-dialog,
+  .ui-dialog--wide {
     width: calc(100% - 16px);
     margin-bottom: max(8px, env(safe-area-inset-bottom));
     max-height: calc(100dvh - 24px);
@@ -678,6 +682,21 @@ button.ui-metric[aria-pressed='true'] {
 .settings-switch[aria-checked='true']::after {
   transform: translateX(24px);
 }
+.settings-switch--small {
+  display: block;
+  width: 44px;
+  height: 26px;
+}
+.settings-switch--small::after {
+  width: 18px;
+  height: 18px;
+}
+.settings-switch--small[aria-checked='true'] {
+  background: var(--forest);
+}
+.settings-switch--small[aria-checked='true']::after {
+  transform: translateX(18px);
+}
 .settings-enter {
   animation: dialog-enter 0.25s ease both;
 }
@@ -696,14 +715,14 @@ button.ui-metric[aria-pressed='true'] {
   border-collapse: collapse;
   text-align: left;
 }
-.workspace .data-table :is(th, td) {
+:is(.workspace, .ui-dialog) .data-table :is(th, td) {
   padding: 12px;
   vertical-align: middle;
 }
-.workspace .data-table :is(th, td):first-child {
+:is(.workspace, .ui-dialog) .data-table :is(th, td):first-child {
   padding-left: 20px;
 }
-.workspace .data-table :is(th, td):last-child {
+:is(.workspace, .ui-dialog) .data-table :is(th, td):last-child {
   padding-right: 20px;
 }
 .data-table tbody tr {
@@ -752,7 +771,7 @@ button.ui-metric[aria-pressed='true'] {
   align-items: center;
   gap: 8px;
 }
-.workspace .data-table-foot select {
+:is(.workspace, .ui-dialog) .data-table-foot select {
   min-height: 36px;
   padding: 4px 8px;
   border: 1px solid var(--line-strong);
@@ -777,8 +796,8 @@ button.ui-metric[aria-pressed='true'] {
   .data-table tr {
     padding: 12px 16px;
   }
-  .workspace .data-table td,
-  .workspace .data-table td:is(:first-child, :last-child) {
+  :is(.workspace, .ui-dialog) .data-table td,
+  :is(.workspace, .ui-dialog) .data-table td:is(:first-child, :last-child) {
     display: grid;
     grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
     align-items: baseline;

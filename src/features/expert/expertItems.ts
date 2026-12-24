@@ -1,5 +1,5 @@
 import { staffPaths } from '@/features/manager/paths'
-import { openProposals } from '@/features/manager/reports'
+import { openProposals, proposalTarget } from '@/features/manager/reports'
 import type { TicketItem } from '@/features/requests/ticketItems'
 import { missionIcons } from '@/features/requests/ticketItems'
 import type { RequestsData } from '@/features/requests/types'
@@ -19,7 +19,7 @@ export function expertItems(data: RequestsData, me: string): ExpertItem[] {
     }))
   const proposals = openProposals(data).map((item) => ({
     code: item.code,
-    title: `Đề xuất sửa ${item.review!.rule || item.review!.threshold}`,
+    title: `Đề xuất sửa ${proposalTarget(item.review!)}`,
     icon: 'rule',
     step: {
       needsYou: true,

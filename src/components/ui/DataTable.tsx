@@ -109,19 +109,24 @@ export default function DataTable<T>({ label, columns, rows, keyOf, unit, resetK
 interface RowActionsProps {
   /** Tên của dòng, ghép vào nhãn nút cho trình đọc màn hình. */
   name: string
-  view: string
+  /** Bỏ trống khi bấm tên dòng đã mở được chi tiết. */
+  view?: string
   onEdit?: () => void
   onRetire?: () => void
+  /** Một thao tác riêng của danh sách. */
+  extra?: { label: string; icon: string; onClick: () => void }
   menu?: MenuItem[]
 }
 
 /** Cột Thao tác giống nhau ở mọi danh sách: xem, sửa, ngưng hoặc menu ⋮. */
-export function RowActions({ name, view, onEdit, onRetire, menu }: RowActionsProps) {
+export function RowActions({ name, view, onEdit, onRetire, extra, menu }: RowActionsProps) {
   return (
     <span className="row-actions">
-      <Link to={view} className="ui-icon-button" title="Xem chi tiết" aria-label={`Xem chi tiết ${name}`}>
-        <Icon name="visibility" size={18} />
-      </Link>
+      {view && (
+        <Link to={view} className="ui-icon-button" title="Xem chi tiết" aria-label={`Xem chi tiết ${name}`}>
+          <Icon name="visibility" size={18} />
+        </Link>
+      )}
       {onEdit && (
         <button
           type="button"
@@ -131,6 +136,17 @@ export function RowActions({ name, view, onEdit, onRetire, menu }: RowActionsPro
           onClick={onEdit}
         >
           <Icon name="edit" size={18} />
+        </button>
+      )}
+      {extra && (
+        <button
+          type="button"
+          onClick={extra.onClick}
+          className="ui-icon-button"
+          title={extra.label}
+          aria-label={`${extra.label} ${name}`}
+        >
+          <Icon name={extra.icon} size={18} />
         </button>
       )}
       {onRetire && (

@@ -1,8 +1,8 @@
 import { formatDay } from '@/features/requests/dates'
-import { fieldActionLabels, missionTypeLabels } from '@/features/requests/labels'
+import { fieldActionLabels, missionTypeLabels, ticketStatuses } from '@/features/requests/labels'
 import { fieldIcons, missionIcons, type TicketItem, type TicketKind } from '@/features/requests/ticketItems'
 import { closedStatuses } from '@/features/requests/ticketRules'
-import type { FieldAction, FieldTicket, MissionTicket, RequestsData } from '@/features/requests/types'
+import type { FieldAction, FieldTicket, MissionTicket, RequestsData, TicketStatus } from '@/features/requests/types'
 import { customerName, fieldName, isMine, staffFieldTickets, staffMissionTickets } from './common'
 import { managerFieldStep, managerMissionStep } from './managerSteps'
 import { staffPaths } from './paths'
@@ -84,3 +84,11 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
         b.code.localeCompare(a.code),
     )
 }
+
+/** Bốn thẻ lọc của phiếu nhiệm vụ, chia theo chặng xử lý. */
+export const ticketStages: { value: string; label: string; statuses: TicketStatus[] }[] = [
+  { value: '', label: 'Tất cả phiếu', statuses: ticketStatuses },
+  { value: 'xem-xet', label: 'Cần xem xét', statuses: ['SUBMITTED', 'UNDER_REVIEW'] },
+  { value: 'xu-ly', label: 'Đang xử lý', statuses: ['IN_PROGRESS', 'NEEDS_INFO', 'RE_OPEN'] },
+  { value: 'cho-xac-nhan', label: 'Chờ xác nhận kết quả', statuses: ['RESOLVED'] },
+]

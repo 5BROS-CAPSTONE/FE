@@ -1,25 +1,30 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import Button from '@/components/ui/Button'
+import DataTable, { RowActions } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import { Select } from '@/components/ui/FormFields'
 import PageHeading from '@/components/ui/PageHeading'
-import { FleetRow, FleetRows } from '@/features/fleet/components/FleetRow'
 import ListFilters from '@/features/fleet/components/ListFilters'
 import { useListParams } from '@/features/fleet/useListParams'
-import { OnBadge, RuleKindBadge } from '../components/PolicyBits'
+import { RuleKindBadge } from '../components/PolicyBits'
+import RuleDetailDialog from '../components/RuleDetailDialog'
+import RuleFormDialog from '../components/RuleFormDialog'
+import RuleTrialDialog from '../components/RuleTrialDialog'
 import ToggleRuleDialog from '../components/ToggleRuleDialog'
-import { expertPaths } from '../paths'
 import { conditionText, ruleKindLabels, scopeText } from '../policyRules'
 import type { RuleKind, SafetyRule } from '../policyTypes'
+import { useDialogParam } from '../useDialogParam'
 import { usePolicyWork } from '../usePolicyWork'
 
 export default function RulesPage() {
-  const navigate = useNavigate()
+  const dialog = useDialogParam()
   const { policy, profiles } = usePolicyWork()
   const { get, set, clear } = useListParams()
   const [toggling, setToggling] = useState<SafetyRule | null>(null)
   const [kind, state, search] = [get('loai'), get('tinhTrang'), get('tim')]
+  const ruleOf = (code: string | null) => policy.rules.find((rule) => rule.code === code)
+  const [viewed, edited, tried] = [ruleOf(dialog.get('xem')), ruleOf(dialog.get('sua')), ruleOf(dialog.get('thu'))]
   const keyword = search.trim().toLocaleLowerCase('vi')
   const matching = policy.rules.filter(
     (rule) =>
@@ -33,7 +38,7 @@ export default function RulesPage() {
         title="Luật an toàn"
         subtitle={`${policy.rules.filter((rule) => rule.enabled).length}/${policy.rules.length} luật đang bật. Luật cứng thì chặn bay, luật cảnh báo thì bay có điều kiện.`}
         actions={
-          <Button icon="add" onClick={() => navigate(expertPaths.newRule)}>
+          <Button icon="add" onClick={() => dialog.open('sua', 'moi')}>
             Thêm luật
           </Button>
         }
@@ -69,31 +74,53 @@ export default function RulesPage() {
         </div>
       </ListFilters>
       {rows.length ? (
-        <FleetRows head={['Luật', 'Phạm vi', 'Loại', 'Tình trạng']}>
-          {rows.map((rule) => (
-            <FleetRow
-              key={rule.code}
-              to={expertPaths.rule(rule.code)}
-              icon={rule.kind === 'HARD' ? 'block' : 'warning'}
-              title={rule.name}
-              detail={`${rule.code} · ${conditionText(rule)}`}
-              brief={[ruleKindLabels[rule.kind], scopeText(rule, profiles, '')].filter(Boolean).join(' · ')}
-              field={scopeText(rule, profiles)}
-              fact={<RuleKindBadge kind={rule.kind} />}
-              status={<OnBadge on={rule.enabled} />}
-              statusNote={`Phiên bản v${rule.version}`}
-              menu={[
-                { label: 'Sửa luật', onClick: () => navigate(expertPaths.editRule(rule.code)) },
-                { label: 'Chạy thử', onClick: () => navigate(expertPaths.tryRule(rule.code)) },
-                {
-                  label: rule.enabled ? 'Tắt luật' : 'Bật luật',
-                  danger: rule.enabled,
-                  onClick: () => setToggling(rule),
-                },
-              ]}
-            />
-          ))}
-        </FleetRows>
+        <div className="operation-panel overflow-hidden bg-surface-container-lowest">
+          <DataTable
+            label="Danh sách luật an toàn"
+            rows={rows}
+            keyOf={(rule) => rule.code}
+            unit="luật"
+            resetKey={`${kind}-${state}-${search}`}
+            columns={[
+              {
+                label: 'Luật',
+                cell: (rule) => (
+                  <>
+                    <Link {...dialog.link('xem', rule.code)}>{rule.name}</Link>
+                    <small>{rule.code}</small>
+                  </>
+                ),
+              },
+              { label: 'Loại', cell: (rule) => <RuleKindBadge kind={rule.kind} /> },
+              { label: 'Vi phạm khi', cell: conditionText },
+              { label: 'Phạm vi', cell: (rule) => scopeText(rule, profiles) },
+              { label: 'Phiên bản', cell: (rule) => `v${rule.version}` },
+              {
+                label: 'Đang bật',
+                cell: (rule) => (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={rule.enabled}
+                    aria-label={`${rule.enabled ? 'Tắt' : 'Bật'} luật ${rule.code}`}
+                    className="settings-switch settings-switch--small"
+                    onClick={() => setToggling(rule)}
+                  />
+                ),
+              },
+              {
+                label: 'Thao tác',
+                cell: (rule) => (
+                  <RowActions
+                    name={rule.code}
+                    onEdit={() => dialog.open('sua', rule.code)}
+                    extra={{ label: 'Chạy thử', icon: 'science', onClick: () => dialog.open('thu', rule.code) }}
+                  />
+                ),
+              },
+            ]}
+          />
+        </div>
       ) : (
         <EmptyState icon="search_off" title="Không có luật nào khớp">
           <Button variant="outline" className="mt-2" onClick={clear}>
@@ -101,6 +128,9 @@ export default function RulesPage() {
           </Button>
         </EmptyState>
       )}
+      {viewed && <RuleDetailDialog rule={viewed} />}
+      {(edited || dialog.get('sua') === 'moi') && <RuleFormDialog key={dialog.get('sua')} rule={edited} />}
+      {tried && <RuleTrialDialog key={tried.code} rule={tried} />}
       {toggling && <ToggleRuleDialog rule={toggling} onClose={() => setToggling(null)} />}
     </>
   )

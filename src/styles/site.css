@@ -1669,24 +1669,24 @@
   line-height: 36px;
   overflow-wrap: anywhere;
 }
-.workspace .operation-panel {
+:is(.workspace, .ui-dialog) .operation-panel {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   box-shadow: none;
   min-width: 0;
 }
-.workspace .operation-panel > div:first-child {
+:is(.workspace, .ui-dialog) .operation-panel > div:first-child {
   border-color: var(--line);
   min-height: 52px;
 }
-.workspace .operation-panel h2 {
+:is(.workspace, .ui-dialog) .operation-panel h2 {
   font-size: 16px;
   font-weight: 600;
 }
-.workspace table {
+:is(.workspace, .ui-dialog) table {
   font-size: 14px;
 }
-.workspace th {
+:is(.workspace, .ui-dialog) th {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0;
@@ -1695,15 +1695,15 @@
   color: var(--muted);
   padding: 10px 16px;
 }
-.workspace td {
+:is(.workspace, .ui-dialog) td {
   padding: 12px 16px;
   border-color: var(--line);
   line-height: 1.5;
 }
-.workspace tbody tr {
+:is(.workspace, .ui-dialog) tbody tr {
   transition: background 0.15s;
 }
-.workspace tbody tr:hover {
+:is(.workspace, .ui-dialog) tbody tr:hover {
   background: #f8faf4;
 }
 .workspace input:not([type='checkbox']):not([type='radio']),
@@ -1949,7 +1949,7 @@
 :is(.workspace--customer, .workspace--staff) main {
   max-width: 1200px;
 }
-:is(.workspace--customer, .workspace--staff) .operation-panel > div:first-child:has(> h2) {
+:is(.workspace--customer, .workspace--staff, .ui-dialog) .operation-panel > div:first-child:has(> h2) {
   padding-inline: 20px;
 }
 .ticket-layout {
@@ -3043,7 +3043,7 @@
   .workspace-demo-note > span {
     font-size: 10px;
   }
-  .workspace .operation-panel > div:first-child {
+  :is(.workspace, .ui-dialog) .operation-panel > div:first-child {
     min-height: 60px;
   }
   .workspace-links {

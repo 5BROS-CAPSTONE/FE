@@ -5,6 +5,7 @@ import type {
   DssDecision,
   MissionTicket,
   MissionType,
+  OverrideCase,
   RequestsData,
   ReviewConclusion,
   TicketStatus,
@@ -199,6 +200,8 @@ export interface ReviewInput {
   conclusion: ReviewConclusion | null
   note: string
   rule: string
+  /** Bộ ngưỡng liên quan thêm khi nghi luật; nghi ngưỡng thì luôn là bộ đã dùng. */
+  threshold?: string
   proposal: string
 }
 
@@ -214,8 +217,11 @@ export function reviewOverride(data: RequestsData, actor: Actor, code: string, i
   item.review = {
     conclusion,
     note: requireText(input.note, 'Vui lòng nhập ghi chú rà soát'),
-    rule: conclusion === 'RULE_ISSUE' ? input.rule : '',
-    threshold: conclusion === 'THRESHOLD_ISSUE' ? item.threshold.code : '',
+    rule: suggest && item.rules.some((rule) => rule.code === input.rule) ? input.rule : '',
+    threshold:
+      conclusion === 'THRESHOLD_ISSUE' || (suggest && input.threshold === item.threshold.code)
+        ? item.threshold.code
+        : '',
     proposal: suggest ? requireText(input.proposal, 'Vui lòng nhập nội dung đề xuất') : '',
     actor: actor.name,
     at: actor.now,
@@ -237,6 +243,10 @@ function notifyReview(data: RequestsData, actor: Actor, code: string, staff: str
     read: false,
   })
 }
+
+/** Chính sách cần sửa trước: theo đúng kết luận nghi luật hay nghi ngưỡng. */
+export const proposalTarget = (review: NonNullable<OverrideCase['review']>) =>
+  review.conclusion === 'RULE_ISSUE' ? review.rule : review.threshold
 
 /** Đề xuất sửa luật hoặc ngưỡng mà Expert chưa trả lời. */
 export const openProposals = (data: RequestsData) =>

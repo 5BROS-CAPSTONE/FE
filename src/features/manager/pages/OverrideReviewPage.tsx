@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { Badge } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
@@ -54,9 +54,10 @@ function OverrideReview({ item }: { item: OverrideCase }) {
                 items={[
                   ['DSS khuyến nghị', `${dssLabels[item.recommended]} (điểm ${item.score})`],
                   ['Bộ ngưỡng đã dùng', `${item.threshold.code}, v${item.threshold.version}`],
-                  ['Quyết định', item.decided],
-                  ['Lý do', item.reason],
-                  ['Kết quả thực tế', item.outcome],
+                  ['Quyết định của Manager', item.decided],
+                  ['Lý do của Manager', item.reason],
+                  ['Kết quả bay', item.outcome],
+                  ['Nhãn thực tế', item.label ?? 'Chưa có nhãn'],
                 ]}
               />
             </div>
@@ -79,7 +80,7 @@ function OverrideReview({ item }: { item: OverrideCase }) {
                 {
                   label: 'Kết quả',
                   cell: (rule) => (
-                    <Badge tone={rule.passed ? 'success' : 'danger'}>{rule.passed ? 'Đạt' : 'Không đạt'}</Badge>
+                    <Badge tone={rule.passed ? 'success' : 'danger'}>{rule.passed ? 'Đạt' : 'Vi phạm'}</Badge>
                   ),
                 },
                 { label: 'Chi tiết', cell: (rule) => rule.detail },
@@ -110,13 +111,41 @@ function OverrideReview({ item }: { item: OverrideCase }) {
             <ReviewForm item={item} />
           )}
         </div>
-        <Panel title="Số liệu lúc đánh giá">
-          <div className="p-5">
-            <FactRows items={item.inputs} />
-          </div>
-        </Panel>
+        <aside className="space-y-5">
+          <Panel title="Số liệu lúc đánh giá">
+            <div className="p-5">
+              <FactRows items={item.inputs} />
+            </div>
+          </Panel>
+          <OtherCases current={item.code} />
+        </aside>
       </div>
     </>
+  )
+}
+
+/** Các trường hợp còn lại, để rà soát lần lượt mà không phải quay về danh sách. */
+function OtherCases({ current }: { current: string }) {
+  const { data } = useRequests()
+  const cases = data.overrides.filter((item) => !item.review && item.code !== current)
+  if (!cases.length) return null
+  return (
+    <Panel title="Chưa rà soát" aside={`${cases.length} trường hợp`}>
+      <ul className="divide-y divide-outline-variant">
+        {cases.map((item) => (
+          <li key={item.code}>
+            <Link to={staffPaths.override(item.code)} className="block px-5 py-3 hover:bg-surface-container-low">
+              <strong className="block font-semibold">
+                {item.code} · {formatDay(item.day)}
+              </strong>
+              <span className="block text-body-sm text-on-surface-variant">
+                {dssLabels[item.recommended]} → {item.decided}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   )
 }
 
@@ -148,13 +177,13 @@ function ProposalAnswer({ item, review }: { item: OverrideCase; review: NonNulla
         icon="edit"
         onClick={() =>
           navigate(
-            review.rule
+            review.conclusion === 'RULE_ISSUE'
               ? expertPaths.editRule(review.rule, item.code)
               : expertPaths.threshold(review.threshold, item.code),
           )
         }
       >
-        {review.rule ? `Sửa luật ${review.rule}` : `Sửa bộ ngưỡng ${review.threshold}`}
+        {review.conclusion === 'RULE_ISSUE' ? `Sửa luật ${review.rule}` : `Sửa bộ ngưỡng ${review.threshold}`}
       </Button>
       <Button variant="outline" onClick={() => setDeclining(true)}>
         Không cần sửa
@@ -239,21 +268,31 @@ function ReviewForm({ item }: { item: OverrideCase }) {
         </Field>
         {needsProposal(input.conclusion) && (
           <>
-            {input.conclusion === 'RULE_ISSUE' ? (
-              <Field label="Luật liên quan" htmlFor="review-rule" required>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Luật liên quan" htmlFor="review-rule" required={input.conclusion === 'RULE_ISSUE'}>
                 <Select
                   id="review-rule"
                   value={input.rule}
-                  placeholder="Chọn luật"
+                  placeholder={input.conclusion === 'RULE_ISSUE' ? 'Chọn luật' : 'Không có'}
                   options={item.rules.map((rule) => ({ value: rule.code, label: `${rule.code} · ${rule.name}` }))}
                   onChange={(rule) => change({ rule })}
                 />
               </Field>
-            ) : (
-              <p className="text-body-md">
-                Bộ ngưỡng liên quan: <strong className="font-semibold">{item.threshold.code}</strong>
-              </p>
-            )}
+              <Field
+                label="Bộ ngưỡng liên quan"
+                htmlFor="review-threshold"
+                required={input.conclusion === 'THRESHOLD_ISSUE'}
+              >
+                <Select
+                  id="review-threshold"
+                  value={input.conclusion === 'THRESHOLD_ISSUE' ? item.threshold.code : (input.threshold ?? '')}
+                  disabled={input.conclusion === 'THRESHOLD_ISSUE'}
+                  placeholder="Không có"
+                  options={[{ value: item.threshold.code, label: `${item.threshold.code} v${item.threshold.version}` }]}
+                  onChange={(threshold) => change({ threshold })}
+                />
+              </Field>
+            </div>
             <Field label="Đề xuất chỉnh" htmlFor="review-proposal" required>
               <textarea
                 id="review-proposal"

@@ -79,6 +79,8 @@ export interface SafetyPolicy {
 /** Số liệu đầu vào đã chụp lại lúc đánh giá một chuyến bay. */
 export interface AssessmentSnapshot {
   code: string
+  /** Mã nhiệm vụ được đánh giá. */
+  mission: string
   at: string
   type: MissionType
   profileId: string

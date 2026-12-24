@@ -14,12 +14,28 @@ interface ModalProps {
   title: string
   description?: ReactNode
   tone?: Tone
+  /** Biểu tượng riêng thay cho biểu tượng của tone. */
+  icon?: string
+  /** Hộp rộng cho biểu mẫu hoặc bảng. */
+  wide?: boolean
+  /** Bấm ra ngoài không đóng, để không mất nội dung đang nhập. */
+  keepOpen?: boolean
   onClose: () => void
   children?: ReactNode
   footer: ReactNode
 }
 
-export default function Modal({ title, description, tone = 'warning', onClose, children, footer }: ModalProps) {
+export default function Modal({
+  title,
+  description,
+  tone = 'warning',
+  icon,
+  wide,
+  keepOpen,
+  onClose,
+  children,
+  footer,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const descriptionId = useId()
@@ -42,7 +58,7 @@ export default function Modal({ title, description, tone = 'warning', onClose, c
   return createPortal(
     <dialog
       ref={dialogRef}
-      className={`ui-dialog ui-dialog--${tone}`}
+      className={`ui-dialog ui-dialog--${tone} ${wide ? 'ui-dialog--wide' : ''}`}
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
@@ -63,7 +79,7 @@ export default function Modal({ title, description, tone = 'warning', onClose, c
         items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
       }}
       onMouseDown={(event) => {
-        if (event.target !== event.currentTarget) return
+        if (keepOpen || event.target !== event.currentTarget) return
         const box = event.currentTarget.getBoundingClientRect()
         if (
           event.clientX < box.left ||
@@ -80,7 +96,7 @@ export default function Modal({ title, description, tone = 'warning', onClose, c
         </button>
         <div className="ui-dialog-header">
           <div className={`ui-dialog-tone ${style.box}`}>
-            <Icon name={style.icon} size={28} />
+            <Icon name={icon ?? style.icon} size={28} />
           </div>
           <div className="min-w-0 flex-1">
             <h2 id={titleId}>{title}</h2>

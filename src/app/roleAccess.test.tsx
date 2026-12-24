@@ -75,19 +75,10 @@ describe('trong cổng nhân viên, role khác nhau không vào màn của nhau'
   // Nguồn đối chiếu: roles và permission trong portals/staff/navigation.ts và mocks/rolePermissions.ts.
   const allowed: Record<string, AppRole[]> = {
     ...Object.fromEntries(
-      [
-        'nhiem-vu',
-        'nhiem-vu/S8-030',
-        'luat-an-toan',
-        'luat-an-toan/moi',
-        'luat-an-toan/HR-WIND-01',
-        'luat-an-toan/HR-WIND-01/sua',
-        'luat-an-toan/HR-WIND-01/chay-thu',
-        'bo-nguong',
-        'bo-nguong/moi',
-        'bo-nguong/TH-SPRAY',
-        'bay-co-dieu-kien',
-      ].map((path) => [`/staff/${path}`, ['EXPERT'] as AppRole[]]),
+      ['nhiem-vu', 'nhiem-vu/S8-030', 'luat-an-toan', 'bo-nguong', 'bay-co-dieu-kien'].map((path) => [
+        `/staff/${path}`,
+        ['EXPERT'] as AppRole[],
+      ]),
     ),
     '/staff/chuyen-bay': ['OPERATOR'],
     '/staff/chuyen-bay/S8-027/1': ['OPERATOR'],

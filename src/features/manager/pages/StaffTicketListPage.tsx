@@ -11,19 +11,10 @@ import { formatMoment } from '@/features/requests/dates'
 import { fieldActionLabels, ticketStatusLabels, ticketStatuses } from '@/features/requests/labels'
 import { useRequests } from '@/features/requests/requestsContext'
 import type { TicketKind } from '@/features/requests/ticketItems'
-import type { TicketStatus } from '@/features/requests/types'
 import { staffPaths } from '../paths'
-import { staffGroupLabels, staffItems, type StaffGroup, type StaffItem } from '../staffItems'
+import { staffGroupLabels, staffItems, ticketStages as stages, type StaffGroup, type StaffItem } from '../staffItems'
 
 const groups = Object.keys(staffGroupLabels) as (StaffGroup | 'all')[]
-
-/** Bốn thẻ lọc của phiếu nhiệm vụ, chia theo chặng xử lý. */
-const stages: { value: string; label: string; statuses: TicketStatus[] }[] = [
-  { value: '', label: 'Tất cả phiếu', statuses: ticketStatuses },
-  { value: 'xem-xet', label: 'Cần xem xét', statuses: ['SUBMITTED', 'UNDER_REVIEW'] },
-  { value: 'xu-ly', label: 'Đang xử lý', statuses: ['IN_PROGRESS', 'NEEDS_INFO', 'RE_OPEN'] },
-  { value: 'cho-xac-nhan', label: 'Chờ xác nhận kết quả', statuses: ['RESOLVED'] },
-]
 
 const title: Column<StaffItem> = {
   label: 'Phiếu yêu cầu',

@@ -349,6 +349,8 @@ export interface OverrideCase {
   decided: string
   reason: string
   outcome: string
+  /** Nhãn sau chuyến bay; chưa có thì bỏ trống. */
+  label?: 'Nên bay' | 'Không nên bay'
   score: string
   /** Bộ ngưỡng đã dùng lúc đánh giá. */
   threshold: { code: string; version: number }
