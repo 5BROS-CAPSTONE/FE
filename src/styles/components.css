@@ -132,6 +132,60 @@
   height: 8px;
   accent-color: var(--forest);
 }
+/* Ô vuông chứa biểu tượng, ở thẻ số liệu và đầu dòng danh sách. */
+.ui-icon-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--forest);
+}
+.ui-icon-tile--small {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+/* Ô đã sửa khác với bản đang lưu. */
+.ui-field--changed input {
+  border-color: var(--forest);
+  background: var(--surface-subtle);
+  font-weight: 600;
+}
+/* Các lựa chọn dạng ô, chọn được nhiều. */
+.choice-tiles {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .choice-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.choice-tiles > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.choice-tiles > label:has(:checked) {
+  border-color: var(--forest);
+  background: var(--lime);
+}
+.choice-tiles > label:has(:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.choice-tiles input {
+  accent-color: var(--forest);
+}
 /* Thang điểm 0–1 chia ba đoạn: không bay, có điều kiện, bay. */
 .score-scale {
   display: flex;

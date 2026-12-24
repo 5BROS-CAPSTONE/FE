@@ -1,4 +1,5 @@
 import { formatDay } from '@/features/requests/dates'
+import type { AppNotification } from '@/features/requests/types'
 import type { NextStep } from '@/features/requests/nextStep'
 import { currentSoh, freeSlots, isSohExpired, openTicket, type FleetData } from './fleetRules'
 import { fleetPaths } from './paths'
@@ -7,6 +8,8 @@ export interface TechnicianItem {
   code: string
   title: string
   icon: string
+  /** Lúc drone ngừng bay được; bỏ trống khi không có thời điểm chính xác. */
+  at?: string
   step: NextStep
 }
 
@@ -27,6 +30,7 @@ export function technicianItems(data: FleetData, now: Date): TechnicianItem[] {
       return {
         code: drone.serial,
         title: drone.name,
+        at: drone.history.find((item) => item.to === 'unavailable')?.at,
         icon: ticket ? 'build' : missing ? 'battery_alert' : 'flight',
         step: ticket
           ? act(
@@ -55,3 +59,16 @@ export function technicianItems(data: FleetData, now: Date): TechnicianItem[] {
     }))
   return [...grounded, ...old]
 }
+
+/** Việc đang chờ đưa lên chuông; còn chờ thì còn báo, làm xong tự hết. */
+export const technicianNotifications = (data: FleetData, now: Date): AppNotification[] =>
+  technicianItems(data, now).map(({ title, at = '', step }) => ({
+    id: `KT-${title}`,
+    customerId: '',
+    kind: 'fleet',
+    code: title,
+    text: step.title,
+    at,
+    read: false,
+    to: step.to,
+  }))

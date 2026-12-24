@@ -13,7 +13,7 @@ vi.mock('@/motion/PageTransition', () => ({
 }))
 
 const Router = () => useRoutes([staffRoute])
-const open = (route: string, role: 'TECHNICIAN' | 'MANAGER' = 'TECHNICIAN') => {
+const open = (route: string, role: 'TECHNICIAN' | 'MANAGER' | 'EXPERT' = 'TECHNICIAN') => {
   cleanup()
   const user = demoAccounts.find((item) => item.roles.includes(role))!
   render(
@@ -92,12 +92,24 @@ it('sửa UAV Profile thành phiên bản mới và xem lại được bản cũ
   const wind = screen.getByLabelText(/gió/i)
   await user.clear(wind)
   await user.type(wind, '7')
+  expect(text()).toContain('Đã thay đổi: 6 → 7 m/s')
   await click(user, 'Lưu thành phiên bản mới')
   expect(dialog().getByText('7 m/s')).toBeTruthy()
   expect(screen.getByRole('dialog').textContent).toContain('Đánh giá bị ảnh hưởng')
   await confirm(user, 'Xác nhận lưu')
   await click(user, 'Xem phiên bản v2')
   expect(screen.getByRole('dialog').textContent).toContain('Khác phiên bản hiện hành: 7 m/s')
+})
+
+it('nút xem ở danh sách UAV Profile mở popup thông số, từ đó sang được trang chi tiết', async () => {
+  const user = open('/staff/uav-profiles')
+  await click(user, 'Xem chi tiết Agras T30')
+  const popup = screen.getByRole('dialog').textContent
+  expect(popup).toContain('Thông số Agras T30 – phiên bản v1')
+  expect(popup).toContain('66.5 kg')
+  expect(popup).not.toContain('Khác phiên bản hiện hành')
+  await confirm(user, 'Mở trang chi tiết')
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Agras T30')
 })
 
 it('không ngưng được profile còn drone, và chỉ rõ là drone nào', async () => {
@@ -248,4 +260,28 @@ it('sửa drone phải xác nhận thay đổi, không đổi gì thì không l�
   expect(screen.getByRole('dialog').textContent).toContain('T20P(1) → T20P(1A)')
   await confirm(user, 'Xác nhận lưu')
   expect(screen.getByRole('heading', { name: 'T20P(1A)' })).toBeTruthy()
+})
+
+it('chuông báo việc đang chờ Kỹ thuật viên và mở đúng chỗ xử lý, Manager không thấy việc này', async () => {
+  const user = open('/staff/uav-profiles')
+  await click(user, /^Thông báo, \d+ chưa đọc$/)
+  const panel = within(screen.getByRole('region', { name: 'Danh sách thông báo' }))
+  await user.click(panel.getByRole('button', { name: /T30\(1\).*Thiếu 1 pin/ }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('T30(1)')
+  expect(screen.getByRole('tab', { name: /Bộ pin/ }).getAttribute('aria-selected')).toBe('true')
+  const manager = open('/staff', 'MANAGER')
+  await click(manager, /^Thông báo/)
+  expect(screen.getByRole('region', { name: 'Danh sách thông báo' }).textContent).not.toContain('Thiếu 1 pin')
+})
+
+it('Expert cũng tạo, sửa, ngưng được UAV Profile; Manager chỉ xem', async () => {
+  const user = open('/staff/uav-profiles', 'EXPERT')
+  expect(screen.getByRole('button', { name: /Tạo UAV Profile/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Chỉnh sửa Agras T50' })).toBeTruthy()
+  await click(user, 'Ngưng sử dụng Agras T50')
+  await confirm(user, 'Xác nhận ngưng')
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa Agras T50' })).toBeNull()
+  open('/staff/uav-profiles', 'MANAGER')
+  expect(screen.getByRole('button', { name: 'Xem chi tiết Agras T20P' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Tạo UAV Profile|(Chỉnh sửa|Ngưng sử dụng) Agras/ })).toBeNull()
 })

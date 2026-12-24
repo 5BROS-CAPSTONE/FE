@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Icon from '@/components/ui/Icon'
 import { inputClass } from '@/components/ui/inputClass'
 
 interface ListFiltersProps<T extends string> {
@@ -40,14 +41,17 @@ export default function ListFilters<T extends string>({
         </div>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <input
-          type="search"
-          aria-label={placeholder}
-          placeholder={placeholder}
-          className={`${inputClass()} sm:min-w-48 sm:flex-1`}
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-        />
+        <div className="relative sm:min-w-48 sm:flex-1">
+          <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-secondary" />
+          <input
+            type="search"
+            aria-label={placeholder}
+            placeholder={placeholder}
+            className={`${inputClass()} pl-10`}
+            value={search}
+            onChange={(event) => onSearch(event.target.value)}
+          />
+        </div>
         {children}
       </div>
     </div>

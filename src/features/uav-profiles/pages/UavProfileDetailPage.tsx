@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
+import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import { activeDrones } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -44,7 +45,7 @@ export default function UavProfileDetailPage() {
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <Panel title="Thông số hiện hành">
+          <Panel title="Thông số hiện hành" icon="tune" aside={`Phiên bản v${profile.version}`}>
             <div className="p-5">
               <SpecFacts specs={profile} />
             </div>
@@ -52,18 +53,21 @@ export default function UavProfileDetailPage() {
           <ProfileVersions profile={profile} />
         </div>
         <div className="space-y-5">
-          <Panel title="Drone đang dùng" aside={`${using.length} drone`}>
+          <Panel title="Drone đang dùng" icon="flight_takeoff" aside={`${using.length} drone`}>
             <ul className="divide-y divide-outline-variant">
               {using.map((drone) => (
-                <li key={drone.id} className="px-5 py-3 text-body-md">
-                  {can('drone:read') ? (
-                    <Link to={fleetPaths.drone(drone.id)} className="font-medium text-primary underline">
-                      {drone.name}
-                    </Link>
-                  ) : (
-                    drone.name
-                  )}
-                  <small className="block text-body-sm text-on-surface-variant">{drone.serial}</small>
+                <li key={drone.id} className="flex items-center justify-between gap-3 px-5 py-3 text-body-md">
+                  <div className="min-w-0">
+                    {can('drone:read') ? (
+                      <Link to={fleetPaths.drone(drone.id)} className="font-medium text-primary underline">
+                        {drone.name}
+                      </Link>
+                    ) : (
+                      drone.name
+                    )}
+                    <small className="block text-body-sm text-on-surface-variant">{drone.serial}</small>
+                  </div>
+                  <DroneBadge drone={drone} />
                 </li>
               ))}
               {!using.length && <li className="p-5 text-body-sm text-on-surface-variant">Chưa có drone nào.</li>}

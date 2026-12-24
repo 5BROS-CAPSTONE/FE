@@ -146,24 +146,28 @@ export function validate(values: FormValues, takenModels: string[]): ProfileErro
 }
 
 /** Bốn nhóm thông số dạng số, dùng cho cả trang chi tiết lẫn hộp xem phiên bản cũ. */
-export const specGroups: { title: string; hint: string; keys: NumericKey[] }[] = [
+export const specGroups: { title: string; icon: string; hint: string; keys: NumericKey[] }[] = [
   {
     title: 'Khối lượng',
+    icon: 'scale',
     hint: 'Khối lượng rỗng, tải trọng và ngưỡng an toàn MTOW',
     keys: ['emptyWeightKg', 'maxPayloadKg', 'mtowKg'],
   },
   {
     title: 'Pin',
+    icon: 'battery_charging_full',
     hint: 'Dung lượng, năng lượng và số pin lắp trên drone',
     keys: ['batteryCapacityAh', 'batteryEnergyWh', 'batteriesPerDrone'],
   },
   {
     title: 'Giới hạn môi trường',
+    icon: 'air',
     hint: 'Điều kiện thời tiết còn cho phép cất cánh an toàn',
     keys: ['maxWindMs', 'minTempC', 'maxTempC'],
   },
   {
     title: 'Hiệu năng',
+    icon: 'speed',
     hint: 'Tốc độ và thời gian bay theo công bố của hãng',
     keys: ['maxSpeedMs', 'maxFlightTimeMin'],
   },

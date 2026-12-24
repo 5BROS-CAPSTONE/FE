@@ -111,6 +111,8 @@ interface RowActionsProps {
   name: string
   /** Bỏ trống khi bấm tên dòng đã mở được chi tiết. */
   view?: string
+  /** Xem nhanh bằng hộp thoại thay vì mở trang chi tiết. */
+  onView?: () => void
   onEdit?: () => void
   onRetire?: () => void
   /** Một thao tác riêng của danh sách. */
@@ -119,13 +121,24 @@ interface RowActionsProps {
 }
 
 /** Cột Thao tác giống nhau ở mọi danh sách: xem, sửa, ngưng hoặc menu ⋮. */
-export function RowActions({ name, view, onEdit, onRetire, extra, menu }: RowActionsProps) {
+export function RowActions({ name, view, onView, onEdit, onRetire, extra, menu }: RowActionsProps) {
   return (
     <span className="row-actions">
       {view && (
         <Link to={view} className="ui-icon-button" title="Xem chi tiết" aria-label={`Xem chi tiết ${name}`}>
           <Icon name="visibility" size={18} />
         </Link>
+      )}
+      {onView && (
+        <button
+          type="button"
+          className="ui-icon-button"
+          title="Xem chi tiết"
+          aria-label={`Xem chi tiết ${name}`}
+          onClick={onView}
+        >
+          <Icon name="visibility" size={18} />
+        </button>
       )}
       {onEdit && (
         <button

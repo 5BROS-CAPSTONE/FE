@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Icon from '@/components/ui/Icon'
 import { capabilityLabels } from '@/features/fleet/labels'
 import { Facts } from '@/features/requests/components/TicketParts'
 import { formatDay } from '@/features/requests/dates'
@@ -24,15 +25,25 @@ export default function SpecFacts({ specs, current }: { specs: ProfileSpecs; cur
       ),
     ]
   }
-  const groups: [string, [string, ReactNode][]][] = [
-    ['Định danh', [row('Hãng sản xuất', (value) => value.manufacturer), row('Tên model', (value) => value.model)]],
-    ...specGroups.map((group): [string, [string, ReactNode][]] => [
+  const groups: [string, string, [string, ReactNode][]][] = [
+    [
+      'Định danh',
+      'badge',
+      [row('Hãng sản xuất', (value) => value.manufacturer), row('Tên model', (value) => value.model)],
+    ],
+    ...specGroups.map((group): [string, string, [string, ReactNode][]] => [
       group.title,
+      group.icon,
       group.keys.map((key) => row(numericFields[key].label, (value) => specText(value, key))),
     ]),
-    ['Năng lực', [row('Làm được', (value) => value.capabilities.map((item) => capabilityLabels[item]).join(', '))]],
+    [
+      'Năng lực',
+      'verified',
+      [row('Làm được', (value) => value.capabilities.map((item) => capabilityLabels[item]).join(', '))],
+    ],
     [
       'Nguồn thông số',
+      'link',
       [
         row(
           'Link nguồn thông số',
@@ -48,10 +59,11 @@ export default function SpecFacts({ specs, current }: { specs: ProfileSpecs; cur
     ],
   ]
   return (
-    <div className="space-y-6">
-      {groups.map(([title, items], index) => (
-        <section key={title}>
-          <h3 className="mb-3 font-semibold">
+    <div className="space-y-3">
+      {groups.map(([title, icon, items], index) => (
+        <section key={title} className="rounded-lg bg-surface-container-low p-4">
+          <h3 className="mb-3 flex items-center gap-2 font-semibold">
+            <Icon name={icon} className="text-primary" />
             {index + 1}. {title}
           </h3>
           <Facts columns={3} items={items} />

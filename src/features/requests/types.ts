@@ -303,7 +303,9 @@ export interface AppNotification {
   staff?: string
   /** Số chuyến bay cần mở, bỏ trống thì mở phiếu. */
   log?: number
-  kind: 'mission' | 'field' | 'override'
+  kind: 'mission' | 'field' | 'override' | 'fleet'
+  /** Màn cần mở, dùng cho việc của Kỹ thuật viên. */
+  to?: string
   code: string
   text: string
   at: string

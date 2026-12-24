@@ -37,13 +37,15 @@ export const rolePermissions: Record<BackendRole, Permission[]> = {
   ],
   EXPERT: [
     'uav-profile:read',
+    'uav-profile:create',
+    'uav-profile:update',
     'mission-type:read',
     'mission-type:update-capabilities',
     'operating-config:read',
     'operating-config:update',
   ],
   OPERATOR: ['operating-config:read'],
-  // Theo BPMN S1.1, UAV Profile do Kỹ thuật viên quản lý. BE còn đang cấp quyền này cho EXPERT.
+  // Nhóm chốt 24/12/2026: Expert và Kỹ thuật viên cùng quản lý UAV Profile; drone chỉ Kỹ thuật viên.
   TECHNICIAN: [
     'uav-profile:read',
     'uav-profile:create',
