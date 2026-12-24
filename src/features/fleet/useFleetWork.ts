@@ -20,7 +20,7 @@ export function useFleetWork() {
   const live = (drone: Drone): Drone =>
     flying.includes(drone.id) && drone.status !== 'retired' ? { ...drone, status: 'in-mission' } : drone
 
-  /** Trả câu lỗi, hoặc null khi xong. `impact` sửa lịch bay hoặc trạm sau khi đội drone đã lưu. */
+  /** Trả câu lỗi, hoặc null khi xong. `impact` sửa lịch bay sau khi đội drone đã lưu. */
   const act = <T>(
     action: (draft: FleetData, actor: FleetActor) => T,
     success: string,

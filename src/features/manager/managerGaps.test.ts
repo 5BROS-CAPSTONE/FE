@@ -9,7 +9,6 @@ import { managerMissionStep } from './managerSteps'
 import { assignMission, commentMission } from './missionRules'
 import { canDecideConditional, draftFor, isStale, startProblem } from './planning'
 import { missionSummary } from './reports'
-import { deactivateStation, saveStation, stationInput } from './stationRules'
 
 const now = new Date('2026-12-23T02:00:00.000Z')
 const me = 'Trần Minh Quân'
@@ -79,22 +78,6 @@ describe('thay đổi làm kế hoạch phải xem lại', () => {
     expect(isStale(ticket, log)).toBe(true)
     expect(canDecideConditional(ticket, log, me)).toBe(false)
     expect(managerMissionStep(ticket, me).badge).toBe('Cần cập nhật')
-  })
-
-  it('đổi bán kính hoặc ngưng trạm thì chuyến dùng trạm đó cần cập nhật, đổi tên thì không', () => {
-    for (const change of ['name', 'radius', 'stop'] as const) {
-      const data = seed()
-      const ticket = mission(data, 'S8-016')
-      const log = Object.assign(ticket.logs[0], { mode: 'FROM_STATION', stationId: 'ST-002' })
-      const station = data.stations.find((item) => item.id === 'ST-002')!
-      if (change === 'stop') deactivateStation(data, actor, station.id, 'Mất điện')
-      else
-        saveStation(data, actor, station.id, {
-          ...stationInput(station),
-          ...(change === 'name' ? { name: 'Trạm mới' } : { radiusKm: '3' }),
-        })
-      expect(isStale(ticket, log)).toBe(change !== 'name')
-    }
   })
 
   it('cánh đồng đã ngưng thì không lập kế hoạch được', () => {

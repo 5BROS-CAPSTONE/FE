@@ -1,5 +1,5 @@
 import { vnDate } from '@/features/requests/dates'
-import { flightLog, moreMissions, seedOverrides, seedStaffNotifications, seedStations } from './manager'
+import { flightLog, moreMissions, seedOverrides, seedStaffNotifications } from './manager'
 import { seedPolicy } from './policy'
 import { experts, managers, operators } from './staff'
 import type { Point } from '@/features/operations/geometry'
@@ -391,7 +391,7 @@ export function seedRequests(
           end: '08:15',
           droneId: 'd-t20p-1',
           status: 'COMPLETED',
-          landed: { stationId: null, place: 'Lối vào cánh đồng', at: time('12-13', '08:12'), receivedAt: null },
+          landed: { place: 'Lối vào cánh đồng', at: time('12-13', '08:12') },
         }),
       ],
       updatedAt: time('12-13', '15:30'),
@@ -434,28 +434,6 @@ export function seedRequests(
       { id: otherCustomerId, name: otherCustomer, phone: '0900 000 412' },
       cooperative,
     ],
-    stations: seedStations(manager),
-    droneStations: {
-      'd-t20p-1': 'ST-001',
-      'd-t20p-2': 'ST-002',
-      'd-t20p-3': 'ST-001',
-      'd-t25-1': 'ST-001',
-      'd-t25-2': 'ST-002',
-      'd-t30-1': null,
-    },
-    droneMoves: [
-      ['d-t25-2', 'ST-002'],
-      ['d-t20p-2', 'ST-002'],
-      ['d-t25-1', 'ST-001'],
-      ['d-t20p-3', 'ST-001'],
-      ['d-t20p-1', 'ST-001'],
-    ].map(([droneId, to]) => ({
-      droneId,
-      to,
-      from: null,
-      at: time(to === 'ST-001' ? '11-02' : '11-06', '08:30'),
-      actor: otherManager,
-    })),
     overrides: seedOverrides(),
     policy: seedPolicy(expert),
     fields,

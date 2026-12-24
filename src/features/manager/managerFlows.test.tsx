@@ -70,12 +70,12 @@ describe('khách và Manager dùng chung phiếu', () => {
     await user.type(title, 'Ngưng theo cuộc gọi')
     await user.type(screen.getByLabelText(/Lý do ngưng/), 'Đã bán đất')
     await click(user, 'Lưu nháp')
-    const saved = localStorage.getItem('smartdronehub-requests-v3:demo')!
+    const saved = localStorage.getItem('smartdronehub-requests-v4:demo')!
 
     open('/customer/phieu-canh-dong', 'CUSTOMER')
     expect(document.body.textContent).not.toContain('Ngưng theo cuộc gọi')
 
-    localStorage.setItem('smartdronehub-requests-v3:demo', saved)
+    localStorage.setItem('smartdronehub-requests-v4:demo', saved)
     const again = open('/staff/phieu-canh-dong')
     await again.click(screen.getByRole('link', { name: /Ngưng theo cuộc gọi/ }))
     await click(again, /^Gửi phiếu/)
@@ -125,8 +125,6 @@ it.each([
   ['/staff/log-bay', 'Log bay'],
   ['/staff/khu-vuc-canh-tac', 'Cánh đồng'],
   ['/staff/khu-vuc-canh-tac/CD-001/sua', 'Sửa Cánh đồng số 3'],
-  ['/staff/tram-drone', 'Trạm drone'],
-  ['/staff/tram-drone/moi', 'Thêm trạm'],
   ['/staff/bao-cao', 'Báo cáo vận hành'],
   ['/staff/quyet-dinh-dss', 'Quyết định DSS'],
   ['/staff/ra-soat-override', 'Rà soát override'],

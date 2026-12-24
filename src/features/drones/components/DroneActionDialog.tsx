@@ -14,7 +14,7 @@ import {
   reopenProblem,
   retireDrone,
 } from '@/features/fleet/fleetRules'
-import { leaveStation, plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
+import { plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
 import { unavailableLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -46,7 +46,7 @@ export default function DroneActionDialog({ drone, action, onClose }: DroneActio
         Drone đang bay{flight && ` nhiệm vụ ${flight.ticket.code}, chuyến ${flight.log.number}`}.{' '}
         {action === 'maintenance'
           ? 'Chỉ bắt đầu bảo trì sau khi chuyến bay kết thúc.'
-          : 'Chỉ chuyển sang Không khả dụng hoặc ngưng sử dụng sau khi chuyến bay kết thúc. Trạm gốc cũng chỉ gán, gỡ hoặc chuyển được sau khi lần bay kết thúc.'}
+          : 'Chỉ chuyển sang Không khả dụng hoặc ngưng sử dụng sau khi chuyến bay kết thúc.'}
       </BlockedDialog>
     )
   }
@@ -146,7 +146,6 @@ function ReopenDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
 function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>) {
   const { fleet, requests, act } = useFleetWork()
   const batteries = attachedTo(fleet, drone.id)
-  const station = requests.stations.find((item) => item.id === requests.droneStations[drone.id])
   return (
     <ActionDialog
       title={`Ngưng sử dụng ${drone.name}?`}
@@ -158,10 +157,7 @@ function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
         act(
           (draft, actor) => retireDrone(draft, actor, drone.id),
           `Đã ngưng sử dụng ${drone.name}.`,
-          (draft, actor) => {
-            releaseFlights(draft, actor, drone.id, `${drone.name} đã ngưng sử dụng.`)
-            leaveStation(draft, actor, drone)
-          },
+          (draft, actor) => releaseFlights(draft, actor, drone.id, `${drone.name} đã ngưng sử dụng.`),
         )
       }
     >
@@ -171,7 +167,6 @@ function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
             'Pin được tháo khỏi drone',
             batteries.length ? `${batteries.map((battery) => battery.code).join(', ')} → Chưa gán` : 'Không có pin',
           ],
-          ['Gỡ khỏi trạm gốc', station ? `${station.name} · ${station.id}` : 'Chưa gán trạm'],
         ]}
       />
       <FlightImpact flights={plannedFlights(requests, [drone.id])} release showEmpty />

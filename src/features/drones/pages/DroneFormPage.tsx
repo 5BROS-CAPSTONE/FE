@@ -13,7 +13,6 @@ import { plannedFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import ActionDialog from '@/features/manager/components/ActionDialog'
-import { dronesAt, moveDrone } from '@/features/manager/stationRules'
 import { FactRows } from '@/features/requests/components/TicketParts'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import type { Drone } from '@/types'
@@ -42,7 +41,6 @@ function DroneForm({ drone }: { drone?: Drone }) {
     serial: drone?.serial ?? '',
     profileId: drone?.profileId ?? '',
   })
-  const [stationId, setStationId] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [problem, setProblem] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -52,10 +50,6 @@ function DroneForm({ drone }: { drone?: Drone }) {
   const before = drone && getProfile(drone.profileId)
   const profileChanged = !!drone && form.profileId !== drone.profileId
   const hasBatteries = !!drone && attachedTo(fleet, drone.id).length > 0
-  const home = drone && requests.stations.find((station) => station.id === requests.droneStations[drone.id])
-  const open = requests.stations.filter(
-    (station) => station.active && dronesAt(requests, station.id).length < station.capacity,
-  )
   const errors = {
     name: form.name.trim() ? '' : 'Vui lòng nhập tên drone',
     serial: !form.serial.trim()
@@ -89,9 +83,7 @@ function DroneForm({ drone }: { drone?: Drone }) {
       : act(
           (draft, actor) => createDrone(draft, actor, form),
           `Đã thêm ${form.name.trim()}. Gắn pin rồi mở lại để bay.`,
-          (draft, actor, id) => {
-            if (stationId) moveDrone(draft, actor, { id, name: form.name.trim() }, stationId)
-          },
+          undefined,
           (id) => navigate(fleetPaths.drone(id, 'pin')),
         )
   const save = () => {
@@ -179,33 +171,6 @@ function DroneForm({ drone }: { drone?: Drone }) {
                 options={active.map((item) => ({ value: item.id, label: profileLabel(item) }))}
               />
             </Field>
-            {drone ? (
-              <Field label="Trạm gốc" htmlFor="drone-station" hint="Manager gán, gỡ, chuyển trạm ở mục Trạm drone">
-                <input
-                  id="drone-station"
-                  className={inputClass()}
-                  disabled
-                  value={home ? `${home.name} · ${home.id}` : 'Chưa gán trạm'}
-                />
-              </Field>
-            ) : (
-              <Field
-                label="Trạm gốc"
-                htmlFor="drone-station"
-                hint="Không bắt buộc. Chỉ hiện trạm đang hoạt động còn chỗ. Manager gán, gỡ hoặc chuyển trạm sau ở mục Trạm drone."
-              >
-                <Select
-                  id="drone-station"
-                  value={stationId}
-                  placeholder="Chưa gán trạm"
-                  onChange={setStationId}
-                  options={open.map((station) => ({
-                    value: station.id,
-                    label: `${station.name} (còn ${station.capacity - dronesAt(requests, station.id).length}/${station.capacity} chỗ)`,
-                  }))}
-                />
-              </Field>
-            )}
           </div>
         </Panel>
         <aside className="space-y-5 lg:sticky lg:top-24">

@@ -15,7 +15,7 @@ import {
   missionArea,
   sampleAssessment,
   slotText,
-  startModeLabels,
+  startPlace,
   takeoffLabel,
 } from '@/features/manager/planning'
 import { ConfirmDialog, FactRows, Facts, ReasonDialog } from '@/features/requests/components/TicketParts'
@@ -121,7 +121,7 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                   <Facts
                     items={[
                       ['Cất cánh lúc', log.takeoffAt && formatMoment(log.takeoffAt)],
-                      ['Hạ cánh dự kiến', `${log.end} tại ${landingLabel(data, log)}`],
+                      ['Hạ cánh dự kiến', `${log.end} tại ${landingLabel(log)}`],
                     ]}
                   />
                   <div className="flex flex-wrap gap-3">
@@ -140,7 +140,7 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                   type={ticket.terms.type}
                   areaHa={missionArea(data, ticket)}
                   drone={drone}
-                  places={landingChoices(data)}
+                  places={landingChoices}
                   onSave={(input) =>
                     act(
                       (draft, actor) => finishFlight(draft, actor, ticket.code, log.number, drone, input),
@@ -191,12 +191,6 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                     items={[
                       ['Nơi hạ cánh', landed.place],
                       ['Hạ cánh lúc', formatMoment(landed.at)],
-                      ...(landed.stationId
-                        ? ([['Trạm nhận drone', landed.receivedAt ? 'Đã nhận' : 'Chờ Manager xác nhận']] as [
-                            string,
-                            string,
-                          ][])
-                        : []),
                     ]}
                   />
                 )
@@ -224,9 +218,9 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
               items={[
                 ['Ngày bay', formatDay(log.date)],
                 ['Giờ bay', `${log.start}–${log.end}`],
-                ['Xuất phát', startModeLabels[log.mode]],
-                ['Cất cánh', takeoffLabel(data, log)],
-                ['Hạ cánh', landingLabel(data, log)],
+                ['Xuất phát', startPlace],
+                ['Cất cánh', takeoffLabel(log)],
+                ['Hạ cánh', landingLabel(log)],
                 ['Drone', `${drone.name} · ${drone.model}`],
                 ['Pin', drone.batteries.join(', ')],
                 ['Đánh giá lúc lập', sampleAssessment({ ...log, conditional: null })],

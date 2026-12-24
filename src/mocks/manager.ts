@@ -8,10 +8,9 @@ import type {
   MissionTicket,
   MissionType,
   OverrideCase,
-  Station,
   TicketStatus,
 } from '@/features/requests/types'
-import { managers, operators as sampleOperators } from './staff'
+import { operators as sampleOperators } from './staff'
 
 // Dữ liệu mẫu cho các màn Manager, lấy theo prototype C2, C5, S9 và M3 của nhóm.
 
@@ -19,8 +18,6 @@ export const flightLog = (
   value: Pick<FlightLog, 'operator' | 'date' | 'start' | 'end' | 'droneId' | 'status'> & Partial<FlightLog>,
 ): FlightLog => ({
   number: 1,
-  mode: 'ON_SITE',
-  stationId: '',
   takeoff: 'west',
   landing: 'south',
   version: 1,
@@ -169,7 +166,7 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
       status: 'COMPLETED',
       start: '07:10',
       end: '08:25',
-      landed: { stationId: null, place: 'Bờ nam cánh đồng', at: moment(days, '08:20'), receivedAt: null },
+      landed: { place: 'Bờ nam cánh đồng', at: moment(days, '08:20') },
       ...executed(type, areaHa, 70),
       ...extra,
     }),
@@ -296,11 +293,7 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
           start: '07:10',
           end: '08:25',
           status: 'COMPLETED',
-          mode: 'FROM_STATION',
-          stationId: 'ST-001',
-          takeoff: '',
-          landing: 'station:ST-001',
-          landed: { stationId: 'ST-001', place: 'Trạm An Bình', at: moment(-1, '08:22'), receivedAt: null },
+          landed: { place: 'Bờ nam cánh đồng', at: moment(-1, '08:22') },
           ...executed('SURVEY', 9.1, 68, { summary: 'Khảo sát đủ vùng, trừ dải sát hàng cây phía đông.' }),
           incidents: [
             {
@@ -402,71 +395,7 @@ export function seedStaffNotifications(
     item('S8-015', '07:30', 0, 'Operator báo chuyến 1 không cất cánh.', { log: 1 }),
     item('S8-016', '06:40', 0, 'Operator xin bay có điều kiện chuyến 1.', { log: 1 }),
     item('S8-013', '16:10', -1, 'Khách xin hủy phiếu, chờ bạn duyệt.'),
-    item('S8-014', '08:22', -1, 'Chuyến 1 đã bay xong, drone chờ tiếp nhận ở trạm.', { log: 1, read: true }),
-  ]
-}
-
-export function seedStations(manager: string): Station[] {
-  const created = (day: string, points: number) => ({
-    at: `2026-11-${day}T14:30:00+07:00`,
-    actor: managers[1],
-    text: `Tạo trạm với ${points} điểm hạ cánh.`,
-  })
-  return [
-    {
-      id: 'ST-001',
-      name: 'Trạm An Bình',
-      address: 'Ấp 3, xã An Bình, Long Thành',
-      position: [106.9462, 10.7935],
-      radiusKm: 5,
-      capacity: 5,
-      chargePorts: 6,
-      hours: '05:30–18:30',
-      contact: 'Lê Văn Bình',
-      phone: '0900 000 101',
-      note: '',
-      active: true,
-      points: [
-        { code: 'P1', name: 'Bãi đáp chính', position: [106.9463, 10.7936], use: 'BOTH', active: true },
-        { code: 'P2', name: 'Bãi đáp phụ (bờ kênh)', position: [106.9458, 10.793], use: 'LANDING', active: true },
-      ],
-      history: [
-        { at: '2026-11-15T16:40:00+07:00', actor: manager, text: 'Đổi bán kính phục vụ từ 4 km thành 5 km.' },
-        created('01', 2),
-      ],
-    },
-    {
-      id: 'ST-002',
-      name: 'Trạm Phú Hòa',
-      address: 'Ấp 1, xã Tân Lập, Long Thành',
-      position: [106.9581, 10.7782],
-      radiusKm: 4,
-      capacity: 4,
-      chargePorts: 4,
-      hours: '06:00–18:00',
-      contact: 'Trần Thị Hòa',
-      phone: '0900 000 102',
-      note: '',
-      active: true,
-      points: [{ code: 'P1', name: 'Bãi đáp chính', position: [106.9582, 10.7783], use: 'BOTH', active: true }],
-      history: [created('05', 1)],
-    },
-    {
-      id: 'ST-003',
-      name: 'Trạm Phước Thiền',
-      address: 'Xã Phước Thiền, Nhơn Trạch',
-      position: [106.9668, 10.7951],
-      radiusKm: 3,
-      capacity: 3,
-      chargePorts: 2,
-      hours: '06:00–17:00',
-      contact: '',
-      phone: '',
-      note: 'Tạm ngưng để sửa hệ thống điện.',
-      active: false,
-      points: [{ code: 'P1', name: 'Bãi đáp chính', position: [106.9669, 10.7952], use: 'BOTH', active: true }],
-      history: [created('08', 1)],
-    },
+    item('S8-014', '08:22', -1, 'Chuyến 1 đã bay xong.', { log: 1, read: true }),
   ]
 }
 

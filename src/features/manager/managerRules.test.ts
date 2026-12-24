@@ -24,14 +24,12 @@ import {
   isStale,
   operatorOptions,
   publishPlan,
-  receiveDrone,
   startProblem,
   timeOptions,
   type DroneResource,
 } from './planning'
 import { dssReport, missionSummary, reviewOverride } from './reports'
 import { staffItems } from './staffItems'
-import { deactivateStation, dronesAt, moveDrone, stationErrors, stationInput } from './stationRules'
 
 const now = new Date('2026-12-23T02:00:00.000Z')
 const me = 'Trần Minh Quân'
@@ -56,12 +54,12 @@ const attempt = (action: () => unknown) => {
 
 /** Đi hết các bước của wizard bằng lựa chọn đầu tiên dùng được. */
 function planFirst(data: RequestsData, ticket: MissionTicket) {
-  let draft = changeDraft(draftFor(ticket), { mode: 'ON_SITE', takeoff: 'west', landing: 'west' })
+  let draft = changeDraft(draftFor(ticket), { takeoff: 'west', landing: 'west' })
   const options = timeOptions(data, ticket, draft, now)
   for (const option of options) {
     draft = changeDraft(draft, { start: option.start, date: ticket.terms.date })
     const slot = chosenSlot(data, ticket, draft, now)!
-    const drone = droneOptions(data, ticket, draft, slot, drones, null).find((item) => !item.problem)
+    const drone = droneOptions(data, ticket, slot, drones, null).find((item) => !item.problem)
     const operator = operatorOptions(data, ticket, slot, null).find((item) => !item.problem)
     if (drone && operator) return changeDraft(changeDraft(draft, { droneId: drone.id }), { operator: operator.id })
   }
@@ -125,7 +123,7 @@ describe('lập kế hoạch', () => {
     const slot = chosenSlot(data, ticket, draft, now)!
     publishPlan(data, actor, ticket.code, draft, drones)
     expect(ticket.logs.at(-1)).toMatchObject({ status: 'PLANNED', operator: draft.operator, droneId: draft.droneId })
-    const again = droneOptions(data, ticket, draft, slot, drones, null)
+    const again = droneOptions(data, ticket, slot, drones, null)
     expect(again.find((item) => item.id === draft.droneId)!.problem).toBeTruthy()
     expect(operatorOptions(data, ticket, slot, null).find((item) => item.id === draft.operator)!.problem).toBeTruthy()
   })
@@ -142,13 +140,13 @@ describe('lập kế hoạch', () => {
   it('đổi điểm xuất phát thì phải chọn lại giờ, drone và Operator', () => {
     const data = seed()
     const draft = planFirst(data, accepted(data))
-    expect(changeDraft(draft, { mode: 'FROM_STATION' })).toMatchObject({ start: '', droneId: '', operator: '' })
+    expect(changeDraft(draft, { takeoff: 'gate' })).toMatchObject({ start: '', droneId: '', operator: '' })
   })
 
   it('phương án khác ngày thì phải hỏi khách', () => {
     const data = seed()
     const ticket = accepted(data)
-    const draft = changeDraft(draftFor(ticket), { mode: 'ON_SITE', takeoff: 'west', landing: 'west' })
+    const draft = changeDraft(draftFor(ticket), { takeoff: 'west', landing: 'west' })
     const options = alternatives(data, ticket, draft, drones, now)
     expect(options.length).toBeGreaterThan(0)
     for (const option of options)
@@ -158,7 +156,7 @@ describe('lập kế hoạch', () => {
   it('chưa chọn điểm thì báo thiếu', () => {
     const data = seed()
     const ticket = accepted(data)
-    expect(startProblem(data, ticket, { ...draftFor(ticket), mode: 'FROM_STATION', stationId: '' })).toBeTruthy()
+    expect(startProblem(data, ticket, { ...draftFor(ticket), takeoff: '' })).toBeTruthy()
   })
 
   it('chuyến không cất cánh phải hủy trước khi lập lại', () => {
@@ -170,12 +168,10 @@ describe('lập kế hoạch', () => {
     expect(managerMissionStep(ticket, me).title).toBe('Chưa có lịch bay')
   })
 
-  it('duyệt bay có điều kiện và tiếp nhận drone chỉ làm được một lần', () => {
+  it('duyệt bay có điều kiện chỉ làm được một lần; bay xong thì gửi kết quả được ngay', () => {
     const data = seed()
     decideConditional(data, actor, 'S8-016', 1, true, '')
     expect(attempt(() => decideConditional(data, actor, 'S8-016', 1, true, ''))).toBeTruthy()
-    receiveDrone(data, actor, 'S8-014', 1)
-    expect(attempt(() => receiveDrone(data, actor, 'S8-014', 1))).toBeTruthy()
     expect(managerMissionStep(get(data, 'S8-014'), me).cta).toBe('Gửi kết quả')
   })
 })
@@ -198,25 +194,6 @@ describe('cánh đồng', () => {
     const ticket = data.fieldTickets.find((item) => item.status === 'IN_PROGRESS' && !item.done)!
     const own = { ...actor, name: ticket.handler! }
     expect(attempt(() => resolveFieldTicket(data, own, ticket.code, 'Hoàn tất', 'Xong'))).toBeTruthy()
-  })
-})
-
-describe('trạm drone', () => {
-  it('không nhận quá sức chứa', () => {
-    const data = seed()
-    const station = data.stations.find((item) => item.active)!
-    station.capacity = dronesAt(data, station.id).length
-    const other = drones.find((drone) => data.droneStations[drone.id] !== station.id)
-    if (!other) throw new Error('Thiếu drone ngoài trạm')
-    expect(attempt(() => moveDrone(data, actor, other, station.id))).toBeTruthy()
-  })
-
-  it('ngưng trạm cần lý do; sức chứa không nhỏ hơn số drone đang có', () => {
-    const data = seed()
-    const station = data.stations.find((item) => item.active && dronesAt(data, item.id).length > 1)!
-    expect(attempt(() => deactivateStation(data, actor, station.id, ''))).toBeTruthy()
-    expect(stationErrors(data, station.id, { ...stationInput(station), capacity: '1' }).capacity).toBeTruthy()
-    expect(stationErrors(data, station.id, stationInput(station))).toEqual({})
   })
 })
 

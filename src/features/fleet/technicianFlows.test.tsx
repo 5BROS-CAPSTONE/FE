@@ -201,7 +201,6 @@ it('các danh sách đủ cột như prototype', () => {
     'Tên drone',
     'Serial',
     'UAV Profile',
-    'Trạm gốc',
     'Pin đang gắn',
     'Trạng thái',
     'Nhiệm vụ đang giữ chỗ',

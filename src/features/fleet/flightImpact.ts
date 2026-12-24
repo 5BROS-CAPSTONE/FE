@@ -1,4 +1,4 @@
-import { allLogs, markForReview, placeDrone, type ScheduledLog } from '@/features/manager/planning'
+import { allLogs, markForReview, type ScheduledLog } from '@/features/manager/planning'
 import { formatDay } from '@/features/requests/dates'
 import type { Actor } from '@/features/requests/ticketRules'
 import type { RequestsData } from '@/features/requests/types'
@@ -30,12 +30,4 @@ export function releaseFlights(data: RequestsData, actor: Actor, droneId: string
   const flights = plannedFlights(data, [droneId])
   markForReview(data, actor, flights, `${reason} Cần chọn drone khác.`)
   for (const { log } of flights) log.released = true
-}
-
-/** Drone ngưng sử dụng thì trả lại chỗ ở trạm. */
-export function leaveStation(data: RequestsData, actor: Actor, drone: { id: string; name: string }) {
-  const station = data.stations.find((item) => item.id === data.droneStations[drone.id])
-  if (!station) return
-  station.history.unshift({ at: actor.now, actor: actor.name, text: `Gỡ ${drone.name} khỏi trạm vì ngưng sử dụng.` })
-  placeDrone(data, actor, drone.id, null)
 }

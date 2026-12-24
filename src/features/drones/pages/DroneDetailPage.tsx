@@ -47,14 +47,13 @@ export default function DroneDetailPage() {
 function DroneDetail({ drone }: { drone: Drone }) {
   const navigate = useNavigate()
   const { can, session } = useAuth()
-  const { fleet, requests, flying, getProfile, held } = useFleetWork()
+  const { fleet, flying, getProfile, held } = useFleetWork()
   const { get, set } = useListParams()
   const [action, setAction] = useState<DroneAction | null>(null)
   const tab: Tab = tabs.find((item) => item === get('muc')) ?? 'chung'
   const profile = getProfile(drone.profileId)
   const editable = can('drone:update') && drone.status !== 'retired'
   const manager = !!session?.user.roles.includes('MANAGER')
-  const station = requests.stations.find((item) => item.id === requests.droneStations[drone.id])
   const flights = held(drone.id)
   const batteries = attachedTo(fleet, drone.id)
   const tickets = fleet.maintenance.filter((ticket) => ticket.droneId === drone.id)
@@ -133,7 +132,7 @@ function DroneDetail({ drone }: { drone: Drone }) {
             <Panel title="Thông tin drone">
               <div className="p-5">
                 <Facts
-                  columns={4}
+                  columns={3}
                   items={[
                     ['Serial', drone.serial],
                     [
@@ -143,23 +142,6 @@ function DroneDetail({ drone }: { drone: Drone }) {
                           {profileLabel(profile)}
                         </Link>
                       ),
-                    ],
-                    [
-                      'Trạm gốc',
-                      <>
-                        {!station ? (
-                          'Chưa gán trạm'
-                        ) : manager ? (
-                          <Link to={staffPaths.station(station.id)} className="text-primary underline">
-                            {station.name} · {station.id}
-                          </Link>
-                        ) : (
-                          `${station.name} · ${station.id}`
-                        )}
-                        <small className="block text-body-sm font-normal text-on-surface-variant">
-                          Manager gán, gỡ, chuyển trạm ở mục Trạm drone
-                        </small>
-                      </>,
                     ],
                     ['Ngày thêm', formatMoment(drone.addedAt)],
                   ]}
@@ -273,21 +255,7 @@ function NextStep({
 }
 
 function History({ drone }: { drone: Drone }) {
-  const { requests } = useFleetWork()
-  const stationName = (id: string | null) =>
-    id ? (requests.stations.find((station) => station.id === id)?.name ?? id) : 'Chưa gán trạm'
-  const changes = [
-    ...drone.changes,
-    ...(requests.droneMoves ?? [])
-      .filter((move) => move.droneId === drone.id)
-      .map((move) => ({
-        at: move.at,
-        by: move.actor,
-        field: 'Trạm gốc',
-        from: stationName(move.from),
-        to: stationName(move.to),
-      })),
-  ].toSorted((a, b) => b.at.localeCompare(a.at))
+  const changes = drone.changes.toSorted((a, b) => b.at.localeCompare(a.at))
   return (
     <>
       <Panel title="Lịch sử trạng thái" aside={`${drone.history.length} bản ghi`}>

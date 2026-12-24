@@ -15,32 +15,27 @@ import { droneStatusLabels, unavailableLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import { useListParams } from '@/features/fleet/useListParams'
-import { staffPaths } from '@/features/manager/paths'
 import { flightStatusLabels } from '@/features/requests/labels'
 import type { Drone, DroneStatus } from '@/types'
 import DroneActionDialog, { type DroneAction } from '../components/DroneActionDialog'
 import { useDroneMenu } from '../useDroneMenu'
 
-const noStation = 'none'
 const statuses = Object.keys(droneStatusLabels) as DroneStatus[]
 
 export default function DroneListPage() {
   const navigate = useNavigate()
-  const { can, session } = useAuth()
-  const { fleet, requests, drones, held, getProfile } = useFleetWork()
+  const { can } = useAuth()
+  const { fleet, drones, held, getProfile } = useFleetWork()
   const { get, set, clear } = useListParams()
   const [pending, setPending] = useState<{ drone: Drone; action: DroneAction } | null>(null)
   const menuOf = useDroneMenu((drone, action) => setPending({ drone, action }))
-  const [status, profileId, stationId, search] = [get('tinhTrang'), get('profile'), get('tram'), get('tim')]
+  const [status, profileId, search] = [get('tinhTrang'), get('profile'), get('tim')]
   const keyword = search.trim().toLowerCase()
   const matching = drones.filter(
     (drone) =>
-      (!profileId || drone.profileId === profileId) &&
-      (!stationId || (requests.droneStations[drone.id] ?? noStation) === stationId) &&
-      `${drone.name} ${drone.serial}`.toLowerCase().includes(keyword),
+      (!profileId || drone.profileId === profileId) && `${drone.name} ${drone.serial}`.toLowerCase().includes(keyword),
   )
   const rows = matching.filter((drone) => !status || drone.status === status)
-  const manager = !!session?.user.roles.includes('MANAGER')
   const editable = (drone: Drone) => can('drone:update') && drone.status !== 'retired'
   return (
     <>
@@ -67,7 +62,7 @@ export default function DroneListPage() {
         ))}
       </section>
       <ListFilters search={search} placeholder="Tìm tên hoặc serial..." onSearch={(value) => set('tim', value)}>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Select
             id="drone-status"
             label="Trạng thái"
@@ -84,17 +79,6 @@ export default function DroneListPage() {
             placeholder="UAV Profile: Tất cả"
             options={fleet.profiles.map((profile) => ({ value: profile.id, label: profile.model }))}
           />
-          <Select
-            id="drone-station"
-            label="Trạm gốc"
-            value={stationId}
-            onChange={(value) => set('tram', value)}
-            placeholder="Trạm gốc: Tất cả"
-            options={[
-              ...requests.stations.map((station) => ({ value: station.id, label: station.name })),
-              { value: noStation, label: 'Chưa gán trạm' },
-            ]}
-          />
         </div>
         <Button variant="outline" icon="restart_alt" onClick={clear}>
           Đặt lại bộ lọc
@@ -105,7 +89,7 @@ export default function DroneListPage() {
           <DataTable
             label="Danh sách drone"
             unit="drone"
-            resetKey={[status, profileId, stationId, search].join('|')}
+            resetKey={[status, profileId, search].join('|')}
             rows={rows}
             keyOf={(drone) => drone.id}
             columns={[
@@ -116,19 +100,6 @@ export default function DroneListPage() {
                 cell: (drone) => {
                   const profile = getProfile(drone.profileId)
                   return profile ? profileLabel(profile) : '—'
-                },
-              },
-              {
-                label: 'Trạm gốc',
-                cell: (drone) => {
-                  const station = requests.stations.find((item) => item.id === requests.droneStations[drone.id])
-                  if (!station) return 'Chưa gán'
-                  return (
-                    <>
-                      {manager ? <Link to={staffPaths.station(station.id)}>{station.name}</Link> : station.name}
-                      <small>{station.id}</small>
-                    </>
-                  )
                 },
               },
               { label: 'Pin đang gắn', cell: (drone) => batteryCount(fleet, drone) },

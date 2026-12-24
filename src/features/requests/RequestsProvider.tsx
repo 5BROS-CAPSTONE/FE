@@ -14,12 +14,10 @@ const demoCustomer = demoAccounts.find((account) => account.roles.includes('CUST
  * Tài khoản thật: mỗi người một ngăn riêng, vì dữ liệu mẫu chưa được máy chủ phân quyền.
  */
 const keyFor = (session: AuthSession | null) =>
-  `smartdronehub-requests-v3:${session?.mode === 'api' ? session.user.id : 'demo'}`
+  `smartdronehub-requests-v4:${session?.mode === 'api' ? session.user.id : 'demo'}`
 
 const complete = (saved: RequestsData) =>
-  [saved.fields, saved.fieldTickets, saved.missionTickets, saved.stations, saved.customers, saved.policy?.rules].every(
-    Array.isArray,
-  )
+  [saved.fields, saved.fieldTickets, saved.missionTickets, saved.customers, saved.policy?.rules].every(Array.isArray)
 
 function seedFor(session: AuthSession | null) {
   const user = session?.user
@@ -35,7 +33,7 @@ function seedFor(session: AuthSession | null) {
   )
 }
 
-/** Lớp dữ liệu mẫu cho phiếu, cánh đồng, lịch bay và trạm. Khi nối API chỉ thay file này. */
+/** Lớp dữ liệu mẫu cho phiếu, cánh đồng và lịch bay. Khi nối API chỉ thay file này. */
 export function RequestsProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth()
   return (

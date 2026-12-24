@@ -36,7 +36,7 @@ import {
   recordWaiting,
   returnedLog,
   sampleAssessment,
-  startModeLabels,
+  startPlace,
   savePlanDraft,
   slotText,
   startProblem,
@@ -81,9 +81,9 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
 
   const slots = timeOptions(data, ticket, draft, now)
   const slot = chosenSlot(data, ticket, draft, now)
-  const estimate = flightEstimate(data, ticket, draft)
+  const estimate = flightEstimate(data, ticket)
   const chosenDrone = drones.find((drone) => drone.id === draft.droneId)
-  const droneList = slot ? droneOptions(data, ticket, draft, slot, drones, draft.editing) : []
+  const droneList = slot ? droneOptions(data, ticket, slot, drones, draft.editing) : []
   const operatorList = slot ? operatorOptions(data, ticket, slot, draft.editing) : []
   const shortOf = [
     droneList.length > 0 && droneList.every((item) => item.problem) && 'drone',
@@ -140,9 +140,9 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
         <p className="mb-3 text-body-sm text-on-surface-variant">Bản nháp, tự lưu, chưa giữ lịch của ai.</p>
         <FactRows
           items={[
-            ['Hình thức', startModeLabels[draft.mode]],
-            ['Cất cánh', takeoffLabel(data, draft)],
-            ['Hạ cánh', landingLabel(data, draft)],
+            ['Hình thức', startPlace],
+            ['Cất cánh', takeoffLabel(draft)],
+            ['Hạ cánh', landingLabel(draft)],
             ['Giờ bay', slot && `${slot.start}–${slot.end}`],
             ['Drone', chosenDrone?.name],
             ['Operator', draft.operator],
@@ -235,11 +235,9 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
               {step === 2 && (
                 <>
                   <Facts
-                    columns={3}
+                    columns={4}
                     items={[
                       ['Thời gian tác nghiệp', `${estimate.task} phút`],
-                      ['Bay từ trạm ra ruộng', `${estimate.outbound} phút`],
-                      ['Bay về trạm', `${estimate.inbound} phút`],
                       ['Chuẩn bị và làm tròn', `${estimate.buffer} phút`],
                       ['Tổng thời lượng', `${estimate.duration} phút`],
                       ['Khung giờ khách chọn', ticket.terms.shift && shiftLabels[ticket.terms.shift]],
@@ -314,12 +312,12 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
                       ['Ngày và giờ bay', slot && slotText(slot)],
                       ['Thời gian tác nghiệp', `${estimate.task} phút`],
                       ['Tổng thời lượng', `${estimate.duration} phút`],
-                      ['Hình thức', startModeLabels[draft.mode]],
+                      ['Hình thức', startPlace],
                       ['Drone', chosenDrone?.name],
-                      ['Pin dự kiến', chosenDrone && batteryRounds(estimate.airborne, chosenDrone)],
+                      ['Pin dự kiến', chosenDrone && batteryRounds(estimate.task, chosenDrone)],
                       ['Operator', draft.operator],
-                      ['Cất cánh', takeoffLabel(data, draft)],
-                      ['Hạ cánh', landingLabel(data, draft)],
+                      ['Cất cánh', takeoffLabel(draft)],
+                      ['Hạ cánh', landingLabel(draft)],
                       ['Đánh giá dự kiến (mẫu)', sampleAssessment(draft)],
                     ]}
                   />

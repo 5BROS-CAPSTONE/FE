@@ -154,15 +154,11 @@ export interface CancelRequest {
 }
 
 export type FlightStatus = 'PLANNED' | 'IN_FLIGHT' | 'COMPLETED' | 'ABORTED' | 'CANCELLED'
-export type StartMode = 'ON_SITE' | 'FROM_STATION'
 
 export interface FlightPlan {
   date: string
-  mode: StartMode
-  stationId: string
-  /** Mã điểm tại cánh đồng, chỉ dùng khi xuất phát tại ruộng. */
+  /** Mã điểm tại cánh đồng. */
   takeoff: string
-  /** Mã điểm tại cánh đồng, hoặc `station:<mã trạm>`. */
   landing: string
   /** HH:MM */
   start: string
@@ -261,8 +257,8 @@ export interface FlightLog extends FlightPlan {
   /** Operator báo không cất cánh, chờ Manager xác nhận hủy log. */
   returned: { reason: string; at: string } | null
   cancelReason: string
-  landed: { stationId: string | null; place: string; at: string; receivedAt: string | null } | null
-  /** Cánh đồng, trạm hoặc drone vừa thay đổi nên phải xem lại kế hoạch; rỗng là không vướng. */
+  landed: { place: string; at: string } | null
+  /** Cánh đồng hoặc drone vừa thay đổi nên phải xem lại kế hoạch; rỗng là không vướng. */
   review?: string
   /** Drone không dùng được nữa nên đã trả lại, Manager phải chọn drone khác. */
   released?: boolean
@@ -312,31 +308,6 @@ export interface AppNotification {
   read: boolean
 }
 
-export interface LandingPoint {
-  code: string
-  name: string
-  position: Point
-  use: 'BOTH' | 'TAKEOFF' | 'LANDING'
-  active: boolean
-}
-
-export interface Station {
-  id: string
-  name: string
-  address: string
-  position: Point
-  radiusKm: number
-  capacity: number
-  chargePorts: number
-  hours: string
-  contact: string
-  phone: string
-  note: string
-  active: boolean
-  points: LandingPoint[]
-  history: { at: string; actor: string; text: string }[]
-}
-
 export type DssDecision = 'FLY' | 'DEGRADED' | 'NO_FLY'
 export type ReviewConclusion = 'REASONABLE' | 'RULE_ISSUE' | 'THRESHOLD_ISSUE' | 'OPERATOR_ISSUE'
 
@@ -374,11 +345,6 @@ export interface OverrideCase {
 
 export interface RequestsData {
   customers: Customer[]
-  stations: Station[]
-  /** Drone đang gán ở trạm nào; null là chưa có trạm. */
-  droneStations: Record<string, string | null>
-  /** Các lần drone đổi trạm, mới nhất đứng đầu; bản lưu cũ chưa có. */
-  droneMoves?: { droneId: string; at: string; actor: string; from: string | null; to: string | null }[]
   overrides: OverrideCase[]
   /** Luật an toàn, bộ ngưỡng và hành động khi bay có điều kiện. */
   policy: SafetyPolicy

@@ -41,13 +41,13 @@ export function evaluate(
   PreflightCheck,
   'result' | 'neededMin' | 'availableMin' | 'reservePct' | 'blocks' | 'warnings' | 'fixes' | 'factors'
 > {
-  const { airborne } = flightEstimate(data, ticket, log)
-  const turns = Math.max(1, Math.ceil(airborne / (drone.maxFlightTimeMin * plannedShare)))
+  const { task } = flightEstimate(data, ticket)
+  const turns = Math.max(1, Math.ceil(task / (drone.maxFlightTimeMin * plannedShare)))
   const windFactor = 1 + 0.045 * Math.max(0, wind - 3)
   const heatFactor = temperature === null ? 1 : temperature > 35 ? 1.06 : temperature < 10 ? 1.08 : 1
   const weakest = Math.min(...batteries)
   const available = (weakest / 100) * drone.maxFlightTimeMin
-  const needed = (airborne / turns) * windFactor * heatFactor
+  const needed = (task / turns) * windFactor * heatFactor
   const reserve = available > 0 ? Math.round(((available - needed) / available) * 100) : -100
 
   const windLimit = drone.maxWindMs
@@ -89,7 +89,7 @@ export function evaluate(
         : heatFactor > 1
           ? `Nhiệt độ: tiêu hao thêm khoảng ${Math.round((heatFactor - 1) * 100)}%`
           : 'Nhiệt độ: bình thường',
-      `Kế hoạch: ${airborne} phút bay, chia ${turns} lượt pin`,
+      `Kế hoạch: ${task} phút bay, chia ${turns} lượt pin`,
       `Dự trữ: tối thiểu ${minimumReserve}%, bay bình thường từ ${normalReserve}%`,
     ],
   }

@@ -11,7 +11,6 @@ import { FleetProvider } from '@/store/FleetProvider'
 import { installLocalStorage, installMatchMedia, renderWorkspace } from '@/test/dom'
 import { staffPaths } from './paths'
 import { dssInRange, dssReport, inReportSet, missionSummary, reportMissions } from './reports'
-import { droneLock, moveDrones, stationErrors, stationInput } from './stationRules'
 
 vi.mock('@/motion/PageTransition', () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -35,7 +34,6 @@ const headers = (name: string) =>
   within(screen.getByRole('table', { name }))
     .getAllByRole('columnheader')
     .map((cell) => cell.textContent)
-const dialog = () => within(screen.getByRole('dialog'))
 
 const now = new Date('2026-12-23T02:00:00.000Z')
 const actor = { customerId: '', name: 'Trần Minh Quân', now: now.toISOString() }
@@ -48,7 +46,6 @@ beforeEach(() => {
 
 describe('bảng danh sách có đủ cột như prototype', () => {
   it.each([
-    [staffPaths.stations, 'Danh sách trạm', ['Bán kính', 'Drone / sức chứa', 'Sẵn sàng', 'Điểm hạ', 'Trạng thái']],
     [staffPaths.logs, 'Danh sách log bay', ['Ngày và khung giờ', 'Drone', 'Operator', 'Trạng thái']],
     [staffPaths.overrides, 'Danh sách trường hợp', ['Ngày', 'DSS khuyến nghị', 'Quyết định', 'Kết luận']],
   ])('%s', (route, name, columns) => {
@@ -57,49 +54,9 @@ describe('bảng danh sách có đủ cột như prototype', () => {
   })
 
   it('role khác không vào được', () => {
-    open(staffPaths.stations, 'OPERATOR')
-    expect(screen.queryByRole('table', { name: 'Danh sách trạm' })).toBeNull()
+    open(staffPaths.logs, 'OPERATOR')
+    expect(screen.queryByRole('table', { name: 'Danh sách log bay' })).toBeNull()
   })
-})
-
-describe('gán, gỡ, chuyển drone', () => {
-  it('chưa chọn gì thì chưa xác nhận được; gán xong thì drone nằm ở trạm', async () => {
-    const user = open(staffPaths.station('ST-001'))
-    await user.click(screen.getByRole('button', { name: 'Gán / gỡ drone' }))
-    expect(dialog().getByText('Chưa chọn thao tác nào.')).toBeTruthy()
-    const save = dialog().getByRole<HTMLButtonElement>('button', { name: 'Xác nhận' })
-    expect(save.disabled).toBe(true)
-    await user.click(dialog().getAllByRole('button', { name: /^Gán / })[0])
-    expect(save.disabled).toBe(false)
-    await user.click(save)
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.body.textContent).toContain('Đã cập nhật 1 drone')
-  })
-
-  it('gỡ trước rồi mới gán nên trạm đang đầy vẫn đổi được', () => {
-    const data = seed()
-    const here = Object.keys(data.droneStations).filter((id) => data.droneStations[id] === 'ST-002')
-    const leaving = here.find((id) => !droneLock(data, id))!
-    data.stations.find((station) => station.id === 'ST-002')!.capacity = here.length
-    const drone = (id: string) => ({ id, name: id })
-    moveDrones(data, actor, [
-      { drone: drone('d-t30-1'), to: 'ST-002' },
-      { drone: drone(leaving), to: null },
-    ])
-    expect(data.droneStations['d-t30-1']).toBe('ST-002')
-    expect(data.droneStations[leaving]).toBeNull()
-    expect(() => moveDrones(data, actor, [])).toThrow('Chưa chọn')
-  })
-})
-
-it('giờ hoạt động của trạm phải đủ hai đầu và đúng thứ tự', () => {
-  const data = seed()
-  const input = stationInput(data.stations[0])
-  const hours = (value: string) => stationErrors(data, 'ST-001', { ...input, hours: value }).hours
-  expect(hours('05:30–18:30')).toBeUndefined()
-  expect(hours('')).toBeUndefined()
-  expect(hours('05:30–')).toContain('đủ')
-  expect(hours('18:00–06:00')).toContain('sau giờ mở')
 })
 
 describe('báo cáo nhiệm vụ', () => {
@@ -142,4 +99,21 @@ describe('báo cáo quyết định DSS', () => {
     await user.type(screen.getByLabelText('Đến ngày'), '2020-01-01')
     expect(document.body.textContent).toContain('Không có lượt đánh giá nào khớp bộ lọc')
   })
+})
+
+it('không còn khái niệm trạm drone ở menu, đội drone và lập kế hoạch', () => {
+  for (const route of [
+    staffPaths.home,
+    '/staff/drones',
+    '/staff/drones/d-t20p-1',
+    '/staff/drones/d-t20p-1?muc=lich-su',
+    staffPaths.logs,
+    staffPaths.log('S8-014', 1),
+    staffPaths.missionTicket('S8-014'),
+  ]) {
+    open(route)
+    expect(document.body.textContent).not.toMatch(/trạm/i)
+  }
+  open('/staff/tram-drone')
+  expect(screen.queryByRole('heading', { name: 'Trạm drone' })).toBeNull()
 })
