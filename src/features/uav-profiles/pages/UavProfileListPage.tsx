@@ -131,13 +131,17 @@ export default function UavProfileListPage() {
               {
                 label: 'Thao tác',
                 cell: (profile) => {
-                  const editable = can('uav-profile:update') && profile.status === 'active'
+                  const active = profile.status === 'active'
                   return (
                     <RowActions
                       name={profile.model}
                       onView={() => setViewing(profile)}
-                      onEdit={editable ? () => navigate(fleetPaths.editProfile(profile.id)) : undefined}
-                      onRetire={editable ? () => setRetiring(profile) : undefined}
+                      onEdit={
+                        active && can('uav-profile:update')
+                          ? () => navigate(fleetPaths.editProfile(profile.id))
+                          : undefined
+                      }
+                      onRetire={active && can('uav-profile:retire') ? () => setRetiring(profile) : undefined}
                     />
                   )
                 },

@@ -53,6 +53,18 @@ describe('hasPermission', () => {
     expect(hasPermission(admin, 'user:assign-roles')).toBe(true)
   })
 
+  it('Admin chỉ xem UAV Profile, drone và pin', () => {
+    const fleet = demoPermissionsFor(['ADMIN']).filter((item) => /^(uav-profile|drone|battery):/.test(item))
+    expect(fleet.sort()).toEqual(['battery:read', 'drone:read', 'uav-profile:read'])
+  })
+
+  it('nhận quyền ngưng UAV Profile và quyền pin do BE trả về', () => {
+    const received = ['uav-profile:retire', 'battery:read', 'battery:create', 'battery:update']
+    expect(filterPermissions(received)).toEqual(received)
+    expect(hasPermission(demoPermissionsFor(['EXPERT']), 'uav-profile:retire')).toBe(true)
+    expect(hasPermission(demoPermissionsFor(['EXPERT']), 'battery:read')).toBe(false)
+  })
+
   it('keeps account management away from staff roles', () => {
     expect(hasPermission(demoPermissionsFor(['MANAGER']), 'user:create')).toBe(false)
     expect(hasPermission(demoPermissionsFor(['MANAGER']), 'area:create')).toBe(true)

@@ -27,6 +27,7 @@ export default function UavProfileDetailPage() {
     )
   const active = profile.status === 'active'
   const editable = active && can('uav-profile:update')
+  const retirable = active && can('uav-profile:retire')
   const using = activeDrones(fleet, id)
   return (
     <>
@@ -72,7 +73,7 @@ export default function UavProfileDetailPage() {
               ))}
               {!using.length && <li className="p-5 text-body-sm text-on-surface-variant">Chưa có drone nào.</li>}
             </ul>
-            {editable && (
+            {retirable && (
               <div className="border-t border-outline-variant p-5">
                 <Button variant="danger-outline" className="w-full" onClick={() => setRetiring(true)}>
                   Ngưng sử dụng
