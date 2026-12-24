@@ -85,7 +85,7 @@ export default function MaintenanceFormPage() {
                 onChange={(event) => setStartDate(event.target.value)}
               />
             </Field>
-            <FlightImpact flights={plannedFlights(requests, [drone.id])} release />
+            <FlightImpact flights={plannedFlights(requests, [drone.id])} release showEmpty />
           </div>
         </Panel>
         <Panel title="Drone">
@@ -94,10 +94,10 @@ export default function MaintenanceFormPage() {
               items={[
                 ['Tên', drone.name],
                 ['Serial', drone.serial],
-                ['Trạng thái', <DroneBadge drone={drone} />],
+                ['Trạng thái', <DroneBadge drone={drone} detailed />],
               ]}
             />
-            <Notice className="">Drone sẽ Không khả dụng cho tới khi bạn ghi kết quả bảo trì.</Notice>
+            <Notice className="">Drone sẽ chuyển Không khả dụng · Bảo trì cho tới khi bạn ghi kết quả.</Notice>
             <div className="space-y-3">
               <Button type="submit" icon="build" className="w-full">
                 Bắt đầu bảo trì

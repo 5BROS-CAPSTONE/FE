@@ -7,6 +7,7 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
+import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import { batteryCount, finishMaintenance, freeSlots, type MaintenanceOutcome } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -148,7 +149,7 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
               </Field>
             </div>
           </Panel>
-          <Panel title="Linh kiện đã thay" aside="Không thay gì thì bỏ qua">
+          <Panel title="Linh kiện thay" aside="Không thay gì thì bỏ qua">
             <div className="space-y-5 p-5">
               {form.parts.map((_, index) => (
                 <fieldset key={index} className="space-y-3 rounded-lg border border-outline-variant p-4">
@@ -180,9 +181,10 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
           <div className="space-y-5 p-5">
             <FactRows
               items={[
-                ['Nội dung', ticket.content],
-                ['Bắt đầu', formatDay(ticket.startDate)],
+                ['Nội dung bảo trì', ticket.content],
+                ['Ngày bắt đầu', formatDay(ticket.startDate)],
                 ['Người mở', ticket.openedBy],
+                ['Trạng thái hiện tại', <DroneBadge drone={drone} detailed />],
                 ['Bộ pin', batteryCount(fleet, drone)],
               ]}
             />

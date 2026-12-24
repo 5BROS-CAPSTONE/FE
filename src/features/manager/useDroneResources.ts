@@ -11,6 +11,7 @@ export function useDroneResources(): DroneResource[] {
       return {
         id: drone.id,
         name: drone.name,
+        serial: drone.serial,
         model: profile?.model ?? 'Chưa rõ loại',
         maxFlightTimeMin: profile?.maxFlightTimeMin ?? 15,
         problem:

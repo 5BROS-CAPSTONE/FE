@@ -35,6 +35,8 @@ export const staffNavigation: NavItem[] = [
     tag: 'DSS',
     roles: ['MANAGER', 'EXPERT'],
   },
+  { to: '/staff/loai-nhiem-vu', label: 'Loại nhiệm vụ', icon: 'category', permission: 'mission-type:read' },
+  { to: '/staff/thiet-lap', label: 'Thiết lập vận hành', icon: 'settings', permission: 'operating-config:read' },
   { to: '/staff/khu-vuc-canh-tac', label: 'Cánh đồng', icon: 'crop_free', permission: 'area:read' },
   {
     label: 'Đội drone',
@@ -43,7 +45,6 @@ export const staffNavigation: NavItem[] = [
       { to: '/staff/uav-profiles', label: 'UAV Profile', permission: 'uav-profile:read' },
       { to: '/staff/drones', label: 'Danh sách drone', permission: 'drone:read' },
       { to: '/staff/bao-tri', label: 'Bảo trì', permission: 'drone:update' },
-      { to: '/staff/tram-drone', label: 'Trạm drone', roles: ['MANAGER'] },
     ],
   },
   { to: '/staff/pin', label: 'Pin', icon: 'battery_charging_full', roles: ['TECHNICIAN'] },

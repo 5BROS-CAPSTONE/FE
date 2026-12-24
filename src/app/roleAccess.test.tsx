@@ -71,23 +71,36 @@ describe('mỗi role chỉ vào được cổng của mình', () => {
     }
 })
 
+it('mọi trang riêng đều có nút Quay lại, trang trong menu thì không', () => {
+  for (const role of roles) {
+    const portal = portalOf[role]
+    const user = demoAccounts.find((account) => account.roles.includes(role))!
+    for (const route of pathsOf(portalRoutes[portal])) {
+      render(
+        renderWorkspace(
+          <FleetProvider>
+            <Router portal={portal} />
+          </FleetProvider>,
+          { portal, route, user },
+        ),
+      )
+      if (!screen.queryByRole('heading', { name: 'Bạn không có quyền truy cập' })) {
+        const buttons = screen.queryAllByRole('button', { name: 'Quay lại trang trước' }).length
+        expect(`${role} ${route}: ${buttons}`).toBe(`${role} ${route}: ${route.split('/').length > 3 ? 1 : 0}`)
+      }
+      cleanup()
+    }
+  }
+}, 30_000)
+
 describe('trong cổng nhân viên, role khác nhau không vào màn của nhau', () => {
   // Nguồn đối chiếu: roles và permission trong portals/staff/navigation.ts và mocks/rolePermissions.ts.
   const allowed: Record<string, AppRole[]> = {
     ...Object.fromEntries(
-      [
-        'nhiem-vu',
-        'nhiem-vu/S8-030',
-        'luat-an-toan',
-        'luat-an-toan/moi',
-        'luat-an-toan/HR-WIND-01',
-        'luat-an-toan/HR-WIND-01/sua',
-        'luat-an-toan/HR-WIND-01/chay-thu',
-        'bo-nguong',
-        'bo-nguong/moi',
-        'bo-nguong/TH-SPRAY',
-        'bay-co-dieu-kien',
-      ].map((path) => [`/staff/${path}`, ['EXPERT'] as AppRole[]]),
+      ['nhiem-vu', 'nhiem-vu/S8-030', 'luat-an-toan', 'bo-nguong', 'bay-co-dieu-kien'].map((path) => [
+        `/staff/${path}`,
+        ['EXPERT'] as AppRole[],
+      ]),
     ),
     '/staff/chuyen-bay': ['OPERATOR'],
     '/staff/chuyen-bay/S8-027/1': ['OPERATOR'],
@@ -104,13 +117,15 @@ describe('trong cổng nhân viên, role khác nhau không vào màn của nhau'
         'bao-tri',
         'drones/d-t20p-1/bao-tri/moi',
         'drones/d-t25-2/bao-tri/BT-003/ket-qua',
-        'uav-profiles/new',
-        'uav-profiles/p-t20p/edit',
       ].map((path) => [`/staff/${path}`, ['TECHNICIAN'] as AppRole[]]),
     ),
+    '/staff/uav-profiles/new': ['EXPERT', 'TECHNICIAN'],
+    '/staff/uav-profiles/p-t20p/edit': ['EXPERT', 'TECHNICIAN'],
     '/staff/drones': ['MANAGER', 'TECHNICIAN'],
     '/staff/drones/d-t20p-1': ['MANAGER', 'TECHNICIAN'],
     '/staff/drones/d-t25-2/bao-tri/BT-003': ['MANAGER', 'TECHNICIAN'],
+    '/staff/loai-nhiem-vu': ['MANAGER', 'EXPERT'],
+    '/staff/thiet-lap': ['MANAGER', 'EXPERT', 'OPERATOR', 'TECHNICIAN'],
     '/staff/du-lieu-moi-truong': ['EXPERT'],
     '/staff/ra-soat-override': ['MANAGER', 'EXPERT'],
     '/staff/ra-soat-override/DSS-0031': ['MANAGER', 'EXPERT'],
@@ -129,10 +144,6 @@ describe('trong cổng nhân viên, role khác nhau không vào màn của nhau'
         'khu-vuc-canh-tac',
         'khu-vuc-canh-tac/moi',
         'khu-vuc-canh-tac/CD-001/sua',
-        'tram-drone',
-        'tram-drone/moi',
-        'tram-drone/ST-001',
-        'tram-drone/ST-001/sua',
         'bao-cao',
         'quyet-dinh-dss',
       ].map((path) => [`/staff/${path}`, ['MANAGER'] as AppRole[]]),

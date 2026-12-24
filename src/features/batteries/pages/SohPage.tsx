@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
+import DataTable from '@/components/ui/DataTable'
 import { Field, NumberInput, Select } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
@@ -116,15 +117,15 @@ function ManualForm({ onSaved }: { onSaved: (message: string) => void }) {
                 onChange={setCode}
                 options={batteries.map((item) => ({
                   value: item.code,
-                  label: `${item.code} · ${getProfile(item.profileId)?.model} · đang ${currentSoh(item).value}% (${formatDay(currentSoh(item).date)})`,
+                  label: `${item.code} (${getProfile(item.profileId)?.model} · SoH: ${currentSoh(item).value}% · ${formatDay(currentSoh(item).date)})`,
                 }))}
               />
             </Field>
           </div>
-          <Field label="SoH đo được" htmlFor="soh-value" required hint="Từ 0 đến 100">
+          <Field label="SoH (%)" htmlFor="soh-value" required hint="Giá trị hợp lệ từ 0 đến 100">
             <NumberInput id="soh-value" unit="%" value={value} onChange={setValue} />
           </Field>
-          <Field label="Ngày đo" htmlFor="soh-date" required>
+          <Field label="Ngày đo" htmlFor="soh-date" required hint="Không ở tương lai">
             <input
               id="soh-date"
               type="date"
@@ -198,7 +199,7 @@ function FileForm({ onSaved }: { onSaved: (message: string) => void }) {
           label="Chọn file .xlsx hoặc .csv"
           htmlFor="soh-file"
           required
-          hint="Dòng đầu gồm 3 cột: serial, SoH %, ngày đo"
+          hint="Các cột yêu cầu: serial, SoH %, ngày đo"
         >
           <input
             id="soh-file"
@@ -215,13 +216,27 @@ function FileForm({ onSaved }: { onSaved: (message: string) => void }) {
         {file && errors.length > 0 && (
           <>
             <Notice tone="error" alert className="">
-              {file.name} có {file.rows.length} dòng, {errors.length} dòng lỗi. Chưa lưu dòng nào, sửa file rồi chọn
-              lại.
+              {file.name}: tổng {file.rows.length} dòng · {errors.length} dòng lỗi. Không lưu dòng nào, sửa file rồi
+              chọn lại.
             </Notice>
-            <Rows
-              head={['Dòng', 'Mã pin', 'Lỗi']}
-              rows={errors.map((item) => [String(item.line), item.serial, item.reason])}
-            />
+            <div className="overflow-hidden rounded-lg border border-outline-variant">
+              <DataTable
+                label="Dòng lỗi"
+                unit="dòng lỗi"
+                rows={errors}
+                keyOf={(item) => String(item.line)}
+                columns={[
+                  { label: 'Số dòng', cell: (item) => item.line },
+                  { label: 'Serial', cell: (item) => item.serial },
+                  { label: 'Lý do', cell: (item) => item.reason },
+                ]}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button variant="secondary" icon="delete" onClick={() => setFile(null)}>
+                Xóa file
+              </Button>
+            </div>
           </>
         )}
         {file && !errors.length && (
@@ -229,13 +244,23 @@ function FileForm({ onSaved }: { onSaved: (message: string) => void }) {
             <Notice tone="success" className="">
               {file.name} có {file.rows.length} dòng, không có lỗi.
             </Notice>
-            <Rows
-              head={['Mã pin', 'SoH', 'Ngày đo']}
-              rows={file.rows.map((row) => [row.serial, `${row.value}%`, formatDay(row.date)])}
-            />
+            <div className="overflow-hidden rounded-lg border border-outline-variant">
+              <DataTable
+                label="Bản đo trong file"
+                unit="bản đo"
+                rows={file.rows}
+                keyOf={(row) => String(row.line)}
+                columns={[
+                  { label: 'Số dòng', cell: (row) => row.line },
+                  { label: 'Serial', cell: (row) => row.serial },
+                  { label: 'SoH (%)', cell: (row) => `${row.value}%` },
+                  { label: 'Ngày đo', cell: (row) => formatDay(row.date) },
+                ]}
+              />
+            </div>
             <div className="flex flex-wrap justify-end gap-3">
               <Button variant="secondary" onClick={() => setFile(null)}>
-                Bỏ file này
+                Xóa file
               </Button>
               <Button
                 icon="save"
@@ -252,34 +277,5 @@ function FileForm({ onSaved }: { onSaved: (message: string) => void }) {
         )}
       </div>
     </Panel>
-  )
-}
-
-function Rows({ head, rows }: { head: string[]; rows: string[][] }) {
-  return (
-    <div className="max-h-80 overflow-auto rounded-lg border border-outline-variant">
-      <table className="w-full text-left text-body-sm">
-        <thead className="bg-surface-container-low">
-          <tr>
-            {head.map((label) => (
-              <th key={label} className="px-3 py-2 font-medium">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-outline-variant">
-          {rows.map((cells, index) => (
-            <tr key={index}>
-              {cells.map((cell, at) => (
-                <td key={at} className="px-3 py-2">
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   )
 }

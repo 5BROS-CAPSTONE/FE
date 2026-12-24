@@ -49,11 +49,18 @@ export function seedFleet(now: Date, technician: string): FleetData {
       maxFlightTimeMin: 14.5,
     }),
   )
+  // Nguồn thông số lấy theo prototype S1-03, S1-07.
+  Object.assign(t20p, { sourceUrl: 'https://www.dji.com/t20p/specs', sourceDate: day(95) })
   t20p.version = 2
   t20p.updatedAt = time(95, '09:30')
+  const latest: ProfileSpecs = {
+    ...t20p.versions[0].specs,
+    sourceUrl: t20p.sourceUrl,
+    sourceDate: t20p.sourceDate,
+  }
   t20p.versions = [
-    { ...t20p.versions[0], version: 2, createdAt: time(95, '09:30'), note: 'Cập nhật thời gian bay' },
-    { ...t20p.versions[0], specs: { ...t20p.versions[0].specs, maxFlightTimeMin: 15.5 } },
+    { ...t20p.versions[0], version: 2, createdAt: time(95, '09:30'), note: 'Cập nhật thời gian bay', specs: latest },
+    { ...t20p.versions[0], specs: { ...latest, sourceDate: day(200), maxFlightTimeMin: 15.5 } },
   ]
   const profiles = [
     t20p,
@@ -121,7 +128,6 @@ export function seedFleet(now: Date, technician: string): FleetData {
     unavailableKind: null,
     unavailableReason: null,
     addedAt: time(200, '14:00'),
-    note: '',
     history: [ready(196), added(200)],
     changes: [],
     ...more,

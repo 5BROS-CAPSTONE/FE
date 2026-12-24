@@ -1,5 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import Button from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
+import { inputClass } from '@/components/ui/inputClass'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import ActionCard from '@/features/requests/components/ActionCard'
@@ -28,7 +30,8 @@ export default function PlanningPage() {
     .filter(({ log }) => log.status === 'PLANNED' || log.status === 'IN_FLIGHT')
     .toSorted((a, b) => `${a.log.date} ${a.log.start}`.localeCompare(`${b.log.date} ${b.log.start}`))
   const days = [...new Set(active.map(({ log }) => log.date))]
-  const day = days.find((value) => value === params.get('ngay')) ?? ''
+  const day = params.get('ngay') ?? ''
+  const shown = days.filter((value) => !day || value === day)
   const toPlan = staffItems(data, userName, 'mission').filter((item) => {
     const ticket = data.missionTickets.find((entry) => entry.code === item.code)!
     return managerMissionActions(ticket, userName).plan && item.step.to.startsWith(staffPaths.planning)
@@ -67,48 +70,55 @@ export default function PlanningPage() {
           <h2 id="timetable" className="text-title-lg">
             Lịch bay
           </h2>
-          {days.length > 1 && (
-            <div role="group" aria-label="Lọc theo ngày" className="ui-chips">
-              <button type="button" aria-pressed={!day} onClick={() => setParams({}, { replace: true })}>
-                Mọi ngày
-              </button>
-              {days.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={day === value}
-                  onClick={() => setParams({ ngay: value }, { replace: true })}
-                >
-                  {value === today ? 'Hôm nay' : formatDay(value).slice(0, 5)}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Lọc theo ngày">
+            <label className="flex items-center gap-2 text-sm">
+              Ngày
+              <input
+                type="date"
+                className={inputClass()}
+                value={day}
+                onChange={(event) =>
+                  setParams(event.target.value ? { ngay: event.target.value } : {}, { replace: true })
+                }
+              />
+            </label>
+            {day !== today && (
+              <Button variant="outline" onClick={() => setParams({ ngay: today }, { replace: true })}>
+                Hôm nay
+              </Button>
+            )}
+            {day && (
+              <Button variant="secondary" onClick={() => setParams({}, { replace: true })}>
+                Xóa ngày
+              </Button>
+            )}
+          </div>
         </div>
-        {days.length ? (
+        {shown.length ? (
           <div className="space-y-5">
-            {days
-              .filter((value) => !day || value === day)
-              .map((value) => {
-                const logs = active.filter(({ log }) => log.date === value)
-                return (
-                  <Panel key={value} title={dayTitle(value, today)} aside={`${logs.length} chuyến`}>
-                    <div className="ticket-rows ticket-rows--staff">
-                      {logs.map(({ ticket, log }) => (
-                        <LogRow
-                          key={`${ticket.code}-${log.number}`}
-                          ticket={ticket}
-                          log={log}
-                          droneName={droneName(log.droneId)}
-                        />
-                      ))}
-                    </div>
-                  </Panel>
-                )
-              })}
+            {shown.map((value) => {
+              const logs = active.filter(({ log }) => log.date === value)
+              return (
+                <Panel key={value} title={dayTitle(value, today)} aside={`${logs.length} chuyến`}>
+                  <div className="ticket-rows ticket-rows--staff">
+                    {logs.map(({ ticket, log }) => (
+                      <LogRow
+                        key={`${ticket.code}-${log.number}`}
+                        ticket={ticket}
+                        log={log}
+                        droneName={droneName(log.droneId)}
+                      />
+                    ))}
+                  </div>
+                </Panel>
+              )
+            })}
           </div>
         ) : (
-          <EmptyState icon="calendar_month" title="Chưa có chuyến bay nào trong lịch" />
+          <EmptyState
+            icon="calendar_month"
+            title={day ? `Không có chuyến bay nào ngày ${formatDay(day)}` : 'Chưa có chuyến bay nào trong lịch'}
+          />
         )}
       </section>
     </>

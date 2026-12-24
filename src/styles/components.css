@@ -132,6 +132,60 @@
   height: 8px;
   accent-color: var(--forest);
 }
+/* Ô vuông chứa biểu tượng, ở thẻ số liệu và đầu dòng danh sách. */
+.ui-icon-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--forest);
+}
+.ui-icon-tile--small {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+/* Ô đã sửa khác với bản đang lưu. */
+.ui-field--changed input {
+  border-color: var(--forest);
+  background: var(--surface-subtle);
+  font-weight: 600;
+}
+/* Các lựa chọn dạng ô, chọn được nhiều. */
+.choice-tiles {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .choice-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.choice-tiles > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.choice-tiles > label:has(:checked) {
+  border-color: var(--forest);
+  background: var(--lime);
+}
+.choice-tiles > label:has(:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.choice-tiles input {
+  accent-color: var(--forest);
+}
 /* Thang điểm 0–1 chia ba đoạn: không bay, có điều kiện, bay. */
 .score-scale {
   display: flex;
@@ -191,6 +245,9 @@
   color: var(--ink);
   box-shadow: 0 24px 90px #0a291a45;
   overflow: hidden;
+}
+.ui-dialog--wide {
+  width: min(760px, calc(100% - 32px));
 }
 .ui-dialog[open] {
   animation: dialog-enter 0.2s var(--ease-out);
@@ -305,7 +362,8 @@
     min-width: 44px;
     min-height: 44px;
   }
-  .ui-dialog {
+  .ui-dialog,
+  .ui-dialog--wide {
     width: calc(100% - 16px);
     margin-bottom: max(8px, env(safe-area-inset-bottom));
     max-height: calc(100dvh - 24px);
@@ -595,5 +653,218 @@ button.ui-metric[aria-pressed='true'] {
   .ui-segmented > label + label {
     border-top: 1px solid var(--line-strong);
     border-left: 0;
+  }
+}
+
+/* Cấu hình hệ thống: thanh trượt, công tắc và phần hiện ra khi có thay đổi */
+.settings-range {
+  --fill: 0%;
+  appearance: none;
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+}
+.workspace .settings-range {
+  min-height: 28px;
+}
+.settings-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(to right, var(--success) var(--fill), var(--line) var(--fill));
+}
+.settings-range::-moz-range-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--line);
+}
+.settings-range::-moz-range-progress {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--success);
+}
+.settings-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--forest);
+  box-shadow: 0 1px 6px #193f3259;
+  transition: transform 0.15s ease;
+}
+.settings-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--forest);
+  box-shadow: 0 1px 6px #193f3259;
+}
+.settings-range:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+.settings-range:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.settings-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 56px;
+  height: 32px;
+  border-radius: 99px;
+  background: var(--line-strong);
+  transition: background 0.2s ease;
+}
+.settings-switch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 4px #193f3240;
+  transition: transform 0.2s ease;
+}
+.settings-switch[aria-checked='true'] {
+  background: var(--warning);
+}
+.settings-switch[aria-checked='true']::after {
+  transform: translateX(24px);
+}
+.settings-switch--small {
+  display: block;
+  width: 44px;
+  height: 26px;
+}
+.settings-switch--small::after {
+  width: 18px;
+  height: 18px;
+}
+.settings-switch--small[aria-checked='true'] {
+  background: var(--forest);
+}
+.settings-switch--small[aria-checked='true']::after {
+  transform: translateX(18px);
+}
+.settings-enter {
+  animation: dialog-enter 0.25s ease both;
+}
+/* Bảng nhiều cột: khung hẹp thì mỗi dòng thành một thẻ, không phải kéo ngang. */
+.data-table {
+  container-type: inline-size;
+}
+.data-table[data-many] {
+  --many-columns: 1;
+}
+.data-table-scroll {
+  overflow-x: auto;
+}
+.data-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+:is(.workspace, .ui-dialog) .data-table :is(th, td) {
+  padding: 12px;
+  vertical-align: middle;
+}
+:is(.workspace, .ui-dialog) .data-table :is(th, td):first-child {
+  padding-left: 20px;
+}
+:is(.workspace, .ui-dialog) .data-table :is(th, td):last-child {
+  padding-right: 20px;
+}
+.data-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+.data-table td small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.data-table td :is(a:not(.ui-icon-button), .table-link) {
+  color: var(--forest);
+  font-weight: 600;
+}
+.data-table td :is(a:not(.ui-icon-button), .table-link):hover {
+  text-decoration: underline;
+}
+.data-table .table-link {
+  text-align: left;
+}
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.row-actions .ui-icon-button,
+.data-table-foot .ui-icon-button {
+  display: grid;
+  place-items: center;
+}
+.data-table-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.data-table-foot > span:first-child {
+  margin-right: auto;
+}
+.data-table-foot label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:is(.workspace, .ui-dialog) .data-table-foot select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  font-size: 13px;
+}
+.data-table-foot button:disabled {
+  opacity: 0.35;
+}
+/* Bảng ít cột vẫn vừa khung hẹp, nên chỉ đổi thành thẻ khi hẹp cỡ điện thoại. */
+@container (max-width: 440px) or ((max-width: 640px) and style(--many-columns: 1)) {
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .data-table :is(table, tbody, tr) {
+    display: block;
+  }
+  .data-table tr {
+    padding: 12px 16px;
+  }
+  :is(.workspace, .ui-dialog) .data-table td,
+  :is(.workspace, .ui-dialog) .data-table td:is(:first-child, :last-child) {
+    display: grid;
+    grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+    padding: 5px 0;
+  }
+  .data-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .data-table td > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }

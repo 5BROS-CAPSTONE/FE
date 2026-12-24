@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Field } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
-import Notice from '@/components/ui/Notice'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
 import {
@@ -15,7 +14,8 @@ import {
   reopenProblem,
   retireDrone,
 } from '@/features/fleet/fleetRules'
-import { leaveStation, plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
+import { plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
+import { unavailableLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import ActionDialog from '@/features/manager/components/ActionDialog'
@@ -91,7 +91,7 @@ function UnavailableDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'act
         )
       }
     >
-      <Field label="Lý do" htmlFor="unavailable-reason" required>
+      <Field label="Lý do" htmlFor="unavailable-reason" required hint="Bắt buộc nhập lý do">
         <textarea
           id="unavailable-reason"
           className={inputClass()}
@@ -101,7 +101,7 @@ function UnavailableDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'act
           onChange={(event) => setReason(event.target.value)}
         />
       </Field>
-      <FlightImpact flights={plannedFlights(requests, [drone.id])} release />
+      <FlightImpact flights={plannedFlights(requests, [drone.id])} release showEmpty />
     </ActionDialog>
   )
 }
@@ -118,7 +118,7 @@ function ReopenDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
         action={{ label: 'Đi tới gắn pin', onClick: () => navigate(fleetPaths.drone(drone.id, 'pin')) }}
         onClose={onClose}
       >
-        {problem} Gắn đủ pin rồi mở lại.
+        {problem} Drone vẫn ở trạng thái Không khả dụng, gắn đủ pin rồi mở lại.
       </BlockedDialog>
     )
   return (
@@ -131,7 +131,10 @@ function ReopenDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
     >
       <FactRows
         items={[
-          ['Lý do trước đó', drone.unavailableReason],
+          [
+            'Lý do Không khả dụng trước đó',
+            `${unavailableLabels[drone.unavailableKind ?? 'OTHER']} – ${drone.unavailableReason ?? ''}`,
+          ],
           ['Từ lúc', since && formatMoment(since.at)],
           ['Bộ pin', `${batteryCount(fleet, drone)}, đủ theo ${getProfile(drone.profileId)?.model}`],
         ]}
@@ -143,7 +146,6 @@ function ReopenDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
 function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>) {
   const { fleet, requests, act } = useFleetWork()
   const batteries = attachedTo(fleet, drone.id)
-  const station = requests.stations.find((item) => item.id === requests.droneStations[drone.id])
   return (
     <ActionDialog
       title={`Ngưng sử dụng ${drone.name}?`}
@@ -155,24 +157,19 @@ function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
         act(
           (draft, actor) => retireDrone(draft, actor, drone.id),
           `Đã ngưng sử dụng ${drone.name}.`,
-          (draft, actor) => {
-            releaseFlights(draft, actor, drone.id, `${drone.name} đã ngưng sử dụng.`)
-            leaveStation(draft, actor, drone)
-          },
+          (draft, actor) => releaseFlights(draft, actor, drone.id, `${drone.name} đã ngưng sử dụng.`),
         )
       }
     >
-      {(batteries.length > 0 || station) && (
-        <Notice className="">
-          <ul className="space-y-1">
-            {batteries.map((battery) => (
-              <li key={battery.code}>Pin {battery.code} được tháo ra, về Chưa gán.</li>
-            ))}
-            {station && <li>Drone được gỡ khỏi {station.name}.</li>}
-          </ul>
-        </Notice>
-      )}
-      <FlightImpact flights={plannedFlights(requests, [drone.id])} release />
+      <FactRows
+        items={[
+          [
+            'Pin được tháo khỏi drone',
+            batteries.length ? `${batteries.map((battery) => battery.code).join(', ')} → Chưa gán` : 'Không có pin',
+          ],
+        ]}
+      />
+      <FlightImpact flights={plannedFlights(requests, [drone.id])} release showEmpty />
     </ActionDialog>
   )
 }

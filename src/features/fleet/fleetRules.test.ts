@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { droneOptions, isStale, slotOf } from '@/features/manager/planning'
-import { moveDrone } from '@/features/manager/stationRules'
 import { vnDate } from '@/features/requests/dates'
 import type { RequestsData } from '@/features/requests/types'
 import { seedFleet } from '@/mocks/data'
 import { seedRequests } from '@/mocks/requests'
 import type { Drone, ProfileSpecs } from '@/types'
-import { leaveStation, plannedFlights, releaseFlights, reviewFlights } from './flightImpact'
+import { plannedFlights, releaseFlights, reviewFlights } from './flightImpact'
 import {
   addBattery,
   attachBattery,
@@ -75,7 +74,7 @@ describe('UAV Profile', () => {
 
 describe('drone', () => {
   it('drone mới chưa bay được, gắn đủ pin vẫn phải mở lại', () => {
-    const input = { name: 'T20P(4)', serial: 'SN-0004', profileId: 'p-t20p', note: '' }
+    const input = { name: 'T20P(4)', serial: 'SN-0004', profileId: 'p-t20p' }
     const id = createDrone(data, actor, input)
     expect(() => createDrone(data, actor, { ...input, serial: 'sn-0004' })).toThrow('Serial đã có')
     expect(() => reopenDrone(data, actor, id)).toThrow('0/1')
@@ -98,7 +97,7 @@ describe('drone', () => {
   })
 
   it('đổi UAV Profile phải tháo hết pin, và được ghi vào lịch sử', () => {
-    const change = { name: 'T20P(1)', profileId: 'p-t25', note: '' }
+    const change = { name: 'T20P(1)', profileId: 'p-t25' }
     expect(() => updateDrone(data, actor, 'd-t20p-1', change)).toThrow('Tháo hết pin')
     markUnavailable(data, actor, 'd-t20p-1', 'Khai nhầm dòng')
     detachBattery(data, actor, 'd-t20p-1', 'PIN-T20P-01', '')
@@ -203,7 +202,7 @@ describe('bảo trì', () => {
   })
 })
 
-describe('ảnh hưởng tới lịch bay và trạm', () => {
+describe('ảnh hưởng tới lịch bay', () => {
   const person = { customerId: '', name: actor.name, now: actor.now }
   let requests: RequestsData
   let droneId: string
@@ -231,20 +230,10 @@ describe('ảnh hưởng tới lịch bay và trạm', () => {
     const [{ ticket, log }] = plannedFlights(requests, [droneId])
     const other = requests.missionTickets.find((item) => item.code !== ticket.code)!
     const resource = { id: droneId, name: 'X', model: 'T20P', problem: '', maxFlightTimeMin: 15 }
-    const plan = { ...log, mode: 'ON_SITE' as const }
-    const problem = () => droneOptions(requests, other, plan, slotOf(log), [resource], null)[0].problem
+    const problem = () => droneOptions(requests, other, slotOf(log), [resource], null)[0].problem
     expect(problem()).toBe('Trùng lịch')
     releaseFlights(requests, person, droneId, 'Hỏng cánh quạt.')
     expect(problem()).toBe('')
-  })
-
-  it('ngưng sử dụng thì gỡ khỏi trạm và ghi lại lần chuyển', () => {
-    const station = requests.stations.find((item) => item.active)!
-    if (requests.droneStations[droneId] !== station.id)
-      moveDrone(requests, person, { id: droneId, name: 'T20P' }, station.id)
-    leaveStation(requests, person, { id: droneId, name: 'T20P' })
-    expect(requests.droneStations[droneId]).toBeFalsy()
-    expect(requests.droneMoves?.some((move) => move.droneId === droneId && move.to === null)).toBe(true)
   })
 })
 

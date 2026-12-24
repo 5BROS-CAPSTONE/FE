@@ -197,6 +197,7 @@ export function sampleAssessments(now: Date): AssessmentSnapshot[] {
       Math.max(0, 60 - values.SOC) * 0.007
     return {
       code: `DG-${String(60 - index).padStart(3, '0')}`,
+      mission: `MT-2026-${String(60 - index).padStart(4, '0')}`,
       at: `${vnDate(now, -1 - Math.floor(index * 1.45))}T06:${10 + (index % 5) * 10}:00+07:00`,
       type,
       profileId: profiles[index % profiles.length],

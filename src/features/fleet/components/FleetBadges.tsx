@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/Badge'
 import type { Battery, Drone, MaintenanceTicket } from '@/types'
-import { batteryStatus } from '../fleetRules'
+import { formatDay } from '@/features/requests/dates'
+import { batteryStatus, currentSoh, isSohExpired } from '../fleetRules'
 import {
   batteryStatusLabels,
   batteryStatusTones,
@@ -29,4 +30,19 @@ export function BatteryBadge({ battery }: { battery: Battery }) {
 export function MaintenanceBadge({ ticket }: { ticket: MaintenanceTicket }) {
   const { label, tone } = maintenanceState(ticket)
   return <Badge tone={tone}>{label}</Badge>
+}
+
+/** SoH hiện hành kèm ngày đo; bản đo quá hạn thì báo ngay bên dưới. */
+export function SohValue({ battery }: { battery: Battery }) {
+  const { value, date } = currentSoh(battery)
+  return (
+    <>
+      {value}% <span className="text-on-surface-variant">· {formatDay(date)}</span>
+      {!battery.retiredAt && isSohExpired(battery, new Date()) && (
+        <span className="mt-1 block">
+          <Badge tone="warning">SoH quá hạn</Badge>
+        </span>
+      )}
+    </>
+  )
 }

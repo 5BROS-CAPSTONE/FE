@@ -1,13 +1,16 @@
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
+import DataTable from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
-import { inputClass } from '@/components/ui/inputClass'
 import PageHeading from '@/components/ui/PageHeading'
+import ListFilters from '@/features/fleet/components/ListFilters'
 import { flightStatusLabels } from '@/features/requests/labels'
 import { useRequests } from '@/features/requests/requestsContext'
 import type { FlightStatus } from '@/features/requests/types'
-import LogRow from '../components/LogRow'
-import { allLogs } from '../planning'
+import { fieldName } from '../common'
+import { LogBadge } from '../components/LogRow'
+import { staffPaths } from '../paths'
+import { allLogs, slotText } from '../planning'
 import { useDroneResources } from '../useDroneResources'
 import { formatDay } from '@/features/requests/dates'
 
@@ -40,56 +43,61 @@ export default function LogsPage() {
   return (
     <>
       <PageHeading title="Log bay" subtitle="Mọi chuyến bay đã lên lịch, đang bay và đã kết thúc." />
-      <div role="group" aria-label="Lọc theo trạng thái" className="ui-chips mb-3">
-        <button type="button" aria-pressed={!status} onClick={() => filter({ trangThai: '' })}>
-          Tất cả <span>{all.length}</span>
-        </button>
-        {statuses.map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={status === value}
-            onClick={() => filter({ trangThai: value })}
-          >
-            {flightStatusLabels[value]} <span>{all.filter(({ log }) => log.status === value).length}</span>
-          </button>
-        ))}
-      </div>
-      <input
-        type="search"
-        aria-label="Tìm chuyến bay"
+      <ListFilters
+        label="Lọc theo trạng thái"
+        chips={[
+          { value: '', label: 'Tất cả', count: all.length },
+          ...statuses.map((value) => ({
+            value,
+            label: flightStatusLabels[value],
+            count: all.filter(({ log }) => log.status === value).length,
+          })),
+        ]}
+        value={status}
+        onChip={(trangThai) => filter({ trangThai })}
+        search={search}
         placeholder="Tìm theo phiếu, Operator, drone, ngày"
-        className={`${inputClass()} mb-4 w-full`}
-        value={search}
-        onChange={(event) => filter({ tim: event.target.value })}
+        onSearch={(tim) => filter({ tim })}
       />
-      <div className="operation-panel overflow-hidden bg-surface-container-lowest">
-        {logs.length ? (
-          <div className="ticket-rows ticket-rows--staff">
-            <div className="ticket-row-head" aria-hidden="true">
-              <span>Chuyến bay</span>
-              <span>Operator</span>
-              <span>Drone</span>
-              <span>Trạng thái</span>
-            </div>
-            {logs.map(({ ticket, log }) => (
-              <LogRow
-                key={`${ticket.code}-${log.number}`}
-                ticket={ticket}
-                log={log}
-                droneName={droneName(log.droneId)}
-                showDate
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="search_off" title="Không có chuyến bay nào khớp">
-            <Button variant="outline" className="mt-2" onClick={() => setParams({}, { replace: true })}>
-              Xem tất cả chuyến bay
-            </Button>
-          </EmptyState>
-        )}
-      </div>
+      {logs.length ? (
+        <div className="operation-panel overflow-hidden bg-surface-container-lowest">
+          <DataTable
+            label="Danh sách log bay"
+            rows={logs}
+            keyOf={({ ticket, log }) => `${ticket.code}-${log.number}`}
+            unit="chuyến bay"
+            resetKey={params.toString()}
+            columns={[
+              {
+                label: 'Log bay',
+                cell: ({ ticket, log }) => (
+                  <>
+                    <Link to={staffPaths.log(ticket.code, log.number)}>{ticket.title}</Link>
+                    <small>
+                      {ticket.code} · Chuyến {log.number}
+                    </small>
+                  </>
+                ),
+              },
+              { label: 'Ngày và khung giờ', cell: ({ log }) => slotText(log) },
+              { label: 'Cánh đồng', cell: ({ ticket }) => fieldName(data, ticket.terms.fieldId) },
+              { label: 'Drone', cell: ({ log }) => droneName(log.droneId) },
+              { label: 'Operator', cell: ({ log }) => log.operator },
+              { label: 'Trạng thái', cell: ({ ticket, log }) => <LogBadge ticket={ticket} log={log} /> },
+              {
+                label: 'Thao tác',
+                cell: ({ ticket, log }) => <Link to={staffPaths.log(ticket.code, log.number)}>Mở log</Link>,
+              },
+            ]}
+          />
+        </div>
+      ) : (
+        <EmptyState icon="search_off" title="Không có chuyến bay nào khớp">
+          <Button variant="outline" className="mt-2" onClick={() => setParams({}, { replace: true })}>
+            Xem tất cả chuyến bay
+          </Button>
+        </EmptyState>
+      )}
     </>
   )
 }

@@ -14,9 +14,6 @@ import PlanningPage from './pages/PlanningPage'
 import PlanWizardPage from './pages/PlanWizardPage'
 import ReportPage from './pages/ReportPage'
 import StaffTicketListPage from './pages/StaffTicketListPage'
-import StationDetailPage from './pages/StationDetailPage'
-import StationFormPage from './pages/StationFormPage'
-import StationsPage from './pages/StationsPage'
 
 export const managerRoutes: RouteObject[] = [
   {
@@ -32,10 +29,6 @@ export const managerRoutes: RouteObject[] = [
       { path: 'lap-ke-hoach/:code', element: <PlanWizardPage /> },
       { path: 'log-bay', element: <LogsPage /> },
       { path: 'log-bay/:code/:number', element: <LogDetailPage /> },
-      { path: 'tram-drone', element: <StationsPage /> },
-      { path: 'tram-drone/moi', element: <StationFormPage key="new" /> },
-      { path: 'tram-drone/:id', element: <StationDetailPage /> },
-      { path: 'tram-drone/:id/sua', element: <StationFormPage key="edit" /> },
       { path: 'bao-cao', element: <ReportPage /> },
       { path: 'quyet-dinh-dss', element: <DssReportPage /> },
     ],

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
 import { Field } from '@/components/ui/FormFields'
@@ -12,6 +12,7 @@ import FieldMap, { type MapShape } from '@/features/requests/components/FieldMap
 import {
   ConfirmDialog,
   Conversation,
+  FactRows,
   Facts,
   ReasonDialog,
   TicketBadge,
@@ -25,7 +26,7 @@ import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import { problemOf, type Actor } from '@/features/requests/ticketRules'
 import type { FieldTicket, RequestsData } from '@/features/requests/types'
-import { customerName, staffFieldTickets } from '../common'
+import { customerContact, staffFieldTickets } from '../common'
 import ActionDialog from '../components/ActionDialog'
 import DeactivateFieldDialog from '../components/DeactivateFieldDialog'
 import HandOverDialog from '../components/HandOverDialog'
@@ -81,16 +82,12 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
     else if (field) navigate(staffPaths.editField(field.id, ticket.code))
     else navigate(staffPaths.newField(ticket.code))
   }
-  const changed = (label: string, before: string, after: string): [string, string] => [
-    label,
-    ticket.action === 'EDIT_FIELD' && before !== after ? `${after || '—'}\nHiện tại: ${before || '—'}` : after,
-  ]
   return (
     <>
       <PageHeading
         crumbs={[{ label: 'Phiếu cánh đồng', to: '/phieu-canh-dong' }, { label: ticket.code }]}
         title={ticket.title}
-        subtitle={`Khách hàng: ${customerName(data, ticket.customerId)}`}
+        subtitle={`Khách hàng: ${customerContact(data, ticket.customerId)}`}
         badge={<TicketBadge status={ticket.status} step={step} />}
       />
       <div className="ticket-layout">
@@ -137,6 +134,15 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
               </div>
             ) : null}
           </TicketStatusCard>
+          {ticket.status === 'NEEDS_INFO' && ticket.needs && (
+            <Notice
+              tone="warning"
+              className=""
+              title={ticket.needPhase === 'post' ? 'Nội dung cần khách xác nhận' : 'Đã yêu cầu khách bổ sung'}
+            >
+              {ticket.needs}
+            </Notice>
+          )}
           {ticket.reopenReason && ticket.status === 'IN_PROGRESS' && (
             <Notice tone="warning" className="" title="Khách yêu cầu xử lý lại">
               {ticket.reopenReason}
@@ -157,26 +163,40 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
                   ]}
                 />
               ) : (
-                <Facts
-                  items={[
-                    changed('Tên cánh đồng', field?.name ?? '', proposal.name),
-                    changed('Địa chỉ', field?.address ?? '', proposal.address),
-                    changed(
-                      'Diện tích',
-                      field ? `${formatArea(field.areaHa)} ha` : '',
-                      area === null ? '' : `${formatArea(area)} ha`,
-                    ),
-                    [
-                      'Ranh giới',
-                      proposal.polygon.length
-                        ? proposal.kmlName
-                          ? `File ${proposal.kmlName}`
-                          : 'Khách vẽ trên bản đồ'
-                        : 'Chưa có, chỉ nhập diện tích',
-                    ],
-                    ['Ghi chú', proposal.note],
-                  ]}
-                />
+                <div className="grid gap-4 md:grid-cols-2">
+                  <CompareCard title="Hiện tại">
+                    {field ? (
+                      <FactRows
+                        items={[
+                          ['Tên', field.name],
+                          ['Diện tích', `${formatArea(field.areaHa)} ha`],
+                          ['Địa chỉ', field.address],
+                          ['Trạng thái', field.active ? 'Đang sử dụng' : 'Đã ngưng'],
+                        ]}
+                      />
+                    ) : (
+                      <p className="text-body-sm text-on-surface-variant">Chưa có, đây là cánh đồng mới.</p>
+                    )}
+                  </CompareCard>
+                  <CompareCard title="Khách đề xuất" highlight>
+                    <FactRows
+                      items={[
+                        ['Tên', proposal.name],
+                        ['Diện tích', area === null ? '' : `${formatArea(area)} ha`],
+                        ['Địa chỉ', proposal.address],
+                        [
+                          'Ranh giới',
+                          !proposal.polygon.length
+                            ? 'Chưa có, chỉ nhập diện tích'
+                            : proposal.kmlName
+                              ? `File ${proposal.kmlName}`
+                              : 'Khách vẽ trên bản đồ',
+                        ],
+                        ['Ghi chú', proposal.note],
+                      ]}
+                    />
+                  </CompareCard>
+                </div>
               )}
               {shapes.length > 0 && <FieldMap title="Vị trí cánh đồng và đề xuất của khách" shapes={shapes} />}
             </div>
@@ -209,13 +229,15 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
         <TicketSidePanel
           facts={[
             ['Mã phiếu', ticket.code],
-            ['Khách hàng', customerName(data, ticket.customerId)],
+            ['Khách hàng', customerContact(data, ticket.customerId)],
+            ['Hành động', ticket.action && fieldActionLabels[ticket.action]],
             ['Ngày gửi', ticket.submittedAt && formatMoment(ticket.submittedAt)],
             ...(ticket.createdBy ? ([['Người lập thay', ticket.createdBy]] as [string, string][]) : []),
             ['Manager tiếp nhận', ticket.accepted ? ticket.manager : 'Chưa có'],
             ['Đang giữ phiếu', ticket.assignee === 'customer' ? 'Khách hàng' : (ticket.handler ?? 'Chưa có')],
           ]}
           history={ticket.history}
+          showStatus
           action={
             actions.handOver && (
               <div className="space-y-2">
@@ -247,6 +269,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
           title={`Từ chối phiếu ${ticket.code}?`}
           description="Khách sẽ thấy lý do này. Phiếu bị từ chối không mở lại được."
           label="Lý do từ chối"
+          placeholder="Lý do sẽ gửi cho khách"
           confirm="Từ chối phiếu"
           danger
           onClose={close}
@@ -260,6 +283,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
           title="Yêu cầu khách bổ sung"
           description="Phiếu chuyển sang khách và quay lại hàng đợi khi khách trả lời."
           label="Thông tin cần bổ sung"
+          placeholder="Ví dụ: gửi lại ranh giới phía bờ kênh"
           confirm="Gửi yêu cầu"
           onClose={close}
           onConfirm={(text) => act((draft, actor, code) => askFieldInfo(draft, actor, code, text), 'Đã gửi yêu cầu.')}
@@ -280,7 +304,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
       {dialog === 'handOver' && (
         <HandOverDialog
           title="Bàn giao phiếu"
-          description="Phiếu vẫn ở trạng thái đang xử lý, người nhận sẽ làm tiếp."
+          description={`Người nhận sẽ làm tiếp. ${ticket.manager} vẫn là Manager đã tiếp nhận phiếu.`}
           people={fieldRecipients(userName).map((name) => ({ name, role: 'Manager' }))}
           onClose={close}
           onConfirm={(recipient, note) =>
@@ -296,6 +320,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
           title={`Hủy phiếu ${ticket.code}?`}
           description="Khách sẽ thấy lý do này. Phiếu đã hủy không mở lại được."
           label="Lý do hủy"
+          placeholder="Lý do sẽ gửi cho khách"
           confirm="Hủy phiếu"
           danger
           onClose={close}
@@ -310,6 +335,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
       {dialog === 'resolve' && (
         <ResolveDialog
           done={ticket.done}
+          version={ticket.resultVersion + 1}
           onClose={close}
           onConfirm={(level, text) =>
             act((draft, actor, code) => resolveFieldTicket(draft, actor, code, level, text), 'Đã gửi kết quả.')
@@ -320,12 +346,26 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
   )
 }
 
+function CompareCard({ title, highlight, children }: { title: string; highlight?: boolean; children: ReactNode }) {
+  return (
+    <section
+      aria-label={title}
+      className={`rounded-lg border p-4 ${highlight ? 'border-primary bg-surface-container-low' : 'border-outline-variant'}`}
+    >
+      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
+      {children}
+    </section>
+  )
+}
+
 function ResolveDialog({
   done,
+  version,
   onConfirm,
   onClose,
 }: {
   done: string
+  version: number
   onConfirm: (level: string, text: string) => string | null
   onClose: () => void
 }) {
@@ -334,7 +374,7 @@ function ResolveDialog({
   return (
     <ActionDialog
       title="Gửi kết quả cho khách"
-      description="Khách xem kết quả rồi đóng phiếu, hoặc yêu cầu xử lý lại."
+      description={`Kết quả phiên bản ${version}. Khách xem rồi đóng phiếu, hoặc yêu cầu xử lý lại.`}
       confirm="Gửi kết quả"
       onClose={onClose}
       onConfirm={() => onConfirm(level, text)}

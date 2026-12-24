@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
+import Icon from '@/components/ui/Icon'
 
 interface MetricCardProps {
   label: string
   value: string | number
   note?: string
+  icon?: string
   /** Có onClick thì thẻ trở thành nút lọc danh sách. */
   selected?: boolean
   onClick?: () => void
@@ -11,13 +13,23 @@ interface MetricCardProps {
   to?: string
 }
 
-export default function MetricCard({ label, value, note, selected, onClick, to }: MetricCardProps) {
-  const body = (
+export default function MetricCard({ label, value, note, icon, selected, onClick, to }: MetricCardProps) {
+  const text = (
     <>
       <span className="block text-body-sm text-on-surface-variant">{label}</span>
       <span className="mt-1 block text-headline-lg text-on-surface">{value}</span>
       {note && <span className="mt-1 block text-xs text-on-surface-variant">{note}</span>}
     </>
+  )
+  const body = icon ? (
+    <span className="flex items-center justify-between gap-4">
+      <span className="min-w-0">{text}</span>
+      <span className="ui-icon-tile">
+        <Icon name={icon} size={22} />
+      </span>
+    </span>
+  ) : (
+    text
   )
   if (to)
     return (

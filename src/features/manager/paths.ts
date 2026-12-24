@@ -17,10 +17,6 @@ export const staffPaths = {
   newField: (ticketCode?: string) => `${root}/khu-vuc-canh-tac/moi${ticketCode ? `?phieu=${ticketCode}` : ''}`,
   editField: (id: string, ticketCode?: string) =>
     `${root}/khu-vuc-canh-tac/${id}/sua${ticketCode ? `?phieu=${ticketCode}` : ''}`,
-  stations: `${root}/tram-drone`,
-  newStation: `${root}/tram-drone/moi`,
-  station: (id: string) => `${root}/tram-drone/${id}`,
-  editStation: (id: string) => `${root}/tram-drone/${id}/sua`,
   reports: `${root}/bao-cao`,
   dssReport: `${root}/quyet-dinh-dss`,
   overrides: `${root}/ra-soat-override`,

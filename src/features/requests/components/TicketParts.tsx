@@ -125,6 +125,7 @@ interface ReasonDialogProps {
   description?: string
   label: string
   confirm: string
+  placeholder?: string
   danger?: boolean
   /** Trả câu lỗi để giữ hộp thoại, null khi xong. */
   onConfirm: (text: string) => string | null
@@ -132,7 +133,16 @@ interface ReasonDialogProps {
 }
 
 /** Hộp thoại bắt buộc nhập nội dung trước khi làm thao tác. */
-export function ReasonDialog({ title, description, label, confirm, danger, onConfirm, onClose }: ReasonDialogProps) {
+export function ReasonDialog({
+  title,
+  description,
+  label,
+  confirm,
+  placeholder,
+  danger,
+  onConfirm,
+  onClose,
+}: ReasonDialogProps) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   return (
@@ -162,6 +172,7 @@ export function ReasonDialog({ title, description, label, confirm, danger, onCon
       <Field label={label} htmlFor="ticket-reason" required error={error}>
         <textarea
           id="ticket-reason"
+          placeholder={placeholder}
           className={inputClass(error)}
           maxLength={1000}
           value={text}

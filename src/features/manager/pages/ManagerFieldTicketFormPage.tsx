@@ -8,7 +8,7 @@ import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import { ownFields } from '@/features/requests/ticketRules'
 import type { FieldTicketInput } from '@/features/requests/types'
-import { staffFieldTickets } from '../common'
+import { customerContact, staffFieldTickets } from '../common'
 import { managerFieldActions, saveTicketForCustomer } from '../fieldRules'
 import { staffPaths } from '../paths'
 
@@ -64,7 +64,7 @@ export default function ManagerFieldTicketFormPage() {
                 value={customerId}
                 placeholder="Chọn khách hàng"
                 disabled={!!ticket}
-                options={data.customers.map(({ id, name }) => ({ value: id, label: `${name} · ${id}` }))}
+                options={data.customers.map(({ id }) => ({ value: id, label: `${customerContact(data, id)} · ${id}` }))}
                 onChange={setCustomerId}
               />
             </Field>

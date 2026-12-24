@@ -19,7 +19,9 @@ import {
   useNow,
   type AccountSummary,
 } from './adminOverview'
-import { activeConfig, deploymentStatus, listConfigVersions, listMissionTypes, listModels } from './adminPreview'
+import { deploymentStatus, listModels } from './adminPreview'
+import { getOperatingConfig } from './operatingConfigApi'
+import { listMissionTypes } from './missionTypesApi'
 import {
   actionLabel,
   actorLabel,
@@ -38,7 +40,6 @@ interface Overview {
     missionTypes: number
     missionTypesTotal: number
     activeConfig?: number
-    configVersions: number
     models: number
     activeDeployments: number
     waitingReview: number
@@ -60,10 +61,10 @@ export default function AdminHomePage() {
   const mode = session?.mode ?? 'demo'
 
   const load = useCallback(async (): Promise<Overview> => {
-    const [all, types, versions, catalog, audit] = await Promise.all([
+    const [all, types, operating, catalog, audit] = await Promise.all([
       listAllAccounts(mode, token),
-      listMissionTypes(),
-      listConfigVersions(),
+      listMissionTypes(mode, token),
+      getOperatingConfig(mode, token),
       listModels(),
       // Nhật ký lỗi (ví dụ BE chưa có API) không được làm hỏng cả màn Tổng quan.
       listAuditRecords(mode, token, emptyAuditFilter, 0, 6).catch((failure: unknown) => {
@@ -79,8 +80,7 @@ export default function AdminHomePage() {
       config: {
         missionTypes: types.filter((item) => item.active).length,
         missionTypesTotal: types.length,
-        activeConfig: activeConfig(versions)?.versionNo,
-        configVersions: versions.length,
+        activeConfig: operating.current?.versionNo,
         models: catalog.models.length,
         activeDeployments: statuses.filter((status) => status === 'ACTIVE').length,
         waitingReview: statuses.filter((status) => status === 'WAITING_REVIEW').length,
@@ -130,7 +130,7 @@ export default function AdminHomePage() {
       !config.activeConfig && {
         to: '/admin/thiet-lap',
         tone: 'warning' as const,
-        text: 'Chưa có thiết lập vận hành nào được áp dụng.',
+        text: 'Expert chưa nhập thiết lập vận hành.',
       },
     config &&
       !config.missionTypes && {
@@ -149,7 +149,7 @@ export default function AdminHomePage() {
   const readiness = config
     ? [
         { label: 'Có loại nhiệm vụ đang dùng', ok: config.missionTypes > 0, to: '/admin/loai-nhiem-vu' },
-        { label: 'Đã áp dụng thiết lập vận hành', ok: !!config.activeConfig, to: '/admin/thiet-lap' },
+        { label: 'Expert đã nhập thiết lập vận hành', ok: !!config.activeConfig, to: '/admin/thiet-lap' },
         { label: 'Đã đăng ký model DSS', ok: config.models > 0, to: '/admin/model' },
         { label: 'Có cấu hình model đang kích hoạt', ok: config.activeDeployments > 0, to: '/admin/model' },
       ]

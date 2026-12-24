@@ -14,7 +14,6 @@ export function LogBadge({ ticket, log }: { ticket: MissionTicket; log: FlightLo
   if (log.status === 'PLANNED' && log.conditional?.status === 'PENDING')
     return <Badge tone="warning">Chờ duyệt bay</Badge>
   if (log.handover?.at === null) return <Badge tone="warning">Chờ giao kết quả</Badge>
-  if (log.landed?.stationId && !log.landed.receivedAt) return <Badge tone="warning">Chờ tiếp nhận drone</Badge>
   return <Badge tone={flightStatusTones[log.status]}>{flightStatusLabels[log.status]}</Badge>
 }
 

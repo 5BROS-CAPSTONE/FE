@@ -95,15 +95,6 @@ export function managerMissionStep(ticket: MissionTicket, me: string): NextStep 
       cta: 'Xem và duyệt',
       to: logPath(conditional.number),
     }
-  const intake = ticket.logs.find((log) => log.landed?.stationId && !log.landed.receivedAt)
-  if (intake)
-    return {
-      needsYou: true,
-      title: 'Drone đã về trạm, chờ tiếp nhận',
-      detail: `Chuyến ${intake.number} hạ cánh tại ${intake.landed!.place}.`,
-      cta: 'Tiếp nhận',
-      to: logPath(intake.number),
-    }
   if (isFlying(ticket)) return idle('Đang bay', 'Chờ Operator báo kết quả chuyến bay.', to)
   if (ticket.logs.some((log) => log.handover?.at === null))
     return idle('Đã hạ cánh', 'Chờ Operator giao kết quả chuyến bay.', to)

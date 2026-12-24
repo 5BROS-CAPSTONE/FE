@@ -1,17 +1,20 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { Badge } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
+import DataTable, { RowActions } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
+import Icon from '@/components/ui/Icon'
+import MetricCard from '@/components/ui/MetricCard'
 import PageHeading from '@/components/ui/PageHeading'
-import { FleetRow, FleetRows } from '@/features/fleet/components/FleetRow'
 import ListFilters from '@/features/fleet/components/ListFilters'
 import { activeDrones } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import { useListParams } from '@/features/fleet/useListParams'
 import type { UavProfile } from '@/types'
+import ProfileSpecDialog from '../components/ProfileSpecDialog'
 import RetireProfileDialog from '../components/RetireProfileDialog'
 
 const states = [
@@ -26,17 +29,19 @@ export default function UavProfileListPage() {
   const { fleet } = useFleetWork()
   const { get, set, clear } = useListParams()
   const [retiring, setRetiring] = useState<UavProfile | null>(null)
+  const [viewing, setViewing] = useState<UavProfile | null>(null)
   const state = get('tinhTrang')
   const search = get('tim')
   const matching = fleet.profiles.filter((profile) =>
     `${profile.manufacturer} ${profile.model}`.toLowerCase().includes(search.trim().toLowerCase()),
   )
   const rows = matching.filter((profile) => !state || profile.status === state)
+  const using = (profile: UavProfile) => activeDrones(fleet, profile.id).length
   return (
     <>
       <PageHeading
         title="UAV Profile"
-        subtitle="Thông số của từng dòng drone, dùng để tính năng lượng và kiểm tra an toàn bay."
+        subtitle="Hồ sơ thông số theo dòng drone, dùng cho luật an toàn và ước tính năng lượng."
         actions={
           can('uav-profile:create') && (
             <Button icon="add" onClick={() => navigate(fleetPaths.newProfile)}>
@@ -45,6 +50,20 @@ export default function UavProfileListPage() {
           )
         }
       />
+      <section className="mb-4 grid gap-3 sm:grid-cols-2" aria-label="Số liệu nhanh">
+        <MetricCard
+          icon="layers"
+          label="Tổng số UAV Profile"
+          value={fleet.profiles.length}
+          note={`${fleet.profiles.filter((profile) => profile.status === 'active').length} đang hoạt động`}
+        />
+        <MetricCard
+          icon="flight_takeoff"
+          label="Drone đang dùng các profile"
+          value={fleet.profiles.reduce((total, profile) => total + using(profile), 0)}
+          note="Tổng thiết bị gán profile, không tính drone đã ngưng"
+        />
+      </section>
       <ListFilters
         label="Lọc theo trạng thái"
         chips={states.map((item) => ({
@@ -54,59 +73,92 @@ export default function UavProfileListPage() {
         value={state}
         onChip={(value) => set('tinhTrang', value)}
         search={search}
-        placeholder="Tìm theo hãng hoặc model"
+        placeholder="Tìm kiếm theo hãng hoặc model (ví dụ: Agras T20P, T25...)"
         onSearch={(value) => set('tim', value)}
       />
       {rows.length ? (
-        <FleetRows head={['Dòng drone', 'Giới hạn', 'Đang dùng', 'Trạng thái']}>
-          {rows.map((profile) => (
-            <FleetRow
-              key={profile.id}
-              to={fleetPaths.profile(profile.id)}
-              icon="precision_manufacturing"
-              title={profile.model}
-              detail={`${profile.manufacturer} · phiên bản v${profile.version}`}
-              brief={`Tải ${profile.maxPayloadKg} kg · ${activeDrones(fleet, profile.id).length} drone`}
-              field={
-                <>
-                  Tải {profile.maxPayloadKg} kg<small>Gió đến {profile.maxWindMs} m/s</small>
-                </>
-              }
-              fact={
-                <>
-                  {activeDrones(fleet, profile.id).length} drone<small>{profile.batteriesPerDrone} pin mỗi drone</small>
-                </>
-              }
-              status={
-                <Badge tone={profile.status === 'active' ? 'success' : 'muted'}>
-                  {profile.status === 'active' ? 'Đang hoạt động' : 'Ngưng sử dụng'}
-                </Badge>
-              }
-              menu={
-                can('uav-profile:update') && profile.status === 'active'
-                  ? [
-                      { label: 'Sửa thông số', onClick: () => navigate(fleetPaths.editProfile(profile.id)) },
-                      ...(can('drone:read')
-                        ? [
-                            {
-                              label: 'Xem drone đang dùng',
-                              onClick: () => navigate(`${fleetPaths.drones}?profile=${profile.id}`),
-                            },
-                          ]
-                        : []),
-                      { label: 'Ngưng sử dụng', danger: true, onClick: () => setRetiring(profile) },
-                    ]
-                  : undefined
-              }
-            />
-          ))}
-        </FleetRows>
+        <div className="operation-panel overflow-hidden bg-surface-container-lowest">
+          <DataTable
+            label="Danh sách UAV Profile"
+            unit="hồ sơ"
+            resetKey={`${state}|${search}`}
+            rows={rows}
+            keyOf={(profile) => profile.id}
+            columns={[
+              {
+                label: 'Tên model',
+                cell: (profile) => (
+                  <span className="flex items-center gap-3 whitespace-nowrap">
+                    <span className="ui-icon-tile ui-icon-tile--small">
+                      <Icon name="precision_manufacturing" size={18} />
+                    </span>
+                    <Link to={fleetPaths.profile(profile.id)}>{profile.model}</Link>
+                  </span>
+                ),
+              },
+              { label: 'Hãng', cell: (profile) => profile.manufacturer },
+              { label: 'Phiên bản', cell: (profile) => <Badge>v{profile.version}</Badge> },
+              { label: 'Tải trọng tối đa', cell: (profile) => `${profile.maxPayloadKg} kg` },
+              { label: 'Gió tối đa', cell: (profile) => `${profile.maxWindMs} m/s` },
+              {
+                label: 'Số pin / drone',
+                cell: (profile) => (
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <Icon name="battery_5_bar" size={16} className="text-primary" />
+                    {profile.batteriesPerDrone} pin
+                  </span>
+                ),
+              },
+              {
+                label: 'Số drone đang dùng',
+                cell: (profile) =>
+                  using(profile) && can('drone:read') ? (
+                    <Link to={`${fleetPaths.drones}?profile=${profile.id}`}>
+                      <Badge tone="info">{using(profile)} drone</Badge>
+                    </Link>
+                  ) : (
+                    <Badge>{using(profile)} drone</Badge>
+                  ),
+              },
+              {
+                label: 'Trạng thái',
+                cell: ({ status }) => (
+                  <Badge tone={status === 'active' ? 'success' : 'muted'}>
+                    {status === 'active' ? 'Đang hoạt động' : 'Ngưng sử dụng'}
+                  </Badge>
+                ),
+              },
+              {
+                label: 'Thao tác',
+                cell: (profile) => {
+                  const editable = can('uav-profile:update') && profile.status === 'active'
+                  return (
+                    <RowActions
+                      name={profile.model}
+                      onView={() => setViewing(profile)}
+                      onEdit={editable ? () => navigate(fleetPaths.editProfile(profile.id)) : undefined}
+                      onRetire={editable ? () => setRetiring(profile) : undefined}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        </div>
       ) : (
         <EmptyState icon="search_off" title="Không có UAV Profile nào khớp">
           <Button variant="outline" className="mt-2" onClick={clear}>
             Xem tất cả
           </Button>
         </EmptyState>
+      )}
+      {viewing && (
+        <ProfileSpecDialog
+          profile={viewing}
+          version={viewing.versions[0]}
+          onClose={() => setViewing(null)}
+          onOpen={() => navigate(fleetPaths.profile(viewing.id))}
+        />
       )}
       {retiring && <RetireProfileDialog profile={retiring} onClose={() => setRetiring(null)} />}
     </>

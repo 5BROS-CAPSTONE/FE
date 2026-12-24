@@ -1,9 +1,8 @@
 import { Field, Select } from '@/components/ui/FormFields'
 import Icon from '@/components/ui/Icon'
-import Segmented from '@/components/ui/Segmented'
 import type { MissionTicket, PlanDraft, RequestsData } from '@/features/requests/types'
 import TakeoffMap from './TakeoffMap'
-import { fieldPoints, startModeLabels, stationChoices, type Alternative, type ResourceOption } from '../planning'
+import { fieldPoints, startPlace, type Alternative, type ResourceOption } from '../planning'
 import { formatDay } from '@/features/requests/dates'
 import { shiftLabels } from '@/features/requests/labels'
 import Button from '@/components/ui/Button'
@@ -19,62 +18,30 @@ interface StartStepProps {
 }
 
 export function StartStep({ data, ticket, draft, onChange }: StartStepProps) {
-  const describe = (name: string, distance: number, problem: string) =>
-    `${name} · cách ${distance.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km${problem ? ` · ${problem}` : ''}`
-  const takeoffStations = stationChoices(data, ticket, 'TAKEOFF')
   return (
     <div className="space-y-5">
       <Field label="Xuất phát từ" htmlFor="plan-mode">
-        <Segmented
-          name="plan-mode"
-          label="Xuất phát từ"
-          value={draft.mode}
-          options={[
-            { value: 'ON_SITE', label: startModeLabels.ON_SITE, icon: 'agriculture' },
-            { value: 'FROM_STATION', label: startModeLabels.FROM_STATION, icon: 'home_pin' },
-          ]}
-          onChange={(mode) => onChange({ mode })}
-        />
+        <p id="plan-mode" className="flex items-center gap-2 font-semibold text-on-surface">
+          <Icon name="agriculture" size={20} />
+          {startPlace}
+        </p>
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        {draft.mode === 'FROM_STATION' ? (
-          <Field label="Trạm xuất phát" htmlFor="plan-station" required>
-            <Select
-              id="plan-station"
-              value={draft.stationId}
-              placeholder="Chọn trạm"
-              options={takeoffStations.map((station) => ({
-                value: station.id,
-                label: describe(station.name, station.distance, station.problem),
-              }))}
-              onChange={(stationId) => onChange({ stationId })}
-            />
-          </Field>
-        ) : (
-          <Field label="Điểm cất cánh" htmlFor="plan-takeoff" required>
-            <Select
-              id="plan-takeoff"
-              value={draft.takeoff}
-              placeholder="Chọn điểm"
-              options={pointOptions}
-              onChange={(takeoff) => onChange({ takeoff })}
-            />
-          </Field>
-        )}
+        <Field label="Điểm cất cánh" htmlFor="plan-takeoff" required>
+          <Select
+            id="plan-takeoff"
+            value={draft.takeoff}
+            placeholder="Chọn điểm"
+            options={pointOptions}
+            onChange={(takeoff) => onChange({ takeoff })}
+          />
+        </Field>
         <Field label="Điểm hạ cánh" htmlFor="plan-landing" required>
           <Select
             id="plan-landing"
             value={draft.landing}
             placeholder="Chọn điểm"
-            options={[
-              ...(draft.mode === 'FROM_STATION'
-                ? stationChoices(data, ticket, 'LANDING').map((station) => ({
-                    value: `station:${station.id}`,
-                    label: describe(station.name, station.distance, station.problem),
-                  }))
-                : []),
-              ...pointOptions,
-            ]}
+            options={pointOptions}
             onChange={(landing) => onChange({ landing })}
           />
         </Field>

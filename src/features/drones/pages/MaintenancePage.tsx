@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
+import DataTable from '@/components/ui/DataTable'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { MaintenanceBadge } from '@/features/fleet/components/FleetBadges'
@@ -33,7 +34,7 @@ export default function MaintenancePage() {
           { label: drone.name, to: `/drones/${drone.id}?muc=bao-tri` },
           { label: ticket.id },
         ]}
-        title={ticket.content}
+        title={`Phiếu bảo trì ${ticket.id}`}
         badge={<MaintenanceBadge ticket={ticket} />}
         actions={
           !ticket.result &&
@@ -53,7 +54,8 @@ export default function MaintenancePage() {
             <Facts
               columns={4}
               items={[
-                ['Drone', drone.name],
+                ['Nội dung bảo trì', ticket.content],
+                ['Drone', `${drone.name} · ${drone.serial}`],
                 ['Ngày bắt đầu', formatDay(ticket.startDate)],
                 ['Ngày kết thúc', ticket.endDate && formatDay(ticket.endDate)],
                 ['Số pin lúc đóng', ticket.batteries],
@@ -65,21 +67,19 @@ export default function MaintenancePage() {
             />
           </div>
         </Panel>
-        <Panel title="Linh kiện đã thay">
+        <Panel title="Linh kiện thay">
           {ticket.parts.length ? (
-            <ul className="divide-y divide-outline-variant">
-              {ticket.parts.map((part, index) => (
-                <li key={index} className="flex items-center justify-between gap-4 px-5 py-4">
-                  <span className="min-w-0">
-                    <strong className="block font-semibold">{part.name}</strong>
-                    <small className="text-body-sm text-on-surface-variant">
-                      {[part.code, part.note].filter(Boolean).join(' · ')}
-                    </small>
-                  </span>
-                  <span className="shrink-0">Số lượng: {part.quantity}</span>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              label="Linh kiện thay"
+              rows={ticket.parts}
+              keyOf={(_, index) => String(index)}
+              columns={[
+                { label: 'Tên linh kiện', cell: (part) => part.name },
+                { label: 'Mã linh kiện', cell: (part) => part.code || '—' },
+                { label: 'Số lượng', cell: (part) => part.quantity },
+                { label: 'Ghi chú', cell: (part) => part.note || '—' },
+              ]}
+            />
           ) : (
             <p className="p-5 text-body-sm text-on-surface-variant">
               {ticket.result ? 'Không thay linh kiện nào.' : 'Ghi khi đóng phiếu.'}

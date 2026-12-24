@@ -3,14 +3,14 @@ import type { Actor } from '@/features/requests/ticketRules'
 import { requireText, RuleError } from '@/features/requests/ticketRules'
 import type {
   DssDecision,
-  FlightStatus,
   MissionTicket,
   MissionType,
+  OverrideCase,
   RequestsData,
   ReviewConclusion,
   TicketStatus,
 } from '@/features/requests/types'
-import type { DssGroup } from '@/mocks/dss'
+import type { DssGroup, DssPhase } from '@/mocks/dss'
 import { experts } from '@/mocks/staff'
 import { staffMissionTickets } from './common'
 import { missionArea } from './planning'
@@ -21,12 +21,14 @@ export interface MissionFilter {
   fieldId: string
   operator: string
   droneId: string
-  /** Số ngày gần nhất theo ngày gửi phiếu; 0 là tất cả. */
-  days: number
+  /** Khoảng ngày gửi phiếu, YYYY-MM-DD; rỗng là không giới hạn. */
+  from: string
+  to: string
 }
 
-export function reportMissions(data: RequestsData, filter: MissionFilter, now: Date) {
-  const from = filter.days ? vnDate(now, -filter.days) : ''
+const sentDay = (ticket: MissionTicket) => (ticket.submittedAt ? vnDate(new Date(ticket.submittedAt)) : '')
+
+export function reportMissions(data: RequestsData, filter: MissionFilter) {
   return staffMissionTickets(data).filter(
     (ticket) =>
       (!filter.type || ticket.terms.type === filter.type) &&
@@ -34,7 +36,8 @@ export function reportMissions(data: RequestsData, filter: MissionFilter, now: D
       (!filter.fieldId || ticket.terms.fieldId === filter.fieldId) &&
       (!filter.operator || ticket.logs.some((log) => log.operator === filter.operator)) &&
       (!filter.droneId || ticket.logs.some((log) => log.droneId === filter.droneId)) &&
-      (!from || (!!ticket.submittedAt && vnDate(new Date(ticket.submittedAt)) >= from)),
+      (!filter.from || sentDay(ticket) >= filter.from) &&
+      (!filter.to || sentDay(ticket) <= filter.to),
   )
 }
 
@@ -52,23 +55,34 @@ function flownArea(data: RequestsData, ticket: MissionTicket) {
   return logs.some((log) => log.status === 'COMPLETED') ? missionArea(data, ticket) : 0
 }
 
+/** Mỗi con số trên báo cáo là một tập phiếu, để bấm vào xem được đúng danh sách. */
+const reportSets = {
+  total: () => true,
+  completed: (ticket: MissionTicket) => ticket.logs.some((log) => log.status === 'COMPLETED'),
+  aborted: (ticket: MissionTicket) => ticket.logs.some((log) => log.status === 'ABORTED'),
+  cancelled: (ticket: MissionTicket) => ticket.status === 'CANCELLED' && !flownLogs(ticket).length,
+  blocked: (ticket: MissionTicket) => ticket.logs.some((log) => log.checks?.some((check) => check.blocks.length)),
+  area: (ticket: MissionTicket) => flownLogs(ticket).length > 0,
+  incidents: hasIncident,
+}
+export type ReportSet = keyof typeof reportSets
+
+export const inReportSet = (set: ReportSet, ticket: MissionTicket) => reportSets[set](ticket)
+
 export function missionSummary(data: RequestsData, tickets: MissionTicket[]) {
-  const logs = tickets.flatMap((ticket) => ticket.logs)
-  const count = (status: FlightStatus) => logs.filter((log) => log.status === status).length
-  const completed = tickets.filter((ticket) => ticket.logs.some((log) => log.status === 'COMPLETED'))
-  const waits = completed
-    .filter((ticket) => ticket.submittedAt)
-    .map((ticket) => {
-      const first = ticket.logs.filter((log) => log.status === 'COMPLETED' || log.status === 'ABORTED')[0]
-      return (Date.parse(`${first.date}T${first.start}:00+07:00`) - Date.parse(ticket.submittedAt!)) / dayMs
-    })
+  const count = (set: ReportSet) => tickets.filter(reportSets[set]).length
+  const waits = tickets.filter(reportSets.completed).flatMap((ticket) => {
+    if (!ticket.submittedAt) return []
+    const [first] = flownLogs(ticket)
+    return [(Date.parse(`${first.date}T${first.start}:00+07:00`) - Date.parse(ticket.submittedAt)) / dayMs]
+  })
   return {
     total: tickets.length,
-    completedFlights: count('COMPLETED'),
-    abortedFlights: count('ABORTED'),
-    flights: count('COMPLETED') + count('ABORTED'),
-    incidents: tickets.filter(hasIncident).length,
-    cancelled: tickets.filter((ticket) => ticket.status === 'CANCELLED').length,
+    completed: count('completed'),
+    aborted: count('aborted'),
+    cancelled: count('cancelled'),
+    blocked: count('blocked'),
+    incidents: count('incidents'),
     area: tickets.reduce((sum, ticket) => sum + flownArea(data, ticket), 0),
     waitDays: waits.length ? waits.reduce((sum, days) => sum + days, 0) / waits.length : null,
   }
@@ -103,35 +117,71 @@ export const dssLabels: Record<DssDecision, string> = {
 }
 export const dssDecisions = Object.keys(dssLabels) as DssDecision[]
 
-/** Manager làm khác khuyến nghị theo hướng nào. */
-export const overrideWays: Record<DssDecision, string> = {
-  FLY: 'Không cho bay',
-  DEGRADED: 'Bay thường hoặc không bay',
-  NO_FLY: 'Vẫn cho bay',
-}
-
 const isOverride = (group: DssGroup) =>
   group.recommended === 'NO_FLY' ? group.flown : !group.flown || !!group.ignoredConditions
 
-export function dssReport(all: DssGroup[], type: MissionType | '') {
-  const groups = all.filter((group) => !type || group.type === type)
+export interface DssFilter {
+  type: MissionType | ''
+  model: string
+  phase: DssPhase | ''
+  /** YYYY-MM-DD; rỗng là không giới hạn. */
+  from: string
+  to: string
+}
+
+export const phaseLabels: Record<DssPhase, string> = { PLAN: 'Lập kế hoạch', PREFLIGHT: 'Trước bay' }
+
+export const dssInRange = (all: DssGroup[], filter: DssFilter, now: Date) =>
+  all.filter((group) => {
+    const day = vnDate(now, -group.daysAgo)
+    return (
+      (!filter.type || group.type === filter.type) &&
+      (!filter.model || group.model === filter.model) &&
+      (!filter.phase || group.phase === filter.phase) &&
+      (!filter.from || day >= filter.from) &&
+      (!filter.to || day <= filter.to)
+    )
+  })
+
+/** Các hướng làm khác khuyến nghị; luật cứng thì không làm khác được. */
+const overrideDirections: { recommended: DssDecision; decided: string; test: (group: DssGroup) => boolean }[] = [
+  { recommended: 'FLY', decided: 'Không cho bay', test: (group) => !group.flown },
+  { recommended: 'DEGRADED', decided: 'Bay thường, bỏ điều kiện', test: (group) => !!group.ignoredConditions },
+  { recommended: 'DEGRADED', decided: 'Không cho bay', test: (group) => !group.flown },
+  { recommended: 'NO_FLY', decided: 'Vẫn cho bay', test: (group) => group.flown },
+]
+
+export function dssReport(groups: DssGroup[]) {
   const sum = (test: (group: DssGroup) => boolean) =>
     groups.filter(test).reduce((total, group) => total + group.count, 0)
-  const noFly = sum((group) => group.recommended === 'NO_FLY')
+  const outcome = (stop: boolean, value: DssGroup['outcome']) =>
+    sum((group) => (group.recommended === 'NO_FLY') === stop && group.outcome === value)
   return {
     total: sum(() => true),
     overrides: sum(isOverride),
-    noFly,
+    noFly: sum((group) => group.recommended === 'NO_FLY'),
     hardRule: sum((group) => !!group.hardRule),
-    missedRisk: sum((group) => group.recommended !== 'NO_FLY' && group.outcome === 'BAD'),
-    unlabelled: sum((group) => group.flown && !group.outcome),
-    decisions: dssDecisions.map((decision) => ({
-      decision,
-      count: sum((group) => group.recommended === decision),
-      overridden: sum((group) => group.recommended === decision && isOverride(group)),
-      good: sum((group) => group.recommended === decision && group.outcome === 'GOOD'),
-      bad: sum((group) => group.recommended === decision && group.outcome === 'BAD'),
+    unlabelled: sum((group) => !group.outcome),
+    decisions: dssDecisions.map((decision) => {
+      const same = groups.filter((group) => group.recommended === decision)
+      const count = same.reduce((total, group) => total + group.count, 0)
+      return {
+        decision,
+        count,
+        overridden: sum((group) => group.recommended === decision && isOverride(group)),
+        confidence: count ? same.reduce((total, group) => total + group.confidence * group.count, 0) / count : null,
+      }
+    }),
+    directions: overrideDirections.map(({ recommended, decided, test }) => ({
+      recommended,
+      decided,
+      count: sum((group) => group.recommended === recommended && test(group)),
     })),
+    /** Khuyến nghị so với thực tế; chỉ tính lượt đã có nhãn. */
+    matrix: {
+      fly: { good: outcome(false, 'GOOD'), bad: outcome(false, 'BAD') },
+      stop: { good: outcome(true, 'GOOD'), bad: outcome(true, 'BAD') },
+    },
   }
 }
 
@@ -150,6 +200,8 @@ export interface ReviewInput {
   conclusion: ReviewConclusion | null
   note: string
   rule: string
+  /** Bộ ngưỡng liên quan thêm khi nghi luật; nghi ngưỡng thì luôn là bộ đã dùng. */
+  threshold?: string
   proposal: string
 }
 
@@ -165,8 +217,11 @@ export function reviewOverride(data: RequestsData, actor: Actor, code: string, i
   item.review = {
     conclusion,
     note: requireText(input.note, 'Vui lòng nhập ghi chú rà soát'),
-    rule: conclusion === 'RULE_ISSUE' ? input.rule : '',
-    threshold: conclusion === 'THRESHOLD_ISSUE' ? item.threshold.code : '',
+    rule: suggest && item.rules.some((rule) => rule.code === input.rule) ? input.rule : '',
+    threshold:
+      conclusion === 'THRESHOLD_ISSUE' || (suggest && input.threshold === item.threshold.code)
+        ? item.threshold.code
+        : '',
     proposal: suggest ? requireText(input.proposal, 'Vui lòng nhập nội dung đề xuất') : '',
     actor: actor.name,
     at: actor.now,
@@ -188,6 +243,10 @@ function notifyReview(data: RequestsData, actor: Actor, code: string, staff: str
     read: false,
   })
 }
+
+/** Chính sách cần sửa trước: theo đúng kết luận nghi luật hay nghi ngưỡng. */
+export const proposalTarget = (review: NonNullable<OverrideCase['review']>) =>
+  review.conclusion === 'RULE_ISSUE' ? review.rule : review.threshold
 
 /** Đề xuất sửa luật hoặc ngưỡng mà Expert chưa trả lời. */
 export const openProposals = (data: RequestsData) =>

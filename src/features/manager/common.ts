@@ -40,5 +40,11 @@ export function notifyCustomer(data: RequestsData, ticket: Ticket, now: string, 
 export const customerName = (data: RequestsData, id: string) =>
   data.customers.find((customer) => customer.id === id)?.name ?? id
 
+/** Tên kèm số điện thoại, để Manager gọi lại ngay từ phiếu. */
+export function customerContact(data: RequestsData, id: string) {
+  const customer = data.customers.find((item) => item.id === id)
+  return customer ? [customer.name, customer.phone].filter(Boolean).join(' · ') : id
+}
+
 export const fieldName = (data: RequestsData, id: string | null) =>
   data.fields.find((field) => field.id === id)?.name ?? ''

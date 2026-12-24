@@ -7,7 +7,7 @@ import { useFleetWork } from '@/features/fleet/useFleetWork'
 import type { Drone } from '@/types'
 import type { DroneAction } from './components/DroneActionDialog'
 
-/** Thao tác làm được với một drone, dùng chung cho danh sách và trang chi tiết. */
+/** Thao tác trong menu ⋮ của một drone; xem và chỉnh sửa có nút riêng. */
 export function useDroneMenu(open: (drone: Drone, action: DroneAction) => void) {
   const navigate = useNavigate()
   const { can } = useAuth()
@@ -16,7 +16,6 @@ export function useDroneMenu(open: (drone: Drone, action: DroneAction) => void) 
     if (!can('drone:update') || drone.status === 'retired') return []
     const ticket = openTicket(fleet, drone.id)
     return [
-      { label: 'Sửa thông tin', onClick: () => navigate(fleetPaths.editDrone(drone.id)) },
       ticket
         ? {
             label: 'Ghi kết quả bảo trì',

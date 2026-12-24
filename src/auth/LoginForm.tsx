@@ -4,6 +4,8 @@ import Icon from '@/components/ui/Icon'
 import { useAuth } from '@/auth/authContext'
 import { authMode, errorMessage } from '@/auth/api'
 import { demoAccounts, demoPassword } from '@/auth/demoAccounts'
+import MaintenanceNotice from '@/settings/MaintenanceNotice'
+import SupportContact from '@/settings/SupportContact'
 import { canUsePortal, returnPathAfterLogin, roleLabels, type Portal } from '@/auth/model'
 
 export default function LoginForm({ portal }: { portal: Portal }) {
@@ -37,6 +39,7 @@ export default function LoginForm({ portal }: { portal: Portal }) {
 
   return (
     <div className="auth-form-content">
+      <MaintenanceNotice />
       {notice && (
         <p role="status" className="auth-notice">
           {notice}
@@ -85,6 +88,7 @@ export default function LoginForm({ portal }: { portal: Portal }) {
           </div>
         </div>
         <p className="auth-help">Quên mật khẩu? Liên hệ quản trị viên để nhận link đặt lại mật khẩu.</p>
+        <SupportContact className="auth-help" />
         {error && (
           <p role="alert" className="auth-error">
             {error}

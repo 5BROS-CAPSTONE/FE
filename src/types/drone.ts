@@ -28,7 +28,6 @@ export interface Drone {
   unavailableKind: UnavailableKind | null
   unavailableReason: string | null
   addedAt: string
-  note: string
   history: StatusChange[]
   changes: InfoChange[]
 }

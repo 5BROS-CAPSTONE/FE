@@ -9,6 +9,7 @@ import type { Portal } from '@/auth/model'
 import { useAuth } from '@/auth/authContext'
 import PageTransition from '@/motion/PageTransition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import MaintenanceNotice from '@/settings/MaintenanceNotice'
 
 const documentTitles: Record<Portal, string> = {
   admin: 'Quản trị hệ thống',
@@ -124,6 +125,7 @@ export default function AppLayout({
             </span>
             {note}
           </div>
+          <MaintenanceNotice />
           <PageTransition>
             <Outlet />
           </PageTransition>

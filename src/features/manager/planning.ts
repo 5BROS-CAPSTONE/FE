@@ -20,6 +20,7 @@ import { managerMissionActions, proposeMission } from './missionRules'
 export interface DroneResource {
   id: string
   name: string
+  serial?: string
   model: string
   /** Rỗng nghĩa là sẵn sàng. */
   problem: string
@@ -31,12 +32,12 @@ export const fieldPoints: Record<string, string> = {
   south: 'Bờ nam cánh đồng',
   gate: 'Lối vào cánh đồng',
 }
-export const startModeLabels = { ON_SITE: 'Tại ruộng', FROM_STATION: 'Từ trạm' } as const
+/** Mọi chuyến bay đều xuất phát tại cánh đồng. */
+export const startPlace = 'Tại cánh đồng'
 export const planSteps = ['Điểm cất, hạ cánh', 'Khung giờ', 'Drone và Operator', 'Rà soát'] as const
 
 // Số mẫu của prototype C2, dùng tới khi có DSS thật.
 const minutesPerHa: Record<MissionType, number> = { SURVEY: 7, SPRAY: 11, FERTILIZE: 13 }
-const cruiseSpeedMs = 8
 const bufferMinutes = 6
 const shiftHours: Record<Shift, [string, string]> = { MORNING: ['06:00', '11:00'], AFTERNOON: ['13:00', '18:00'] }
 const sampleStarts: Record<Shift, string[]> = {
@@ -55,78 +56,26 @@ const clock = (total: number) =>
 export const missionArea = (data: RequestsData, ticket: MissionTicket) =>
   Number(ticket.terms.areaHa || data.fields.find((field) => field.id === ticket.terms.fieldId)?.areaHa || 0)
 
-const landingStationId = (plan: FlightPlan) => (plan.landing.startsWith('station:') ? plan.landing.slice(8) : '')
-const stationOf = (data: RequestsData, id: string) => data.stations.find((station) => station.id === id)
+export const takeoffLabel = (plan: FlightPlan) => fieldPoints[plan.takeoff] ?? ''
+export const landingLabel = (plan: FlightPlan) => fieldPoints[plan.landing] ?? ''
 
-export const takeoffLabel = (data: RequestsData, plan: FlightPlan) =>
-  plan.mode === 'FROM_STATION' ? (stationOf(data, plan.stationId)?.name ?? '') : (fieldPoints[plan.takeoff] ?? '')
-export const landingLabel = (data: RequestsData, plan: FlightPlan) =>
-  landingStationId(plan) ? (stationOf(data, landingStationId(plan))?.name ?? '') : (fieldPoints[plan.landing] ?? '')
-
-export function distanceKm([lon1, lat1]: Point, [lon2, lat2]: Point) {
-  const x = (lon1 - lon2) * 111.32 * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180)
-  return Math.hypot(x, (lat1 - lat2) * 110.574)
-}
-
-export function fieldCenter(data: RequestsData, ticket: MissionTicket): Point | null {
-  const field = data.fields.find((item) => item.id === ticket.terms.fieldId)
-  if (!field) return null
-  if (!field.polygon.length) return field.pin
-  const sum = field.polygon.reduce((total, point) => [total[0] + point[0], total[1] + point[1]], [0, 0])
-  return [sum[0] / field.polygon.length, sum[1] / field.polygon.length]
-}
-
-const stationMinutes = (data: RequestsData, ticket: MissionTicket, id: string) => {
-  const station = stationOf(data, id)
-  const center = fieldCenter(data, ticket)
-  return station && center ? Math.ceil((distanceKm(station.position, center) * 1000) / cruiseSpeedMs / 60) : 0
-}
-
-export function flightEstimate(data: RequestsData, ticket: MissionTicket, plan: FlightPlan) {
+export function flightEstimate(data: RequestsData, ticket: MissionTicket) {
   const task = Math.ceil(missionArea(data, ticket) * minutesPerHa[ticket.terms.type ?? 'SPRAY'])
-  const outbound = plan.mode === 'FROM_STATION' ? stationMinutes(data, ticket, plan.stationId) : 0
-  const inbound = stationMinutes(data, ticket, landingStationId(plan))
-  const airborne = outbound + task + inbound
-  return { task, outbound, inbound, airborne, duration: Math.ceil((airborne + bufferMinutes) / 5) * 5 }
-}
-
-/** Trạm dùng được cho cánh đồng này: đang hoạt động, có điểm phù hợp và cánh đồng nằm trong bán kính. */
-export function stationChoices(data: RequestsData, ticket: MissionTicket, use: 'TAKEOFF' | 'LANDING') {
-  const center = fieldCenter(data, ticket)
-  return data.stations
-    .filter((station) => station.active)
-    .map((station) => {
-      const distance = center ? distanceKm(station.position, center) : Infinity
-      const point = station.points.some((item) => item.active && (item.use === 'BOTH' || item.use === use))
-      return {
-        id: station.id,
-        name: station.name,
-        distance,
-        problem: !point
-          ? use === 'TAKEOFF'
-            ? 'Không có điểm cất cánh'
-            : 'Không có điểm hạ cánh'
-          : distance > station.radiusKm
-            ? 'Cánh đồng ngoài bán kính phục vụ'
-            : '',
-      }
-    })
+  const duration = Math.ceil((task + bufferMinutes) / 5) * 5
+  return {
+    task,
+    duration,
+    /** Chuẩn bị và phần làm tròn lên 5 phút. */
+    buffer: duration - task,
+    perHa: minutesPerHa[ticket.terms.type ?? 'SPRAY'],
+  }
 }
 
 export function startProblem(data: RequestsData, ticket: MissionTicket, plan: FlightPlan) {
   if (data.fields.find((field) => field.id === ticket.terms.fieldId)?.active === false)
     return 'Cánh đồng này đã ngưng sử dụng nên không lập kế hoạch được'
-  if (plan.mode === 'FROM_STATION') {
-    const station = stationChoices(data, ticket, 'TAKEOFF').find((item) => item.id === plan.stationId)
-    if (!station) return 'Vui lòng chọn trạm xuất phát'
-    if (station.problem) return `${station.name}: ${station.problem.toLowerCase()}`
-  } else if (!fieldPoints[plan.takeoff]) return 'Vui lòng chọn điểm cất cánh'
-  const landing = landingStationId(plan)
-  if (landing) {
-    const station = stationChoices(data, ticket, 'LANDING').find((item) => item.id === landing)
-    if (plan.mode !== 'FROM_STATION' || !station) return 'Vui lòng chọn điểm hạ cánh'
-    if (station.problem) return `${station.name}: ${station.problem.toLowerCase()}`
-  } else if (!fieldPoints[plan.landing]) return 'Vui lòng chọn điểm hạ cánh'
+  if (!fieldPoints[plan.takeoff]) return 'Vui lòng chọn điểm cất cánh'
+  if (!fieldPoints[plan.landing]) return 'Vui lòng chọn điểm hạ cánh'
   if (missionArea(data, ticket) <= 0) return 'Cánh đồng chưa có diện tích nên chưa tính được thời gian bay'
   return ''
 }
@@ -148,7 +97,7 @@ export function timeOptions(
 ): TimeOption[] {
   const today = vnDate(now)
   if (!date || date < today || startProblem(data, ticket, plan)) return []
-  const { duration } = flightEstimate(data, ticket, plan)
+  const { duration } = flightEstimate(data, ticket)
   const nowClock = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
@@ -169,18 +118,6 @@ export interface ScheduledLog {
 export const allLogs = (data: RequestsData): ScheduledLog[] =>
   data.missionTickets.flatMap((ticket) => ticket.logs.map((log) => ({ ticket, log })))
 
-const awaitsIntake = (log: FlightLog) => !!log.landed?.stationId && !log.landed.receivedAt
-
-/** Ghi drone đang ở trạm nào, kèm lịch sử để Kỹ thuật viên tra lại. */
-export function placeDrone(data: RequestsData, actor: Actor, droneId: string, to: string | null) {
-  const from = data.droneStations[droneId] ?? null
-  if (from !== to)
-    data.droneMoves = [{ droneId, at: actor.now, actor: actor.name, from, to }, ...(data.droneMoves ?? [])]
-  data.droneStations[droneId] = to
-}
-
-export const pendingIntakes = (data: RequestsData) => allLogs(data).filter(({ log }) => awaitsIntake(log))
-
 function busyLogs(data: RequestsData, slot: TimeOption, skip: { code: string; number: number | null }) {
   return allLogs(data)
     .filter(({ ticket, log }) => !(ticket.code === skip.code && log.number === skip.number))
@@ -194,6 +131,10 @@ function busyLogs(data: RequestsData, slot: TimeOption, skip: { code: string; nu
     )
 }
 
+/** Số lượt pin ước tính theo thời gian bay tối đa trong UAV Profile. */
+export const batteryRounds = (task: number, drone: DroneResource) =>
+  `Khoảng ${Math.ceil(task / drone.maxFlightTimeMin)} lượt pin, mỗi lượt tối đa ${drone.maxFlightTimeMin} phút`
+
 export interface ResourceOption {
   id: string
   name: string
@@ -204,31 +145,18 @@ export interface ResourceOption {
 export function droneOptions(
   data: RequestsData,
   ticket: MissionTicket,
-  plan: FlightPlan,
   slot: TimeOption,
   drones: DroneResource[],
   editing: number | null,
 ): ResourceOption[] {
   const busy = busyLogs(data, slot, { code: ticket.code, number: editing })
-  const intakes = pendingIntakes(data).map(({ log }) => log.droneId)
-  const { airborne } = flightEstimate(data, ticket, plan)
-  return drones.map((drone) => {
-    const stationId = data.droneStations[drone.id]
-    return {
-      id: drone.id,
-      name: drone.name,
-      detail: `${drone.model} · ${stationId ? (stationOf(data, stationId)?.name ?? stationId) : 'Chưa có trạm'} · cần khoảng ${Math.ceil(airborne / drone.maxFlightTimeMin)} lượt pin`,
-      problem:
-        drone.problem ||
-        (intakes.includes(drone.id)
-          ? 'Đang chờ trạm tiếp nhận'
-          : plan.mode === 'FROM_STATION' && stationId !== plan.stationId
-            ? 'Không ở trạm xuất phát'
-            : busy.some((log) => log.droneId === drone.id && !log.released)
-              ? 'Trùng lịch'
-              : ''),
-    }
-  })
+  const { task } = flightEstimate(data, ticket)
+  return drones.map((drone) => ({
+    id: drone.id,
+    name: drone.name,
+    detail: `${drone.model} · cần khoảng ${Math.ceil(task / drone.maxFlightTimeMin)} lượt pin`,
+    problem: drone.problem || (busy.some((log) => log.droneId === drone.id && !log.released) ? 'Trùng lịch' : ''),
+  }))
 }
 
 export function operatorOptions(
@@ -278,7 +206,7 @@ export function alternatives(
         .map((slot) => ({
           ...slot,
           needsCustomer,
-          drones: droneOptions(data, ticket, draft, slot, drones, draft.editing).filter((item) => !item.problem).length,
+          drones: droneOptions(data, ticket, slot, drones, draft.editing).filter((item) => !item.problem).length,
           operators: operatorOptions(data, ticket, slot, draft.editing).filter((item) => !item.problem).length,
         }))
         .filter((slot) => slot.drones && slot.operators)
@@ -343,8 +271,6 @@ export function draftFor(ticket: MissionTicket, editing: number | null = null): 
   const log = ticket.logs.find((item) => item.number === editing && item.status === 'PLANNED' && !item.returned)
   const base: FlightPlan = log ?? {
     date: ticket.terms.date,
-    mode: 'ON_SITE',
-    stationId: '',
     takeoff: 'west',
     landing: 'south',
     start: '',
@@ -354,8 +280,6 @@ export function draftFor(ticket: MissionTicket, editing: number | null = null): 
   const stale = !!log && isStale(ticket, log)
   return {
     date: ticket.terms.date,
-    mode: base.mode,
-    stationId: base.stationId,
     takeoff: base.takeoff,
     landing: base.landing,
     start: stale ? '' : base.start,
@@ -372,9 +296,7 @@ export function draftFor(ticket: MissionTicket, editing: number | null = null): 
 /** Đổi điểm xuất phát thì khung giờ tính lại; đổi khung giờ thì chọn lại drone và Operator. */
 export function changeDraft(draft: PlanDraft, patch: Partial<PlanDraft>): PlanDraft {
   const next = { ...draft, ...patch }
-  if (next.mode === 'ON_SITE' && next.landing.startsWith('station:')) next.landing = ''
-  if (['mode', 'stationId', 'takeoff', 'landing'].some((key) => key in patch))
-    return { ...next, start: '', droneId: '', operator: '' }
+  if ('takeoff' in patch || 'landing' in patch) return { ...next, start: '', droneId: '', operator: '' }
   if ('start' in patch) return { ...next, droneId: '', operator: '' }
   return next
 }
@@ -394,7 +316,7 @@ export function planProblem(
   if (start) return start
   const slot = chosenSlot(data, ticket, draft, now)
   if (!slot) return 'Vui lòng chọn khung giờ còn hiệu lực'
-  const drone = droneOptions(data, ticket, draft, slot, drones, draft.editing).find((item) => item.id === draft.droneId)
+  const drone = droneOptions(data, ticket, slot, drones, draft.editing).find((item) => item.id === draft.droneId)
   if (!drone) return 'Vui lòng chọn drone'
   if (drone.problem) return `${drone.name}: ${drone.problem.toLowerCase()}`
   const operator = operatorOptions(data, ticket, slot, draft.editing).find((item) => item.id === draft.operator)
@@ -422,9 +344,7 @@ export function publishPlan(
   const slot = chosenSlot(data, ticket, draft, now)!
   const plan: FlightPlan & { end: string } = {
     date: slot.date,
-    mode: draft.mode,
-    stationId: draft.mode === 'FROM_STATION' ? draft.stationId : '',
-    takeoff: draft.mode === 'ON_SITE' ? draft.takeoff : '',
+    takeoff: draft.takeoff,
     landing: draft.landing,
     start: slot.start,
     end: slot.end,
@@ -580,19 +500,6 @@ export function decideConditional(
     log.operator,
     number,
   )
-}
-
-export const canReceiveDrone = (ticket: MissionTicket, log: FlightLog, me: string) =>
-  awaitsIntake(log) && oversees(ticket, me)
-
-/** Drone đã hạ ở trạm chỉ sẵn sàng cho chuyến sau khi có người xác nhận tiếp nhận. */
-export function receiveDrone(data: RequestsData, actor: Actor, code: string, number: number) {
-  const ticket = find(data, code)
-  const log = findLog(ticket, number)
-  if (!canReceiveDrone(ticket, log, actor.name)) throw new RuleError('Không có drone nào của chuyến này chờ tiếp nhận.')
-  log.landed!.receivedAt = actor.now
-  placeDrone(data, actor, log.droneId, log.landed!.stationId)
-  record(ticket, actor, `Tiếp nhận drone tại ${log.landed!.place}`)
 }
 
 /** Vị trí minh họa của các điểm tại ruộng, suy từ ranh giới để vẽ lên bản đồ. */

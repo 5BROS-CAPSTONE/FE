@@ -1,6 +1,6 @@
 /**
- * Dữ liệu tạm cho các màn Admin mà BE chưa có API: nhật ký thao tác (AUTH-05), loại nhiệm vụ (CFG-01),
- * thiết lập vận hành (CFG-03) và danh mục model (MDL-01/02). Hình dạng bám theo bảng ERD V3
+ * Dữ liệu tạm cho chế độ demo, và cho các màn Admin mà BE chưa có API: thiết lập vận hành (CFG-03) và danh mục
+ * model (MDL-01/02). Nhật ký thao tác và loại nhiệm vụ đã có API, chỉ chế độ demo còn dùng kho này. Hình dạng bám theo bảng ERD V3
  * (audit_events, mission_types, operating_config_versions, dss_model_versions, dss_model_deployments)
  * để lúc nối API chỉ cần thay thân hàm.
  *
@@ -14,13 +14,14 @@ export const departureModeLabels: Record<DepartureMode, string> = {
   FROM_STATION: 'Xuất phát từ trạm',
 }
 
-/** Thông tin khách phải khai khi gửi phiếu cho loại nhiệm vụ này (required_field_schema). */
+/**
+ * Thông tin khách phải khai thêm khi gửi phiếu (required_field_schema), khớp RequiredField bên BE. Cánh đồng và ngày
+ * mong muốn không có ở đây vì phiếu nào cũng bắt buộc.
+ */
 export const requiredFieldOptions = [
-  { key: 'field', label: 'Cánh đồng' },
   { key: 'targetArea', label: 'Diện tích cần làm' },
   { key: 'cropType', label: 'Loại cây trồng' },
   { key: 'cropStage', label: 'Giai đoạn sinh trưởng' },
-  { key: 'preferredDate', label: 'Ngày mong muốn' },
   { key: 'timeWindow', label: 'Khung giờ mong muốn' },
   { key: 'material', label: 'Vật tư sử dụng' },
   { key: 'note', label: 'Ghi chú cho đội bay' },
@@ -46,9 +47,10 @@ export interface MissionType {
   /** Expert thiết lập ở CFG-02; Admin chỉ xem. */
   capabilities: string[]
   active: boolean
+  version: number
 }
 
-export type MissionTypeInput = Omit<MissionType, 'id' | 'capabilities' | 'active'>
+export type MissionTypeInput = Omit<MissionType, 'id' | 'capabilities' | 'active' | 'version'>
 
 export interface OperatingConfig {
   weatherTtlMinutes: number
@@ -59,39 +61,14 @@ export interface OperatingConfig {
   chargeTargetPercent: number
 }
 
-export const operatingConfigFields: { key: keyof OperatingConfig; label: string; unit: string; hint: string }[] = [
-  {
-    key: 'weatherTtlMinutes',
-    label: 'TTL thời tiết',
-    unit: 'phút',
-    hint: 'Quá hạn thì dữ liệu thời tiết bị đánh dấu Hết hạn (ENV-03).',
-  },
-  { key: 'socTtlMinutes', label: 'TTL SoC pin', unit: 'phút', hint: 'Số đo SoC cũ hơn thì phải đo lại trước bay.' },
-  { key: 'sohMaxAgeDays', label: 'Hạn SoH', unit: 'ngày', hint: 'SoH cũ hơn thì pin không dùng cho đánh giá DSS.' },
-  {
-    key: 'energyReservePercent',
-    label: 'Dự phòng năng lượng',
-    unit: '%',
-    hint: 'Phần năng lượng giữ lại, không tính vào quãng bay.',
-  },
-  {
-    key: 'chargeRatePercentPerMinute',
-    label: 'Tốc độ sạc giả lập',
-    unit: '%/phút',
-    hint: 'Dùng cho nguồn SoC giả lập (BAT-06).',
-  },
-  { key: 'chargeTargetPercent', label: 'Mức sạc đầy giả lập', unit: '%', hint: 'Nguồn giả lập dừng sạc ở mức này.' },
-]
-
 export interface OperatingConfigVersion {
   id: string
   versionNo: number
   values: OperatingConfig
-  note: string
-  createdBy: string
-  createdAt: string
-  activatedAt?: string
-  retiredAt?: string
+  reason: string | null
+  createdByName: string | null
+  activatedAt: string | null
+  retiredAt: string | null
 }
 
 export interface ModelVersion {
@@ -183,7 +160,7 @@ const clone = <T>(value: T): T => structuredClone(value)
 
 export class PreviewError extends Error {}
 
-function record(actor: string, event: Omit<AuditEvent, 'id' | 'actor' | 'occurredAt'>) {
+export function recordAuditEvent(actor: string, event: Omit<AuditEvent, 'id' | 'actor' | 'occurredAt'>) {
   store.audit.unshift({ ...clone(event), id: crypto.randomUUID(), actor, occurredAt: now() })
 }
 
@@ -224,20 +201,18 @@ export function auditChanges(event: AuditEvent) {
 
 export const missionCodePattern = /^[A-Z][A-Z0-9_]{1,39}$/
 
-export function missionTypeProblem(input: MissionTypeInput, existingId?: string): string | null {
+export function missionTypeProblem(input: MissionTypeInput): string | null {
   if (!missionCodePattern.test(input.code.trim()))
     return 'Mã gồm 2–40 ký tự IN HOA, số hoặc gạch dưới, bắt đầu bằng chữ.'
-  if (store.missionTypes.some((item) => item.code === input.code.trim() && item.id !== existingId))
-    return 'Mã loại nhiệm vụ đã tồn tại.'
   if (!input.name.trim()) return 'Nhập tên loại nhiệm vụ.'
   if (!input.departureModes.length) return 'Chọn ít nhất một chế độ xuất phát.'
   if (!input.departureModes.includes(input.defaultDepartureMode))
     return 'Chế độ mặc định phải nằm trong các chế độ đã chọn.'
-  if (!input.requiredFields.includes('field')) return 'Phiếu nhiệm vụ luôn phải chọn cánh đồng.'
-  const keys = input.operatingParameters.map((item) => item.key)
+  const keys = input.operatingParameters.map((item) => parameterKey(item.label))
   if (input.operatingParameters.some((item) => !item.label.trim() || !Number.isFinite(item.value)))
-    return 'Mỗi tham số tác nghiệp cần tên và giá trị số.'
-  if (new Set(keys).size !== keys.length) return 'Tên tham số tác nghiệp bị trùng.'
+    return 'Mỗi thông số bay cần tên và giá trị số.'
+  if (keys.some((key) => !key)) return 'Tên thông số bay phải có chữ hoặc số.'
+  if (new Set(keys).size !== keys.length) return 'Tên thông số bay bị trùng.'
   return null
 }
 
@@ -251,7 +226,7 @@ const parameterKey = (label: string) =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '')
 
-const normalizeMissionType = (input: MissionTypeInput): MissionTypeInput => ({
+export const normalizeMissionType = (input: MissionTypeInput): MissionTypeInput => ({
   ...input,
   code: input.code.trim(),
   name: input.name.trim(),
@@ -272,9 +247,11 @@ export async function createMissionType(actor: string, input: MissionTypeInput):
   const normalized = normalizeMissionType(input)
   const problem = missionTypeProblem(normalized)
   if (problem) throw new PreviewError(problem)
-  const created: MissionType = { ...normalized, id: crypto.randomUUID(), capabilities: [], active: true }
+  if (store.missionTypes.some((item) => item.code === normalized.code))
+    throw new PreviewError('Mã loại nhiệm vụ đã tồn tại.')
+  const created: MissionType = { ...normalized, id: crypto.randomUUID(), capabilities: [], active: true, version: 0 }
   store.missionTypes.push(created)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'MISSION_TYPE',
     entityKey: created.code,
     actionCode: 'CREATE',
@@ -293,11 +270,11 @@ export async function updateMissionType(
   if (!current) throw new PreviewError('Không tìm thấy loại nhiệm vụ.')
   // Mã là khóa nghiệp vụ mà phiếu và ticket đã tham chiếu, nên không cho đổi.
   const normalized = normalizeMissionType({ ...input, code: current.code })
-  const problem = missionTypeProblem(normalized, id)
+  const problem = missionTypeProblem(normalized)
   if (problem) throw new PreviewError(problem)
   const before = summaryOf(current)
-  Object.assign(current, normalized)
-  record(actor, {
+  Object.assign(current, normalized, { version: current.version + 1 })
+  recordAuditEvent(actor, {
     entityType: 'MISSION_TYPE',
     entityKey: current.code,
     actionCode: 'UPDATE',
@@ -313,7 +290,8 @@ export async function setMissionTypeActive(actor: string, id: string, active: bo
   if (!current) throw new PreviewError('Không tìm thấy loại nhiệm vụ.')
   if (!active && !reason.trim()) throw new PreviewError('Nhập lý do ngưng sử dụng.')
   current.active = active
-  record(actor, {
+  current.version += 1
+  recordAuditEvent(actor, {
     entityType: 'MISSION_TYPE',
     entityKey: current.code,
     actionCode: active ? 'REACTIVATE' : 'DEACTIVATE',
@@ -323,31 +301,35 @@ export async function setMissionTypeActive(actor: string, id: string, active: bo
   })
 }
 
+export async function setMissionTypeCapabilities(actor: string, id: string, capabilities: string[], reason: string) {
+  const current = store.missionTypes.find((item) => item.id === id)
+  if (!current) throw new PreviewError('Không tìm thấy loại nhiệm vụ.')
+  const before = summaryOf(current)
+  current.capabilities = [...capabilities]
+  current.version += 1
+  recordAuditEvent(actor, {
+    entityType: 'MISSION_TYPE',
+    entityKey: current.code,
+    actionCode: 'UPDATE',
+    before,
+    after: summaryOf(current),
+    reason: reason.trim() || undefined,
+  })
+}
+
 function summaryOf(item: MissionType): Record<string, unknown> {
   return {
     name: item.name,
     description: item.description,
-    requiredFields: item.requiredFields.join(', '),
-    departureModes: item.departureModes.join(', '),
+    requiredFields: item.requiredFields,
+    departureModes: item.departureModes,
     defaultDepartureMode: item.defaultDepartureMode,
     operatingParameters: item.operatingParameters.map((p) => `${p.label}: ${p.value}${p.unit ? ` ${p.unit}` : ''}`),
+    capabilities: item.capabilities,
   }
 }
 
 // ---------- Thiết lập vận hành ----------
-
-export function operatingConfigProblem(values: OperatingConfig): string | null {
-  for (const field of operatingConfigFields) {
-    const value = values[field.key]
-    if (!Number.isFinite(value) || value <= 0) return `${field.label} phải là số lớn hơn 0.`
-  }
-  for (const key of ['energyReservePercent', 'chargeTargetPercent'] as const)
-    if (values[key] > 100) return `${operatingConfigFields.find((f) => f.key === key)!.label} không được quá 100%.`
-  for (const key of ['weatherTtlMinutes', 'socTtlMinutes', 'sohMaxAgeDays'] as const)
-    if (!Number.isInteger(values[key]))
-      return `${operatingConfigFields.find((f) => f.key === key)!.label} phải là số nguyên.`
-  return null
-}
 
 export async function listConfigVersions(): Promise<OperatingConfigVersion[]> {
   return clone([...store.configs].sort((a, b) => b.versionNo - a.versionNo))
@@ -356,49 +338,29 @@ export async function listConfigVersions(): Promise<OperatingConfigVersion[]> {
 export const activeConfig = (versions: OperatingConfigVersion[]) =>
   versions.find((version) => version.activatedAt && !version.retiredAt)
 
-export async function createConfigVersion(
-  actor: string,
-  values: OperatingConfig,
-  note: string,
-): Promise<OperatingConfigVersion> {
-  const problem = operatingConfigProblem(values)
-  if (problem) throw new PreviewError(problem)
-  if (!note.trim()) throw new PreviewError('Ghi lý do thay đổi để người sau hiểu vì sao.')
-  const version: OperatingConfigVersion = {
-    id: crypto.randomUUID(),
-    versionNo: Math.max(0, ...store.configs.map((item) => item.versionNo)) + 1,
-    values: { ...values },
-    note: note.trim(),
-    createdBy: actor,
-    createdAt: now(),
-  }
-  store.configs.push(version)
-  record(actor, {
-    entityType: 'OPERATING_CONFIG',
-    entityKey: `v${version.versionNo}`,
-    actionCode: 'CREATE',
-    after: { ...values },
-    reason: version.note,
-  })
-  return clone(version)
-}
-
-/** Chỉ một phiên bản hiệu lực: kích hoạt bản mới thì bản đang chạy chuyển sang ngừng áp dụng. */
-export async function activateConfigVersion(actor: string, id: string) {
-  const target = store.configs.find((item) => item.id === id)
-  if (!target) throw new PreviewError('Không tìm thấy phiên bản.')
-  if (target.activatedAt) throw new PreviewError('Phiên bản này đã được kích hoạt trước đó.')
+/** Bản mới có hiệu lực ngay; bản đang chạy chuyển thành bản cũ, giữ nguyên số. */
+export async function saveConfigVersion(actor: string, values: OperatingConfig, reason: string) {
+  if (!reason.trim()) throw new PreviewError('Nhập lý do thay đổi.')
   const current = activeConfig(store.configs)
   const time = now()
   if (current) current.retiredAt = time
-  target.activatedAt = time
-  record(actor, {
+  const version: OperatingConfigVersion = {
+    id: crypto.randomUUID(),
+    versionNo: (current?.versionNo ?? 0) + 1,
+    values: { ...values },
+    reason: reason.trim(),
+    createdByName: actor,
+    activatedAt: time,
+    retiredAt: null,
+  }
+  store.configs.push(version)
+  recordAuditEvent(actor, {
     entityType: 'OPERATING_CONFIG',
-    entityKey: `v${target.versionNo}`,
-    actionCode: 'ACTIVATE',
+    entityKey: `v${version.versionNo}`,
+    actionCode: current ? 'UPDATE' : 'CREATE',
     before: current ? { ...current.values } : undefined,
-    after: { ...target.values },
-    reason: current ? `Thay cho v${current.versionNo}` : 'Phiên bản đầu tiên',
+    after: { ...values },
+    reason: version.reason ?? undefined,
   })
 }
 
@@ -436,7 +398,7 @@ export async function createModelVersion(
     createdAt: now(),
   }
   store.models.push(model)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_VERSION',
     entityKey: `${model.modelCode} ${model.versionNo}`,
     actionCode: 'CREATE',
@@ -467,7 +429,7 @@ export async function createDeployment(actor: string, input: DeploymentInput): P
     configuredAt: now(),
   }
   store.deployments.push(deployment)
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_DEPLOYMENT',
     entityKey: `${model.modelCode} ${model.versionNo} → ${missionType.code}`,
     actionCode: 'CREATE',
@@ -496,7 +458,7 @@ export async function activateDeployment(actor: string, id: string) {
   )
   if (replaced) replaced.retiredAt = time
   target.activatedAt = time
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_DEPLOYMENT',
     entityKey: id.slice(0, 8),
     actionCode: 'ACTIVATE',
@@ -510,7 +472,7 @@ export async function retireDeployment(actor: string, id: string, reason: string
   if (target.retiredAt) throw new PreviewError('Cấu hình đã ngừng áp dụng.')
   if (!reason.trim()) throw new PreviewError('Nhập lý do ngừng áp dụng.')
   target.retiredAt = now()
-  record(actor, {
+  recordAuditEvent(actor, {
     entityType: 'DSS_MODEL_DEPLOYMENT',
     entityKey: id.slice(0, 8),
     actionCode: 'RETIRE',

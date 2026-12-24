@@ -6,7 +6,7 @@ import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
-import { Facts, FactRows, ReasonDialog } from '@/features/requests/components/TicketParts'
+import { ConfirmDialog, Facts, FactRows, ReasonDialog } from '@/features/requests/components/TicketParts'
 import { formatDay } from '@/features/requests/dates'
 import { missionTypeLabels, shiftLabels } from '@/features/requests/labels'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
@@ -19,6 +19,7 @@ import { managerMissionActions } from '../missionRules'
 import { staffPaths } from '../paths'
 import {
   alternatives,
+  batteryRounds,
   changeDraft,
   chosenSlot,
   confirmReturned,
@@ -35,6 +36,7 @@ import {
   recordWaiting,
   returnedLog,
   sampleAssessment,
+  startPlace,
   savePlanDraft,
   slotText,
   startProblem,
@@ -63,7 +65,7 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
   const [problem, setProblem] = useState('')
   const [showOthers, setShowOthers] = useState(false)
   const [proposing, setProposing] = useState<Alternative | null>(null)
-  const [dialog, setDialog] = useState<'returned' | 'waiting' | null>(null)
+  const [dialog, setDialog] = useState<'returned' | 'waiting' | 'publish' | null>(null)
   const now = new Date()
   const returned = returnedLog(ticket)
   const lastChange = ticket.changes.at(-1)
@@ -79,8 +81,9 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
 
   const slots = timeOptions(data, ticket, draft, now)
   const slot = chosenSlot(data, ticket, draft, now)
-  const estimate = flightEstimate(data, ticket, draft)
-  const droneList = slot ? droneOptions(data, ticket, draft, slot, drones, draft.editing) : []
+  const estimate = flightEstimate(data, ticket)
+  const chosenDrone = drones.find((drone) => drone.id === draft.droneId)
+  const droneList = slot ? droneOptions(data, ticket, slot, drones, draft.editing) : []
   const operatorList = slot ? operatorOptions(data, ticket, slot, draft.editing) : []
   const shortOf = [
     droneList.length > 0 && droneList.every((item) => item.problem) && 'drone',
@@ -107,7 +110,7 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
       draft.editing === null ? 'Đã đưa chuyến bay lên lịch.' : 'Đã cập nhật kế hoạch bay.',
     )
     if (result.ok) navigate(staffPaths.log(ticket.code, result.value))
-    else setProblem(result.error)
+    return problemOf(result)
   }
 
   const heading = (
@@ -126,19 +129,22 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
             ['Nhiệm vụ', ticket.terms.type && missionTypeLabels[ticket.terms.type]],
             ['Cánh đồng', fieldName(data, ticket.terms.fieldId)],
             ['Diện tích', `${missionArea(data, ticket).toFixed(1)} ha`],
+            ['Phiên bản yêu cầu', ticket.version],
             ['Ngày bay', formatDay(ticket.terms.date)],
             ['Khung giờ', ticket.terms.shift && shiftLabels[ticket.terms.shift]],
           ]}
         />
       </div>
       <div className="border-t border-outline-variant p-5">
-        <h3 className="mb-3 text-sm font-semibold">Kế hoạch đang soạn</h3>
+        <h3 className="mb-1 text-sm font-semibold">Phương án đang lập</h3>
+        <p className="mb-3 text-body-sm text-on-surface-variant">Bản nháp, tự lưu, chưa giữ lịch của ai.</p>
         <FactRows
           items={[
-            ['Cất cánh', takeoffLabel(data, draft)],
-            ['Hạ cánh', landingLabel(data, draft)],
+            ['Hình thức', startPlace],
+            ['Cất cánh', takeoffLabel(draft)],
+            ['Hạ cánh', landingLabel(draft)],
             ['Giờ bay', slot && `${slot.start}–${slot.end}`],
-            ['Drone', drones.find((drone) => drone.id === draft.droneId)?.name],
+            ['Drone', chosenDrone?.name],
             ['Operator', draft.operator],
           ]}
         />
@@ -220,15 +226,25 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
                   {lastChange.reply}
                 </Notice>
               )}
+              {step === 1 && draft.waiting && (
+                <Notice className="" title="Đang chờ xử lý">
+                  {draft.waiting}
+                </Notice>
+              )}
               {step === 1 && <StartStep data={data} ticket={ticket} draft={draft} onChange={change} />}
               {step === 2 && (
                 <>
-                  <p className="text-body-md">
-                    Cần khoảng <strong className="font-semibold">{estimate.duration} phút</strong> cho{' '}
-                    {missionArea(data, ticket).toFixed(1)} ha
-                    {estimate.outbound + estimate.inbound > 0 &&
-                      `, gồm ${estimate.outbound + estimate.inbound} phút di chuyển từ và về trạm`}
-                    .
+                  <Facts
+                    columns={4}
+                    items={[
+                      ['Thời gian tác nghiệp', `${estimate.task} phút`],
+                      ['Chuẩn bị và làm tròn', `${estimate.buffer} phút`],
+                      ['Tổng thời lượng', `${estimate.duration} phút`],
+                      ['Khung giờ khách chọn', ticket.terms.shift && shiftLabels[ticket.terms.shift]],
+                    ]}
+                  />
+                  <p className="text-body-sm text-on-surface-variant">
+                    Tính theo định mức mẫu {estimate.perHa} phút/ha cho {missionArea(data, ticket).toFixed(1)} ha.
                   </p>
                   {slots.length ? (
                     <PickList
@@ -238,7 +254,7 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
                       options={slots.map((slot) => ({
                         id: slot.start,
                         name: `${slot.start}–${slot.end}`,
-                        detail: '',
+                        detail: `${estimate.duration} phút · ${sampleAssessment({ ...draft, start: slot.start })} (mẫu)`,
                         problem: '',
                       }))}
                       onChange={(start) => change({ start, date: ticket.terms.date })}
@@ -286,11 +302,22 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
                 <>
                   <Facts
                     items={[
-                      ['Thời gian', slot && slotText(slot)],
-                      ['Drone', drones.find((drone) => drone.id === draft.droneId)?.name],
+                      ['Mã phiếu', ticket.code],
+                      ['Phiên bản yêu cầu', ticket.version],
+                      [
+                        'Vùng tác nghiệp',
+                        `${fieldName(data, ticket.terms.fieldId)} · ${missionArea(data, ticket).toFixed(1)} ha`,
+                      ],
+                      ['Khung giờ khách chọn', ticket.terms.shift && shiftLabels[ticket.terms.shift]],
+                      ['Ngày và giờ bay', slot && slotText(slot)],
+                      ['Thời gian tác nghiệp', `${estimate.task} phút`],
+                      ['Tổng thời lượng', `${estimate.duration} phút`],
+                      ['Hình thức', startPlace],
+                      ['Drone', chosenDrone?.name],
+                      ['Pin dự kiến', chosenDrone && batteryRounds(estimate.task, chosenDrone)],
                       ['Operator', draft.operator],
-                      ['Cất cánh', takeoffLabel(data, draft)],
-                      ['Hạ cánh', landingLabel(data, draft)],
+                      ['Cất cánh', takeoffLabel(draft)],
+                      ['Hạ cánh', landingLabel(draft)],
                       ['Đánh giá dự kiến (mẫu)', sampleAssessment(draft)],
                     ]}
                   />
@@ -327,10 +354,19 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
                       {showOthers ? 'Ẩn phương án khác' : 'Xem phương án khác'}
                     </Button>
                   )}
+                  {step === 4 && (
+                    <Button
+                      variant="outline"
+                      icon="save"
+                      onClick={() => navigate(staffPaths.missionTicket(ticket.code))}
+                    >
+                      Giữ nháp
+                    </Button>
+                  )}
                   {step < 4 ? (
                     !stuck && <Button onClick={next}>Tiếp tục</Button>
                   ) : (
-                    <Button icon="event_available" onClick={publish}>
+                    <Button icon="event_available" onClick={() => setDialog('publish')}>
                       {draft.editing === null ? 'Đưa lên lịch' : 'Cập nhật lịch'}
                     </Button>
                   )}
@@ -373,6 +409,15 @@ function PlanWizard({ ticket, editing }: { ticket: MissionTicket; editing: numbe
             if (result.ok) navigate(staffPaths.missionTicket(ticket.code))
             return problemOf(result)
           }}
+        />
+      )}
+      {dialog === 'publish' && (
+        <ConfirmDialog
+          title={draft.editing === null ? 'Đưa chuyến bay lên lịch?' : 'Cập nhật lịch bay?'}
+          description={`${slot ? slotText(slot) : ''}, ${chosenDrone?.name ?? ''}, ${draft.operator}. Lịch của drone và Operator sẽ được giữ, Operator nhận thông báo.`}
+          confirm="Xác nhận"
+          onClose={() => setDialog(null)}
+          onConfirm={publish}
         />
       )}
       {dialog === 'waiting' && (

@@ -261,13 +261,8 @@ export function confirmLanding(data: RequestsData, actor: Actor, code: string, n
 
 /* ---- Sau bay ---- */
 
-/** Nơi hạ cánh thực tế có thể khác kế hoạch, nên cho chọn mọi điểm tại ruộng và trạm đang hoạt động. */
-export const landingChoices = (data: RequestsData) => [
-  ...Object.entries(fieldPoints).map(([value, label]) => ({ value, label })),
-  ...data.stations
-    .filter((station) => station.active && station.points.some((point) => point.active && point.use !== 'TAKEOFF'))
-    .map((station) => ({ value: `station:${station.id}`, label: station.name })),
-]
+/** Nơi hạ cánh thực tế có thể khác kế hoạch, nên cho chọn mọi điểm tại cánh đồng. */
+export const landingChoices = Object.entries(fieldPoints).map(([value, label]) => ({ value, label }))
 
 export interface ResultInput {
   outcome: 'complete' | 'abort' | null
@@ -298,7 +293,7 @@ export function finishFlight(
   if (!input.outcome) throw new RuleError('Vui lòng chọn kết quả chuyến bay')
   const landedAt = readTime(input.landedAt, 'thời điểm hạ cánh', actor.now)
   if (minuteOf(landedAt) < minuteOf(startOf(log))) throw new RuleError('Thời điểm hạ cánh phải từ lúc cất cánh')
-  const place = landingChoices(data).find((option) => option.value === input.landing)
+  const place = landingChoices.find((option) => option.value === input.landing)
   if (!place) throw new RuleError('Vui lòng chọn nơi hạ cánh thực tế')
   const aborted = input.outcome === 'abort'
   const areaHa = readNumber(input.areaHa, 'diện tích đã làm (ha)', missionArea(data, ticket))
@@ -326,10 +321,8 @@ export function finishFlight(
     batteryAt,
   }
   log.landed = {
-    stationId: input.landing.startsWith('station:') ? input.landing.slice(8) : null,
     place: place.label,
     at: landedAt,
-    receivedAt: null,
   }
   log.status = aborted ? 'ABORTED' : 'COMPLETED'
   log.handover = { at: null }

@@ -20,7 +20,7 @@ export default function PostFlightReview({ ticket }: { ticket: MissionTicket }) 
           <li key={log.number} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <span className="min-w-0 flex-1">
               <Link to={staffPaths.log(ticket.code, log.number)} className="font-semibold underline">
-                Chuyến {log.number} · {formatDay(log.date)}
+                Mở kết quả chuyến {log.number} · {formatDay(log.date)}
               </Link>
               <small className="block text-body-sm text-on-surface-variant">
                 {log.execution

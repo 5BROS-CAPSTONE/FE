@@ -36,6 +36,7 @@ const seed = () => seedRequests('KH-0928', 'Khách mẫu', now)
 const anywhere = { type: '' as const, profileId: '' }
 
 const item = (patch: Partial<AssessmentSnapshot> = {}, values: Partial<AssessmentSnapshot['values']> = {}) => ({
+  mission: 'MT-1',
   code: 'DG-X',
   at: now.toISOString(),
   type: 'SURVEY' as const,

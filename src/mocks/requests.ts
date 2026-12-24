@@ -1,5 +1,5 @@
 import { vnDate } from '@/features/requests/dates'
-import { flightLog, moreMissions, seedOverrides, seedStaffNotifications, seedStations } from './manager'
+import { flightLog, moreMissions, seedOverrides, seedStaffNotifications } from './manager'
 import { seedPolicy } from './policy'
 import { experts, managers, operators } from './staff'
 import type { Point } from '@/features/operations/geometry'
@@ -16,7 +16,7 @@ import type {
 // các luật và màn hình trong src/features/requests giữ nguyên.
 export const otherCustomerId = 'KH-0412'
 const otherCustomer = 'Lê Thị Mai'
-const cooperative = { id: 'KH-0377', name: 'HTX Phước Thiền' }
+const cooperative = { id: 'KH-0377', name: 'HTX Phước Thiền', phone: '0900 000 377' }
 const otherManager = managers[1]
 
 /** Bản vẽ trong prototype dùng pixel; quy về WGS84 quanh Long Thành, 1 pixel khoảng 2,71 m. */
@@ -330,6 +330,7 @@ export function seedRequests(
         output: '',
         summary: 'Bón phân đều trên toàn bộ Cánh đồng số 5.',
       }),
+      attachments: ['So-do-loi-vao.pdf'],
     }),
     mission({
       code: 'S8-025',
@@ -390,7 +391,7 @@ export function seedRequests(
           end: '08:15',
           droneId: 'd-t20p-1',
           status: 'COMPLETED',
-          landed: { stationId: null, place: 'Lối vào cánh đồng', at: time('12-13', '08:12'), receivedAt: null },
+          landed: { place: 'Lối vào cánh đồng', at: time('12-13', '08:12') },
         }),
       ],
       updatedAt: time('12-13', '15:30'),
@@ -428,16 +429,11 @@ export function seedRequests(
   ]
 
   return {
-    customers: [{ id: customerId, name: customer }, { id: otherCustomerId, name: otherCustomer }, cooperative],
-    stations: seedStations(manager),
-    droneStations: {
-      'd-t20p-1': 'ST-001',
-      'd-t20p-2': 'ST-002',
-      'd-t20p-3': 'ST-001',
-      'd-t25-1': 'ST-001',
-      'd-t25-2': 'ST-002',
-      'd-t30-1': null,
-    },
+    customers: [
+      { id: customerId, name: customer, phone: '0900 000 381' },
+      { id: otherCustomerId, name: otherCustomer, phone: '0900 000 412' },
+      cooperative,
+    ],
     overrides: seedOverrides(),
     policy: seedPolicy(expert),
     fields,

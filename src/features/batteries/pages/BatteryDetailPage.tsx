@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
+import DataTable from '@/components/ui/DataTable'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
-import { BatteryBadge } from '@/features/fleet/components/FleetBadges'
+import { BatteryBadge, SohValue } from '@/features/fleet/components/FleetBadges'
 import { currentSoh, editBatteryProblem, isSohExpired, sohMaxAgeDays } from '@/features/fleet/fleetRules'
 import { sohSourceLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
-import { FactRows } from '@/features/requests/components/TicketParts'
+import { Facts } from '@/features/requests/components/TicketParts'
 import { formatDay, formatMoment } from '@/features/requests/dates'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import RetireBatteryDialog from '../components/RetireBatteryDialog'
@@ -40,7 +41,10 @@ export default function BatteryDetailPage() {
                 icon="edit"
                 onClick={() => (problem ? setDialog('edit') : navigate(fleetPaths.editBattery(battery.code)))}
               >
-                Sửa thông tin
+                Chỉnh sửa
+              </Button>
+              <Button variant="danger-outline" icon="block" onClick={() => setDialog('retire')}>
+                Ngưng sử dụng
               </Button>
               <Button icon="monitor_heart" onClick={() => navigate(fleetPaths.soh(battery.code))}>
                 Cập nhật SoH
@@ -50,85 +54,78 @@ export default function BatteryDetailPage() {
         }
       />
       {!battery.retiredAt && isSohExpired(battery, new Date()) && (
-        <Notice tone="warning" title="SoH đã cũ">
+        <Notice tone="warning" title="SoH quá hạn">
           Lần đo gần nhất là {formatDay(currentSoh(battery).date)}, quá {sohMaxAgeDays} ngày. Đo lại để đánh giá chuyến
           bay cho đúng.
         </Notice>
       )}
-      <div className="ticket-layout">
-        <div className="min-w-0 space-y-5">
-          <Panel title="Lịch sử SoH" aside={`${battery.soh.length} lần đo`}>
-            <ul className="divide-y divide-outline-variant">
-              {battery.soh.map((reading, index) => (
-                <li key={index} className="flex items-center justify-between gap-4 px-5 py-3">
-                  <span className="min-w-0">
-                    <strong className="block font-semibold">{formatDay(reading.date)}</strong>
-                    <small className="text-body-sm text-on-surface-variant">
-                      {sohSourceLabels[reading.source]} · {reading.by}
-                    </small>
-                  </span>
-                  <span className="text-title-lg">{reading.value}%</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-          <Panel title="Lịch sử gắn">
-            {battery.mounts.length ? (
-              <ul className="divide-y divide-outline-variant">
-                {battery.mounts.map((mount, index) => (
-                  <li key={index} className="px-5 py-3">
-                    <strong className="block font-semibold">
-                      {getDrone(mount.droneId)?.name ?? mount.droneId}, vị trí {mount.slot}
-                    </strong>
-                    <small className="block text-body-sm text-on-surface-variant">
-                      Gắn {formatMoment(mount.from)} · {mount.by}
-                    </small>
-                    <small className="block text-body-sm text-on-surface-variant">
-                      {mount.to
-                        ? `Tháo ${formatMoment(mount.to)} · ${mount.removedBy}${mount.reason ? ` · ${mount.reason}` : ''}`
-                        : 'Đang gắn'}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="p-5 text-body-sm text-on-surface-variant">Pin chưa gắn vào drone nào.</p>
-            )}
-          </Panel>
-        </div>
+      <div className="space-y-5">
         <Panel title="Thông tin pin">
           <div className="p-5">
-            <FactRows
+            <Facts
+              columns={4}
               items={[
+                ['Mã pin', battery.code],
                 ['Dòng drone', getProfile(battery.profileId)?.model],
-                ['Dung lượng', `${battery.capacityAh} Ah`],
-                ['SoH hiện hành', `${currentSoh(battery).value}%`],
+                ['Dung lượng danh định', `${battery.capacityAh} Ah`],
+                ['Trạng thái', <BatteryBadge battery={battery} />],
                 [
                   'Drone đang gắn',
                   drone && (
                     <Link to={fleetPaths.drone(drone.id, 'pin')} className="text-primary underline">
-                      {drone.name}, vị trí {battery.slot}
+                      {drone.name} · vị trí {battery.slot}
                     </Link>
                   ),
                 ],
+                ['SoH hiện hành', <SohValue battery={battery} />],
                 ['Ngày thêm', formatMoment(battery.addedAt)],
                 ['Người thêm', battery.addedBy],
                 ...(battery.retiredAt ? [['Ngày ngưng', formatMoment(battery.retiredAt)] as [string, string]] : []),
               ]}
             />
           </div>
-          {!battery.retiredAt && (
-            <div className="border-t border-outline-variant p-5">
-              <Button variant="danger-outline" className="w-full" onClick={() => setDialog('retire')}>
-                Ngưng sử dụng
-              </Button>
-            </div>
+        </Panel>
+        <Panel title="Lịch sử SoH" aside={`${battery.soh.length} bản đo`}>
+          <DataTable
+            label="Lịch sử SoH"
+            rows={battery.soh}
+            keyOf={(_, index) => String(index)}
+            columns={[
+              { label: 'Ngày đo', cell: (reading) => formatDay(reading.date) },
+              { label: 'SoH (%)', cell: (reading) => <strong className="font-semibold">{reading.value}%</strong> },
+              { label: 'Nguồn', cell: (reading) => sohSourceLabels[reading.source] },
+              { label: 'Người nhập', cell: (reading) => reading.by },
+            ]}
+          />
+        </Panel>
+        <Panel title="Lịch sử gắn" aside={`${battery.mounts.length} lần gắn`}>
+          {battery.mounts.length ? (
+            <DataTable
+              label="Lịch sử gắn"
+              rows={battery.mounts}
+              keyOf={(_, index) => String(index)}
+              columns={[
+                {
+                  label: 'Drone',
+                  cell: ({ droneId }) => (
+                    <Link to={fleetPaths.drone(droneId, 'pin')}>{getDrone(droneId)?.name ?? droneId}</Link>
+                  ),
+                },
+                { label: 'Vị trí lắp', cell: (mount) => mount.slot },
+                { label: 'Ngày gắn', cell: (mount) => formatMoment(mount.from) },
+                { label: 'Ngày tháo', cell: (mount) => (mount.to ? formatMoment(mount.to) : 'Đang gắn') },
+                { label: 'Người gắn / tháo', cell: (mount) => `${mount.by} / ${mount.removedBy || '—'}` },
+                { label: 'Lý do', cell: (mount) => mount.reason || '—' },
+              ]}
+            />
+          ) : (
+            <p className="p-5 text-body-sm text-on-surface-variant">Pin chưa gắn vào drone nào.</p>
           )}
         </Panel>
       </div>
       {dialog === 'retire' && <RetireBatteryDialog battery={battery} onClose={() => setDialog(null)} />}
       {dialog === 'edit' && (
-        <BlockedDialog title={`Chưa sửa ${battery.code} được`} onClose={() => setDialog(null)}>
+        <BlockedDialog title={`Không thể sửa pin ${battery.code}`} onClose={() => setDialog(null)}>
           {problem}
         </BlockedDialog>
       )}

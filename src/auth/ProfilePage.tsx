@@ -5,6 +5,7 @@ import { apiRequest, errorMessage } from './api'
 import { roleLabels, loginPath, type AuthSession, type AuthUser } from './model'
 import { LabeledValue, Panel, inputClass, labelClass, Notice, PageIntro } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
+import SupportContact from '@/settings/SupportContact'
 
 /** Cùng luật với PhoneNumber bên BE. */
 const phonePattern = /^\+?[0-9][0-9 .-]{6,18}[0-9]$/
@@ -228,6 +229,7 @@ export default function ProfilePage() {
           </form>
         </Panel>
       </div>
+      <SupportContact className="mt-4 text-sm text-on-surface-variant" />
     </>
   )
 }

@@ -9,10 +9,10 @@ interface TakeoffMapProps {
   note: string
 }
 
-/** Ranh giới cánh đồng kèm điểm cất, hạ cánh tại ruộng. Không có bản vẽ hoặc bay từ trạm thì không hiện. */
+/** Ranh giới cánh đồng kèm điểm cất, hạ cánh tại ruộng. Không có bản vẽ thì không hiện. */
 export default function TakeoffMap({ data, ticket, plan, note }: TakeoffMapProps) {
   const field = data.fields.find((item) => item.id === ticket.terms.fieldId)
-  const takeoff = plan.mode === 'ON_SITE' ? plan.takeoff : ''
+  const { takeoff } = plan
   const pin = (place: string, label: string): MapShape[] =>
     fieldPoints[place] ? [{ id: label, label, polygon: [], pin: pointPosition(data, ticket, place) }] : []
   const pins =

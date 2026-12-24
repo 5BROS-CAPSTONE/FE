@@ -1,9 +1,11 @@
 import { formatDay } from '@/features/requests/dates'
+import { fieldActionLabels, missionTypeLabels, ticketStatuses } from '@/features/requests/labels'
 import { fieldIcons, missionIcons, type TicketItem, type TicketKind } from '@/features/requests/ticketItems'
 import { closedStatuses } from '@/features/requests/ticketRules'
-import type { FieldAction, FieldTicket, MissionTicket, RequestsData } from '@/features/requests/types'
+import type { FieldAction, FieldTicket, MissionTicket, RequestsData, TicketStatus } from '@/features/requests/types'
 import { customerName, fieldName, isMine, staffFieldTickets, staffMissionTickets } from './common'
 import { managerFieldStep, managerMissionStep } from './managerSteps'
+import { staffPaths } from './paths'
 
 export type StaffGroup = 'action' | 'waiting' | 'others' | 'done'
 
@@ -14,6 +16,12 @@ export interface StaffItem extends Omit<TicketItem, 'group' | 'facts'> {
   /** Người đang giữ phiếu. */
   holder: string
   action: FieldAction | null
+  /** Loại nhiệm vụ, hoặc hành động với cánh đồng. */
+  typeLabel: string
+  manager: string
+  submittedAt: string | null
+  /** Trang của phiếu; `step.to` có thể dẫn thẳng tới việc cần làm. */
+  page: string
 }
 
 export const staffGroupLabels: Record<StaffGroup | 'all', string> = {
@@ -33,6 +41,8 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
     status: ticket.status,
     step,
     updatedAt: ticket.updatedAt,
+    submittedAt: ticket.submittedAt,
+    manager: ticket.manager ?? 'Chưa có',
     customer: customerName(data, ticket.customerId),
     holder: ticket.assignee === 'customer' ? 'Khách hàng' : (ticket.handler ?? 'Chưa có'),
     group: closedStatuses.includes(ticket.status)
@@ -51,6 +61,8 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
     day: formatDay(ticket.terms.date),
     fieldId: ticket.terms.fieldId,
     action: null,
+    typeLabel: ticket.terms.type ? missionTypeLabels[ticket.terms.type] : '',
+    page: staffPaths.missionTicket(ticket.code),
   }))
   const fields = staffFieldTickets(data).map((ticket): StaffItem => ({
     ...base(ticket, managerFieldStep(ticket, me)),
@@ -60,6 +72,8 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
     day: ticket.submittedAt ? formatDay(ticket.submittedAt.slice(0, 10)) : undefined,
     fieldId: ticket.fieldId,
     action: ticket.action,
+    typeLabel: ticket.action ? fieldActionLabels[ticket.action] : '',
+    page: managerFieldStep(ticket, me).to,
   }))
   return [...missions, ...fields]
     .filter((item) => !kind || item.kind === kind)
@@ -70,3 +84,11 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
         b.code.localeCompare(a.code),
     )
 }
+
+/** Bốn thẻ lọc của phiếu nhiệm vụ, chia theo chặng xử lý. */
+export const ticketStages: { value: string; label: string; statuses: TicketStatus[] }[] = [
+  { value: '', label: 'Tất cả phiếu', statuses: ticketStatuses },
+  { value: 'xem-xet', label: 'Cần xem xét', statuses: ['SUBMITTED', 'UNDER_REVIEW'] },
+  { value: 'xu-ly', label: 'Đang xử lý', statuses: ['IN_PROGRESS', 'NEEDS_INFO', 'RE_OPEN'] },
+  { value: 'cho-xac-nhan', label: 'Chờ xác nhận kết quả', statuses: ['RESOLVED'] },
+]

@@ -20,7 +20,7 @@ describe('cổng Admin', () => {
 
   it('tổng quan đếm tài khoản thật và nhắc việc chưa cấu hình', async () => {
     render(renderWorkspace(<AdminHomePage />))
-    expect(await screen.findByText('Chưa có thiết lập vận hành nào được áp dụng.')).toBeTruthy()
+    expect(await screen.findByText('Expert chưa nhập thiết lập vận hành.')).toBeTruthy()
     const total = screen.getByText('Tổng tài khoản').closest('a') as HTMLElement
     expect(within(total).queryByText('…')).toBeNull()
   })
@@ -56,11 +56,10 @@ describe('cổng Admin', () => {
   it('thêm loại nhiệm vụ, rồi ngưng sử dụng có lý do và thấy trong nhật ký', async () => {
     const user = userEvent.setup()
     const { unmount } = render(renderWorkspace(<MissionTypesPage />))
-    expect(screen.getByRole('note').textContent).toContain('Chưa nối API (CFG-01)')
     await user.click(screen.getByRole('button', { name: 'Thêm loại nhiệm vụ' }))
     const dialog = screen.getByRole('dialog')
-    await user.type(within(dialog).getByLabelText('Mã'), 'khao_sat')
-    await user.type(within(dialog).getByLabelText('Tên loại nhiệm vụ'), 'Khảo sát')
+    await user.type(within(dialog).getByLabelText(/^Tên loại nhiệm vụ/), 'Khảo sát')
+    expect((within(dialog).getByLabelText(/^Mã/) as HTMLInputElement).value).toBe('KHAO_SAT')
     await user.click(within(dialog).getByRole('button', { name: 'Thêm' }))
     expect(await screen.findByText('Đã thêm loại nhiệm vụ Khảo sát.')).toBeTruthy()
     expect(screen.getByText('KHAO_SAT')).toBeTruthy()
@@ -69,7 +68,7 @@ describe('cổng Admin', () => {
     const confirm = screen.getByRole('dialog')
     await user.click(within(confirm).getByRole('button', { name: 'Ngưng sử dụng' }))
     expect(within(confirm).getByText('Nhập lý do ngưng sử dụng.')).toBeTruthy()
-    await user.type(within(confirm).getByLabelText('Lý do'), 'Tạm dừng')
+    await user.type(within(confirm).getByLabelText(/^Lý do/), 'Tạm dừng')
     await user.click(within(confirm).getByRole('button', { name: 'Ngưng sử dụng' }))
     expect(await screen.findByText('Đã ngưng sử dụng Khảo sát.')).toBeTruthy()
     unmount()
@@ -78,42 +77,23 @@ describe('cổng Admin', () => {
     const row = (await screen.findByText('Tạm dừng')).closest('tr') as HTMLElement
     expect(within(row).getByText('Ngưng sử dụng')).toBeTruthy()
     await user.click(within(row).getByRole('button', { name: 'Chi tiết' }))
-    expect(within(screen.getByRole('dialog')).getByText('active')).toBeTruthy()
+    expect(within(screen.getByRole('dialog')).getByText('Đang dùng')).toBeTruthy()
   })
 
   it('không cho bỏ trường cánh đồng khỏi phiếu', async () => {
     const user = userEvent.setup()
     render(renderWorkspace(<MissionTypesPage />))
     await user.click(screen.getByRole('button', { name: 'Thêm loại nhiệm vụ' }))
-    expect((within(screen.getByRole('dialog')).getByLabelText(/^Cánh đồng/) as HTMLInputElement).disabled).toBe(true)
+    expect(
+      (within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Cánh đồng' }) as HTMLInputElement).disabled,
+    ).toBe(true)
   })
 
-  it('thiết lập vận hành: lưu nháp chưa có hiệu lực cho tới khi áp dụng', async () => {
-    const user = userEvent.setup()
+  it('thiết lập vận hành: Admin chỉ xem, không có ô nhập hay nút lưu', async () => {
     render(renderWorkspace(<OperatingConfigPage />))
-    expect(screen.getByText('Chưa có thiết lập nào được áp dụng')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Tạo phiên bản mới' }))
-    const dialog = screen.getByRole('dialog')
-    for (const [label, value] of [
-      ['TTL thời tiết', '60'],
-      ['TTL SoC pin', '30'],
-      ['Hạn SoH', '30'],
-      ['Dự phòng năng lượng', '20'],
-      ['Tốc độ sạc giả lập', '1'],
-      ['Mức sạc đầy giả lập', '100'],
-    ])
-      await user.type(within(dialog).getByLabelText(new RegExp(`^${label} \\(`)), value)
-    await user.click(within(dialog).getByRole('button', { name: 'Lưu bản nháp' }))
-    expect(within(dialog).getByText('Ghi lý do thay đổi.')).toBeTruthy()
-    await user.type(within(dialog).getByLabelText('Lý do thay đổi'), 'Thiết lập ban đầu')
-    await user.click(within(dialog).getByRole('button', { name: 'Lưu bản nháp' }))
-
-    const row = (await screen.findByText('Thiết lập ban đầu')).closest('tr') as HTMLElement
-    expect(within(row).getByText('Bản nháp')).toBeTruthy()
-    expect(screen.getByText('Chưa có thiết lập nào được áp dụng')).toBeTruthy()
-    await user.click(within(row).getByRole('button', { name: 'Áp dụng' }))
-    expect(await within(row).findByText('Đang áp dụng')).toBeTruthy()
-    expect(screen.queryByText('Chưa có thiết lập nào được áp dụng')).toBeNull()
+    expect(await screen.findByText('Expert chưa nhập con số nào')).toBeTruthy()
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull()
   })
 
   it('ma trận quyền cho biết vai trò nào có quyền nào', async () => {
@@ -146,13 +126,13 @@ describe('cổng Admin', () => {
       code: 'PHUN',
       name: 'Phun',
       description: '',
-      requiredFields: ['field'],
+      requiredFields: [],
       departureModes: ['ON_SITE', 'FROM_STATION'],
       defaultDepartureMode: 'FROM_STATION',
       operatingParameters: [],
     })
     render(renderWorkspace(<MissionTypesPage />))
     expect(await screen.findByText('Xuất phát từ trạm · mặc định')).toBeTruthy()
-    expect(screen.getByText('Expert chưa thiết lập (CFG-02)')).toBeTruthy()
+    expect(screen.getByText('Expert chưa chọn')).toBeTruthy()
   })
 })

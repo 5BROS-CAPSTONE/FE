@@ -130,6 +130,7 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
       <>
         <PageHeading
           crumbs={crumbs}
+          back={() => setReviewing(false)}
           title="Rà soát trước khi gửi"
           subtitle="Kiểm tra lại nội dung. Sau khi gửi, bạn không sửa trực tiếp trên phiếu được nữa."
         />

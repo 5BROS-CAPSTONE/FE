@@ -36,6 +36,14 @@ describe('parseKml', () => {
   })
 })
 
+it('file quá 100 vùng thì không nhận', () => {
+  const area =
+    '<Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>106.95,10.79 106.953,10.79 106.953,10.792</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>'
+  const file = (count: number) => `<kml xmlns="http://www.opengis.net/kml/2.2">${area.repeat(count)}</kml>`
+  expect(parseKml(file(100))).toHaveLength(100)
+  expect(() => parseKml(file(101))).toThrow('100')
+})
+
 describe('parsePoints', () => {
   it('đọc tọa độ dán vào và chỉ ra dòng sai', () => {
     expect(parsePoints('106.95, 10.79\n106.953 10.79\n\n106.953;10.792')).toHaveLength(3)

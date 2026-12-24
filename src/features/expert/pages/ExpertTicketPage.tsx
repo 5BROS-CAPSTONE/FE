@@ -7,14 +7,15 @@ import Tabs from '@/components/ui/Tabs'
 import { customerName } from '@/features/manager/common'
 import FieldMap from '@/features/requests/components/FieldMap'
 import MissionTermsFacts from '@/features/requests/components/MissionTermsFacts'
-import { Conversation, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
+import { Conversation, Facts, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
 import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
+import { missionTypeLabels, ticketStatusLabels } from '@/features/requests/labels'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import { problemOf } from '@/features/requests/ticketRules'
-import { awaitsOpinion, expertStep, expertTickets, noteAsExpert, returnToManager } from '../expertTickets'
+import { awaitsOpinion, expertStep, expertTickets, holderText, noteAsExpert, returnToManager } from '../expertTickets'
 import { expertPaths } from '../paths'
 
 export default function ExpertTicketPage() {
@@ -59,6 +60,12 @@ export default function ExpertTicketPage() {
                 {tab === 'info' ? (
                   <div className="space-y-5">
                     <MissionTermsFacts terms={ticket.terms} fields={data.fields} />
+                    <Facts
+                      items={[
+                        ['Phiên bản yêu cầu', ticket.version],
+                        ['Tài liệu đính kèm', ticket.attachments?.join('\n') || 'Không có'],
+                      ]}
+                    />
                     {field && (
                       <FieldMap
                         title={`Vị trí ${field.name}`}
@@ -91,12 +98,16 @@ export default function ExpertTicketPage() {
         <TicketSidePanel
           facts={[
             ['Mã phiếu', ticket.code],
+            ['Loại phiếu', ticket.terms.type && missionTypeLabels[ticket.terms.type]],
+            ['Trạng thái', ticketStatusLabels[ticket.status]],
             ['Khách hàng', customerName(data, ticket.customerId)],
             ['Ngày gửi', ticket.submittedAt && formatMoment(ticket.submittedAt)],
-            ['Manager phụ trách', ticket.manager ?? 'Chưa có'],
-            ['Đang giữ phiếu', ticket.assignee === 'customer' ? 'Khách hàng' : (ticket.handler ?? 'Chưa có')],
+            [ticket.accepted ? 'Manager đã tiếp nhận' : 'Manager phụ trách', ticket.manager ?? 'Chưa có'],
+            ['Người xử lý hiện tại', holderText(ticket, userName)],
+            ['Cập nhật', formatMoment(ticket.updatedAt)],
           ]}
           history={ticket.history}
+          showStatus
         />
       </div>
       {answering && (
@@ -104,6 +115,7 @@ export default function ExpertTicketPage() {
           title="Gửi ý kiến và trả Manager"
           description="Chỉ nhân viên thấy ý kiến này, khách không thấy."
           label="Ý kiến chuyên môn"
+          placeholder="Ví dụ: Nên giới hạn tốc độ và thu hẹp vùng phun gần khu dân cư"
           confirm="Gửi và trả phiếu"
           onClose={() => setAnswering(false)}
           onConfirm={(text) =>

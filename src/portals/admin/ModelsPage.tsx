@@ -24,7 +24,6 @@ import {
   createDeployment,
   createModelVersion,
   deploymentStatus,
-  listMissionTypes,
   listModels,
   modelVersionProblem,
   retireDeployment,
@@ -37,6 +36,7 @@ import {
   type ModelVersion,
   type UsageRole,
 } from './adminPreview'
+import { listMissionTypes } from './missionTypesApi'
 
 type Tab = 'deployments' | 'models'
 type Dialog = { kind: 'model' } | { kind: 'deployment' } | { kind: 'retire'; deployment: ModelDeployment }
@@ -52,6 +52,8 @@ export default function ModelsPage() {
   const { session } = useAuth()
   const actor = session?.user.fullName ?? 'Quản trị viên'
   const [tab, setTab] = useState<Tab>('deployments')
+  const mode = session?.mode ?? 'demo'
+  const token = session?.accessToken
   const [models, setModels] = useState<ModelVersion[]>([])
   const [deployments, setDeployments] = useState<ModelDeployment[]>([])
   const [missionTypes, setMissionTypes] = useState<MissionType[]>([])
@@ -64,7 +66,7 @@ export default function ModelsPage() {
 
   useEffect(() => {
     let active = true
-    void Promise.all([listModels(), listMissionTypes()]).then(([catalog, types]) => {
+    void Promise.all([listModels(), listMissionTypes(mode, token)]).then(([catalog, types]) => {
       if (!active) return
       setModels(catalog.models)
       setDeployments(catalog.deployments)
@@ -73,7 +75,7 @@ export default function ModelsPage() {
     return () => {
       active = false
     }
-  }, [reload])
+  }, [reload, mode, token])
 
   const modelName = (id: string) => {
     const model = models.find((item) => item.id === id)

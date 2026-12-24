@@ -4,15 +4,13 @@ export const expertPaths = {
   tickets: `${root}/nhiem-vu`,
   ticket: (code: string) => `${root}/nhiem-vu/${code}`,
   rules: `${root}/luat-an-toan`,
-  newRule: `${root}/luat-an-toan/moi`,
-  rule: (code: string) => `${root}/luat-an-toan/${code}`,
+  /** Chi tiết, sửa và chạy thử là hộp thoại mở trên danh sách. */
+  rule: (code: string) => `${root}/luat-an-toan?xem=${code}`,
   /** `proposal` là mã trường hợp rà soát đã đề xuất sửa. */
   editRule: (code: string, proposal?: string) =>
-    `${root}/luat-an-toan/${code}/sua${proposal ? `?deXuat=${proposal}` : ''}`,
-  tryRule: (code: string) => `${root}/luat-an-toan/${code}/chay-thu`,
+    `${root}/luat-an-toan?sua=${code}${proposal ? `&deXuat=${proposal}` : ''}`,
   thresholds: `${root}/bo-nguong`,
-  newThreshold: `${root}/bo-nguong/moi`,
-  threshold: (code: string, proposal?: string) => `${root}/bo-nguong/${code}${proposal ? `?deXuat=${proposal}` : ''}`,
+  threshold: (code: string, proposal?: string) =>
+    `${root}/bo-nguong?sua=${code}${proposal ? `&deXuat=${proposal}` : ''}`,
   actions: `${root}/bay-co-dieu-kien`,
-  action: (id: string) => `${root}/bay-co-dieu-kien?sua=${id}`,
 }

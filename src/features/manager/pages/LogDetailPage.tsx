@@ -6,8 +6,9 @@ import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
-import { ConfirmDialog, FactRows, Facts, ReasonDialog } from '@/features/requests/components/TicketParts'
+import { FactRows, Facts, ReasonDialog } from '@/features/requests/components/TicketParts'
 import { formatMoment } from '@/features/requests/dates'
+import { flightStatusLabels } from '@/features/requests/labels'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import { problemOf } from '@/features/requests/ticketRules'
@@ -21,22 +22,22 @@ import { staffPaths } from '../paths'
 import {
   canChangeLog,
   canDecideConditional,
-  canReceiveDrone,
   changeOperator,
   decideConditional,
   isStale,
   landingLabel,
+  missionArea,
   operatorOptions,
-  receiveDrone,
   sampleAssessment,
   slotOf,
   slotText,
   staleReason,
-  startModeLabels,
+  startPlace,
   takeoffLabel,
 } from '../planning'
 import { useDroneResources } from '../useDroneResources'
 
+const isBattery = (label: string) => label.startsWith('PIN-')
 const conditionalText = { PENDING: 'Đang chờ duyệt', APPROVED: 'Đã đồng ý', REJECTED: 'Đã từ chối' } as const
 
 export default function LogDetailPage() {
@@ -55,33 +56,24 @@ function LogDetail({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
   const drones = useDroneResources()
   const [now] = useState(() => new Date().toISOString())
   const [note, setNote] = useState('')
-  const [dialog, setDialog] = useState<'operator' | 'approve' | 'reject' | 'receive' | null>(null)
+  const [dialog, setDialog] = useState<'operator' | 'approve' | 'reject' | null>(null)
   const close = () => setDialog(null)
   const changeable = canChangeLog(ticket, log, userName)
   const { conditional, landed, returned } = log
   const validUntil = log.checks?.[0]?.validUntil
   const checkExpired = !!validUntil && Date.parse(validUntil) < Date.parse(now)
+  /** Pin Operator đã khai ở lần đo gần nhất. */
+  const latest = log.checks?.[0]
+  const batteries = latest?.entered?.batteries ?? latest?.inputs.map(([label]) => label).filter(isBattery) ?? []
+  const holdsSchedule = (log.status === 'PLANNED' && !log.released) || log.status === 'IN_FLIGHT'
   const landing = landed && (
     <div className="space-y-4">
       <Facts
         items={[
           ['Nơi hạ cánh', landed.place],
           ['Hạ cánh lúc', formatMoment(landed.at)],
-          ...(landed.stationId
-            ? ([
-                [
-                  'Tiếp nhận drone',
-                  landed.receivedAt ? formatMoment(landed.receivedAt) : 'Chưa xác nhận, drone chưa dùng được',
-                ],
-              ] as [string, string][])
-            : []),
         ]}
       />
-      {canReceiveDrone(ticket, log, userName) && (
-        <Button icon="inventory" onClick={() => setDialog('receive')}>
-          Xác nhận đã tiếp nhận drone
-        </Button>
-      )}
     </div>
   )
   return (
@@ -165,11 +157,16 @@ function LogDetail({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
             <div className="p-5">
               <Facts
                 items={[
-                  ['Thời gian', slotText(log)],
-                  ['Hình thức', startModeLabels[log.mode]],
-                  ['Cất cánh', takeoffLabel(data, log)],
-                  ['Hạ cánh', landingLabel(data, log)],
+                  ['Ngày và khung giờ', slotText(log)],
+                  ['Trạng thái log', flightStatusLabels[log.status]],
+                  ['Giữ lịch', holdsSchedule ? 'Đang giữ lịch' : 'Đã giải phóng'],
+                  ['Cánh đồng', fieldName(data, ticket.terms.fieldId)],
+                  ['Diện tích tác nghiệp', `${missionArea(data, ticket).toFixed(1)} ha`],
+                  ['Hình thức', startPlace],
+                  ['Cất cánh', takeoffLabel(log)],
+                  ['Hạ cánh', landingLabel(log)],
                   ['Drone', drones.find((drone) => drone.id === log.droneId)?.name ?? log.droneId],
+                  ['Bộ pin', batteries.join(', ') || 'Chưa có, Operator chọn khi đo trước bay'],
                   ['Operator', log.operator],
                   ...(log.takeoffAt ? ([['Cất cánh lúc', formatMoment(log.takeoffAt)]] as [string, string][]) : []),
                   ['Đánh giá (mẫu)', sampleAssessment(log)],
@@ -260,17 +257,6 @@ function LogDetail({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                 'Đã từ chối yêu cầu.',
               ),
             )
-          }
-        />
-      )}
-      {dialog === 'receive' && (
-        <ConfirmDialog
-          title="Xác nhận tiếp nhận drone?"
-          description={`Drone đã có mặt tại ${landed?.place} và sẵn sàng cho chuyến sau.`}
-          confirm="Xác nhận"
-          onClose={close}
-          onConfirm={() =>
-            problemOf(run((draft, actor) => receiveDrone(draft, actor, ticket.code, log.number), 'Đã tiếp nhận drone.'))
           }
         />
       )}

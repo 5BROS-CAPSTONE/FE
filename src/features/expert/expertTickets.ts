@@ -22,6 +22,10 @@ export const expertTickets = (data: RequestsData, me: string) =>
       (a, b) => Number(awaitsOpinion(b, me)) - Number(awaitsOpinion(a, me)) || b.updatedAt.localeCompare(a.updatedAt),
     )
 
+/** Ai đang giữ phiếu, viết theo góc nhìn của Expert. */
+export const holderText = (ticket: MissionTicket, me: string) =>
+  ticket.assignee === 'customer' ? 'Khách hàng' : ticket.handler === me ? 'Bạn' : (ticket.handler ?? 'Chưa có')
+
 /** Người vừa giao phiếu; ý kiến trả về đúng người đó. */
 const handedBy = (ticket: MissionTicket, me: string) =>
   ticket.history.findLast((entry) => entry.label === `Giao phiếu cho ${me}`)?.actor ?? ticket.manager

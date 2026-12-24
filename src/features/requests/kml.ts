@@ -1,6 +1,7 @@
 import { validatePolygon, type Point } from '@/features/operations/geometry'
 
 export const kmlMaxBytes = 5 * 1024 * 1024
+export const kmlMaxPlacemarks = 100
 
 export interface KmlArea {
   name: string
@@ -44,6 +45,8 @@ function readArea(polygon: Element, index: number): KmlArea | null {
 export function parseKml(text: string): KmlArea[] {
   const xml = new DOMParser().parseFromString(text, 'application/xml')
   if (xml.getElementsByTagName('parsererror').length) throw new Error('File không đúng định dạng KML.')
+  if (xml.getElementsByTagNameNS('*', 'Placemark').length > kmlMaxPlacemarks)
+    throw new Error(`File KML tối đa ${kmlMaxPlacemarks} placemark.`)
   const areas = [...xml.getElementsByTagNameNS('*', 'Polygon')].map(readArea).filter((area) => area !== null)
   if (!areas.length) throw new Error('File KML không có vùng ranh giới nào.')
   if (areas.every((area) => area.problem)) throw new Error(areas[0].problem)

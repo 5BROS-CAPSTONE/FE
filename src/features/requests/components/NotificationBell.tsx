@@ -66,7 +66,7 @@ export default function NotificationBell({ notifications, pathOf }: Notification
                       {!item.read && <span className="sr-only"> (chưa đọc)</span>}
                     </strong>
                     <span>{item.text}</span>
-                    <small>{formatMoment(item.at)}</small>
+                    {item.at && <small>{formatMoment(item.at)}</small>}
                   </button>
                 </li>
               ))}

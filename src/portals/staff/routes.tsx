@@ -9,6 +9,8 @@ import { managerRoutes } from '@/features/manager/routes'
 import { operatorRoutes } from '@/features/operator/routes'
 import { uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/routes'
 import AuditLogPage from '@/portals/admin/AuditLogPage'
+import MissionTypesPage from '@/portals/admin/MissionTypesPage'
+import OperatingConfigPage from '@/portals/admin/OperatingConfigPage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import StaffLayout from './StaffLayout'
@@ -44,6 +46,14 @@ export const staffRoute: RouteObject = {
     ...operatorRoutes,
     ...batteryRoutes,
     ...expertRoutes,
+    {
+      element: <RequireAccess permission="mission-type:read" />,
+      children: [{ path: 'loai-nhiem-vu', element: <MissionTypesPage /> }],
+    },
+    {
+      element: <RequireAccess permission="operating-config:read" />,
+      children: [{ path: 'thiet-lap', element: <OperatingConfigPage /> }],
+    },
     {
       element: <RequireAccess permission="audit:read-operations" />,
       children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],
