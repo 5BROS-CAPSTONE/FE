@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { useRoutes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { demoAccounts } from '@/auth/demoAccounts'
+import type { Permission } from '@/auth/model'
 import { staffRoute } from '@/portals/staff/routes'
 import { FleetProvider } from '@/store/FleetProvider'
 import { installLocalStorage, installMatchMedia, renderWorkspace } from '@/test/dom'
@@ -283,4 +284,24 @@ it('Expert cũng tạo, sửa, ngưng được UAV Profile; Manager chỉ xem', 
   open('/staff/uav-profiles', 'MANAGER')
   expect(screen.getByRole('button', { name: 'Xem chi tiết Agras T20P' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Tạo UAV Profile|(Chỉnh sửa|Ngưng sử dụng) Agras/ })).toBeNull()
+})
+
+it('nút ngưng UAV Profile theo đúng quyền uav-profile:retire, không theo quyền sửa', () => {
+  const profileWith = (permissions: Permission[], route: string) => {
+    cleanup()
+    render(
+      renderWorkspace(
+        <FleetProvider>
+          <Router />
+        </FleetProvider>,
+        { portal: 'staff', route, user: { roles: ['EXPERT'] }, permissions },
+      ),
+    )
+  }
+  profileWith(['uav-profile:read', 'uav-profile:update'], '/staff/uav-profiles/p-t20p')
+  expect(screen.getByRole('button', { name: 'Chỉnh sửa' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Ngưng sử dụng' })).toBeNull()
+  profileWith(['uav-profile:read', 'uav-profile:retire'], '/staff/uav-profiles/p-t20p')
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Ngưng sử dụng' })).toBeTruthy()
 })

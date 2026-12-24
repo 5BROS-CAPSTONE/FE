@@ -135,7 +135,7 @@ export default function AuditLogPage() {
         description={
           everything
             ? 'Ai đã làm gì, lúc nào, trên đối tượng nào, ở mọi vai trò. Nhật ký chỉ đọc, không sửa hay xoá được.'
-            : 'Thay đổi trên cánh đồng, đội drone và phiếu: ai làm, lúc nào, trước và sau. Nhật ký chỉ đọc.'
+            : 'Thay đổi trên cánh đồng, đội drone, pin, lượt bay và phiếu: ai làm, lúc nào, trước và sau. Nhật ký chỉ đọc.'
         }
         actions={
           <Button variant="outline" icon="refresh" onClick={() => setReload((value) => value + 1)}>

@@ -367,7 +367,8 @@ describe('AuthProvider', () => {
       await adminView.getAuth().login('admin@5bros.demo', demoPassword, 'admin')
     })
     expect(screen.getByLabelText('Quyền tạo tài khoản').textContent).toBe('true')
-    expect(screen.getByLabelText('Quyền sửa drone').textContent).toBe('true')
+    expect(screen.getByLabelText('Quyền xem drone').textContent).toBe('true')
+    expect(screen.getByLabelText('Quyền sửa drone').textContent).toBe('false')
     adminView.unmount()
 
     const customerView = mountAuth(AuthProvider, useAuth, 'customer')
