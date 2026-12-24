@@ -35,6 +35,7 @@ export interface Message {
 export interface Customer {
   id: string
   name: string
+  phone?: string
 }
 
 export interface FieldRecord {
@@ -288,6 +289,8 @@ export interface MissionTicket extends TicketBase {
   cancelRequest: CancelRequest | null
   cancelReason: string
   results: Message[]
+  /** Tên các tài liệu khách gửi kèm. */
+  attachments?: string[]
   logs: FlightLog[]
   planDraft: PlanDraft | null
 }

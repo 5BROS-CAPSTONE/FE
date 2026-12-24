@@ -20,6 +20,7 @@ import { managerMissionActions, proposeMission } from './missionRules'
 export interface DroneResource {
   id: string
   name: string
+  serial?: string
   model: string
   /** Rỗng nghĩa là sẵn sàng. */
   problem: string
@@ -87,7 +88,17 @@ export function flightEstimate(data: RequestsData, ticket: MissionTicket, plan: 
   const outbound = plan.mode === 'FROM_STATION' ? stationMinutes(data, ticket, plan.stationId) : 0
   const inbound = stationMinutes(data, ticket, landingStationId(plan))
   const airborne = outbound + task + inbound
-  return { task, outbound, inbound, airborne, duration: Math.ceil((airborne + bufferMinutes) / 5) * 5 }
+  const duration = Math.ceil((airborne + bufferMinutes) / 5) * 5
+  return {
+    task,
+    outbound,
+    inbound,
+    airborne,
+    duration,
+    /** Chuẩn bị và phần làm tròn lên 5 phút. */
+    buffer: duration - airborne,
+    perHa: minutesPerHa[ticket.terms.type ?? 'SPRAY'],
+  }
 }
 
 /** Trạm dùng được cho cánh đồng này: đang hoạt động, có điểm phù hợp và cánh đồng nằm trong bán kính. */
@@ -193,6 +204,10 @@ function busyLogs(data: RequestsData, slot: TimeOption, skip: { code: string; nu
         minutes(slot.start) < minutes(log.end),
     )
 }
+
+/** Số lượt pin ước tính theo thời gian bay tối đa trong UAV Profile. */
+export const batteryRounds = (airborne: number, drone: DroneResource) =>
+  `Khoảng ${Math.ceil(airborne / drone.maxFlightTimeMin)} lượt pin, mỗi lượt tối đa ${drone.maxFlightTimeMin} phút`
 
 export interface ResourceOption {
   id: string

@@ -38,6 +38,7 @@ export default function BasisPicker({ tickets, value, locked, onChange }: BasisP
       <Field label="Lý do" htmlFor="basis-reason" required={!value.ticketCode}>
         <textarea
           id="basis-reason"
+          placeholder="Ví dụ: khách ngừng hợp tác, không gửi phiếu"
           className={inputClass()}
           maxLength={500}
           value={value.reason}

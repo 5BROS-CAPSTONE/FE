@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/Badge'
+import DataTable from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
-import Icon from '@/components/ui/Icon'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import { formatDay } from '@/features/requests/dates'
@@ -42,46 +42,54 @@ export default function OverridesPage() {
           </button>
         ))}
       </div>
-      <div className="operation-panel overflow-hidden bg-surface-container-lowest">
-        {cases.length ? (
-          <div className="ticket-rows ticket-rows--staff">
-            <div className="ticket-row-head" aria-hidden="true">
-              <span>Trường hợp</span>
-              <span>DSS khuyến nghị</span>
-              <span>Thực tế</span>
-              <span>Kết luận</span>
-            </div>
-            {cases.map((item) => (
-              <Link key={item.code} to={staffPaths.override(item.code)} className="ticket-row">
-                <span className="ticket-row-icon">
-                  <Icon name={item.kind === 'BLOCK' ? 'block' : 'rule'} size={20} />
-                </span>
-                <span className="ticket-row-main">
-                  <strong>
-                    {missionTypeLabels[item.type]} · {item.fieldName}
-                  </strong>
-                  <small>
-                    {item.code} · {formatDay(item.day)}
-                  </small>
-                </span>
-                <span className="ticket-row-fact ticket-row-field">{dssLabels[item.recommended]}</span>
-                <span className="ticket-row-fact">{item.decided}</span>
-                <span className="ticket-row-status">
-                  <Badge tone={item.review ? 'success' : 'warning'}>
-                    {item.review ? conclusionLabels[item.review.conclusion] : 'Chưa rà soát'}
+      {cases.length ? (
+        <div className="operation-panel overflow-hidden bg-surface-container-lowest">
+          <DataTable
+            label="Danh sách trường hợp"
+            rows={cases}
+            keyOf={(item) => item.code}
+            unit="trường hợp"
+            resetKey={group}
+            columns={[
+              {
+                label: 'Trường hợp',
+                cell: (item) => (
+                  <>
+                    <Link to={staffPaths.override(item.code)}>
+                      {missionTypeLabels[item.type]} · {item.fieldName}
+                    </Link>
+                    <small>{item.code}</small>
+                  </>
+                ),
+              },
+              { label: 'Ngày', cell: (item) => formatDay(item.day) },
+              {
+                label: 'Loại',
+                cell: (item) => (
+                  <Badge tone={item.kind === 'BLOCK' ? 'danger' : 'warning'}>
+                    {item.kind === 'BLOCK' ? 'Bị chặn' : 'Override'}
                   </Badge>
-                </span>
-                <Icon name="chevron_right" size={20} className="ticket-row-arrow" />
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            icon="task_alt"
-            title={group ? 'Chưa có trường hợp nào ở mục này' : 'Đã rà soát hết các trường hợp'}
+                ),
+              },
+              { label: 'DSS khuyến nghị', cell: (item) => dssLabels[item.recommended] },
+              { label: 'Quyết định', cell: (item) => item.decided },
+              {
+                label: 'Kết luận',
+                cell: (item) => (item.review ? conclusionLabels[item.review.conclusion] : 'Chưa rà soát'),
+              },
+              {
+                label: 'Thao tác',
+                cell: (item) => <Link to={staffPaths.override(item.code)}>{item.review ? 'Xem' : 'Rà soát'}</Link>,
+              },
+            ]}
           />
-        )}
-      </div>
+        </div>
+      ) : (
+        <EmptyState
+          icon="task_alt"
+          title={group ? 'Chưa có trường hợp nào ở mục này' : 'Đã rà soát hết các trường hợp'}
+        />
+      )}
     </>
   )
 }

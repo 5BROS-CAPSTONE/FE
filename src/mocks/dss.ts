@@ -1,5 +1,7 @@
 import type { DssDecision, MissionType } from '@/features/requests/types'
 
+export type DssPhase = 'PLAN' | 'PREFLIGHT'
+
 /** Một nhóm đánh giá DSS giống nhau, đếm gộp. Số liệu mẫu cho báo cáo M3.2. */
 export interface DssGroup {
   type: MissionType
@@ -12,6 +14,13 @@ export interface DssGroup {
   /** Kết quả bay thực tế; null là chưa có nhãn hoặc không bay. */
   outcome: 'GOOD' | 'BAD' | null
   count: number
+  /** Loại drone theo UAV Profile. */
+  model: string
+  phase: DssPhase
+  /** Đánh giá cách đây bao nhiêu ngày. */
+  daysAgo: number
+  /** Độ tin cậy trung bình của nhóm, từ 0 đến 1. */
+  confidence: number
 }
 
 const row = (
@@ -21,9 +30,16 @@ const row = (
   outcome: DssGroup['outcome'],
   count: number,
   extra: Partial<DssGroup> = {},
-): DssGroup => ({ type, recommended, flown, outcome, count, ...extra })
+): Omit<DssGroup, 'model' | 'phase' | 'daysAgo' | 'confidence'> => ({
+  type,
+  recommended,
+  flown,
+  outcome,
+  count,
+  ...extra,
+})
 
-export const dssGroups: DssGroup[] = [
+const rows = [
   row('SPRAY', 'FLY', true, 'GOOD', 20),
   row('SPRAY', 'FLY', true, 'BAD', 2),
   row('SPRAY', 'FLY', true, null, 6),
@@ -49,3 +65,21 @@ export const dssGroups: DssGroup[] = [
   row('SURVEY', 'NO_FLY', false, null, 1, { hardRule: true }),
   row('SURVEY', 'NO_FLY', false, null, 1),
 ]
+
+const models = ['Agras T20P', 'Agras T25', 'Agras T30']
+const confidence: Record<DssDecision, number> = { FLY: 0.86, DEGRADED: 0.68, NO_FLY: 0.9 }
+
+/** Tách từng lượt rồi rải đều theo ngày, loại drone và giai đoạn, để bộ lọc có gì mà lọc. */
+export const dssGroups: DssGroup[] = rows.flatMap((group, at) =>
+  Array.from({ length: group.count }, (_, index) => {
+    const order = at * 5 + index
+    return {
+      ...group,
+      count: 1,
+      model: models[order % models.length],
+      phase: order % 5 < 2 ? ('PLAN' as const) : ('PREFLIGHT' as const),
+      daysAgo: (order * 7) % 60,
+      confidence: confidence[group.recommended] + ((order % 7) - 3) / 100,
+    }
+  }),
+)

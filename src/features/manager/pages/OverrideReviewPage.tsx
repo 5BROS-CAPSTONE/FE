@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { Badge } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
+import ChoiceCards from '@/components/ui/ChoiceCards'
+import DataTable from '@/components/ui/DataTable'
 import { Field, Select } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
@@ -15,7 +17,7 @@ import { expertPaths } from '@/features/expert/paths'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import { problemOf } from '@/features/requests/ticketRules'
-import type { OverrideCase, ReviewConclusion } from '@/features/requests/types'
+import type { OverrideCase } from '@/features/requests/types'
 import { staffPaths } from '../paths'
 import {
   answerProposal,
@@ -60,17 +62,29 @@ function OverrideReview({ item }: { item: OverrideCase }) {
             </div>
           </Panel>
           <Panel title="Các luật đã kiểm tra">
-            <ul className="divide-y divide-outline-variant">
-              {item.rules.map((rule) => (
-                <li key={rule.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                  <span className="min-w-0">
-                    <strong className="block font-semibold">{rule.name}</strong>
-                    <small className="text-body-sm text-on-surface-variant">{rule.detail}</small>
-                  </span>
-                  <Badge tone={rule.passed ? 'success' : 'danger'}>{rule.passed ? 'Đạt' : 'Không đạt'}</Badge>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              label="Các luật đã kiểm tra"
+              rows={item.rules}
+              keyOf={(rule) => rule.code}
+              columns={[
+                {
+                  label: 'Luật',
+                  cell: (rule) => (
+                    <>
+                      {rule.name}
+                      <small>{rule.code}</small>
+                    </>
+                  ),
+                },
+                {
+                  label: 'Kết quả',
+                  cell: (rule) => (
+                    <Badge tone={rule.passed ? 'success' : 'danger'}>{rule.passed ? 'Đạt' : 'Không đạt'}</Badge>
+                  ),
+                },
+                { label: 'Chi tiết', cell: (rule) => rule.detail },
+              ]}
+            />
           </Panel>
           {review ? (
             <Panel title="Kết luận rà soát">
@@ -163,6 +177,33 @@ function ProposalAnswer({ item, review }: { item: OverrideCase; review: NonNulla
   )
 }
 
+const conclusionOptions = [
+  {
+    value: 'REASONABLE',
+    label: conclusionLabels.REASONABLE,
+    hint: 'Quyết định đúng, không cần sửa gì',
+    icon: 'task_alt',
+  },
+  {
+    value: 'RULE_ISSUE',
+    label: conclusionLabels.RULE_ISSUE,
+    hint: 'Đề xuất Expert xem lại một luật',
+    icon: 'rule',
+  },
+  {
+    value: 'THRESHOLD_ISSUE',
+    label: conclusionLabels.THRESHOLD_ISSUE,
+    hint: 'Đề xuất Expert xem lại bộ ngưỡng',
+    icon: 'tune',
+  },
+  {
+    value: 'OPERATOR_ISSUE',
+    label: conclusionLabels.OPERATOR_ISSUE,
+    hint: 'Luật đúng, thao tác chưa đúng',
+    icon: 'person_alert',
+  },
+] as const satisfies { value: keyof typeof conclusionLabels; label: string; hint: string; icon: string }[]
+
 function ReviewForm({ item }: { item: OverrideCase }) {
   const { run } = useRequests()
   const [input, setInput] = useState<ReviewInput>({ conclusion: null, note: '', rule: '', proposal: '' })
@@ -188,12 +229,12 @@ function ReviewForm({ item }: { item: OverrideCase }) {
           </Notice>
         )}
         <Field label="Kết luận" htmlFor="review-conclusion" required>
-          <Select
-            id="review-conclusion"
-            value={input.conclusion ?? ''}
-            placeholder="Chọn kết luận"
-            options={Object.entries(conclusionLabels).map(([value, label]) => ({ value, label }))}
-            onChange={(value) => change({ conclusion: (value || null) as ReviewConclusion | null })}
+          <ChoiceCards
+            name="review-conclusion"
+            label="Kết luận"
+            value={input.conclusion}
+            options={conclusionOptions}
+            onChange={(conclusion) => change({ conclusion })}
           />
         </Field>
         {needsProposal(input.conclusion) && (

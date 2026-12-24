@@ -9,7 +9,8 @@ const codes = (day: string) => upcomingFlights(data, customerId, new Date(day)).
 const mission = (code: string) => data.missionTickets.find((ticket) => ticket.code === code)!
 
 beforeEach(() => {
-  data = seedRequests(customerId, 'Nguyễn Văn An')
+  // Cố định ngày sinh dữ liệu, vì các test bên dưới so với ngày cụ thể.
+  data = seedRequests(customerId, 'Nguyễn Văn An', new Date('2026-12-23T02:00:00Z'))
 })
 
 it('bỏ nháp, phiếu đã có kết quả, phiếu đã hủy và phiếu của khách khác', () => {

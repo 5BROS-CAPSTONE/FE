@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/Badge'
+import DataTable from '@/components/ui/DataTable'
 import Panel from '@/components/ui/Panel'
 import { formatArea } from '@/features/operations/geometry'
 import { Facts } from '@/features/requests/components/TicketParts'
 import { formatMoment } from '@/features/requests/dates'
 import type { FlightExecution, FlightIncident, PreflightCheck } from '@/features/requests/types'
+import { minimumReserve, normalReserve } from '@/features/operator/preflight'
 import { dssLabels } from '../reports'
 
+const reserveMarks = { min: minimumReserve, normal: normalReserve }
 const checkTones = { FLY: 'success', DEGRADED: 'warning', NO_FLY: 'danger' } as const
 
 function Points({ title, items }: { title: string; items: string[] }) {
@@ -19,6 +22,31 @@ function Points({ title, items }: { title: string; items: string[] }) {
           <li key={item}>{item}</li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** Mức dự trữ so với mốc tối thiểu và mốc bay bình thường. */
+function ReserveBar({ value }: { value: number }) {
+  const width = Math.min(100, Math.max(0, value))
+  return (
+    <div>
+      <div
+        role="img"
+        aria-label={`Mức dự trữ ${value}%, tối thiểu ${reserveMarks.min}%, bay bình thường từ ${reserveMarks.normal}%`}
+        className="relative h-3 rounded-full bg-surface-container"
+      >
+        <span
+          className={`absolute inset-y-0 left-0 rounded-full ${value < reserveMarks.min ? 'bg-error' : value < reserveMarks.normal ? 'bg-warning' : 'bg-primary'}`}
+          style={{ width: `${width}%` }}
+        />
+        {Object.values(reserveMarks).map((mark) => (
+          <span key={mark} className="absolute inset-y-0 w-0.5 bg-on-surface" style={{ left: `${mark}%` }} />
+        ))}
+      </div>
+      <p className="mt-1 text-body-sm text-on-surface-variant">
+        Dự trữ {value}% · tối thiểu {reserveMarks.min}% · bay bình thường từ {reserveMarks.normal}%
+      </p>
     </div>
   )
 }
@@ -43,6 +71,7 @@ export function CheckSummary({ checks }: { checks: PreflightCheck[] }) {
             : ['Đánh giá lúc', formatMoment(latest.at)],
         ]}
       />
+      <ReserveBar value={latest.reservePct} />
       <Points title="Vi phạm luật cứng" items={latest.blocks} />
       <Points title="Cảnh báo" items={latest.warnings} />
       <Points title="Cách khắc phục" items={latest.fixes ?? []} />
@@ -63,20 +92,34 @@ export function CheckSummary({ checks }: { checks: PreflightCheck[] }) {
       {latest.correction && <p className="text-body-sm">Lý do đo lại: {latest.correction}</p>}
       {earlier.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-sm font-semibold">Các lần đánh giá trước ({earlier.length})</summary>
-          <ul className="mt-2 space-y-2 text-body-sm">
-            {earlier.map((check) => (
-              <li key={check.at}>
-                {formatMoment(check.at)} · {dssLabels[check.result]} · dự trữ {check.reservePct}%
-                <span className="block">{check.inputs.map(([label, value]) => `${label}: ${value}`).join(' · ')}</span>
-                {[...check.blocks, ...check.warnings].map((text) => (
-                  <span key={text} className="block text-on-surface-variant">
-                    {text}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <summary className="cursor-pointer text-sm font-semibold">Lịch sử đánh giá ({checks.length} lần)</summary>
+          <div className="mt-3 rounded-lg border border-outline-variant">
+            <DataTable
+              label="Lịch sử đánh giá trước bay"
+              rows={checks}
+              keyOf={(check) => check.at}
+              columns={[
+                { label: 'Thời điểm', cell: (check) => formatMoment(check.at) },
+                {
+                  label: 'Số đo',
+                  cell: (check) => check.inputs.map(([label, value]) => `${label}: ${value}`).join(' · '),
+                },
+                {
+                  label: 'Kết quả',
+                  cell: (check) => (
+                    <>
+                      {dssLabels[check.result]}
+                      {[...check.blocks, ...check.warnings].map((text) => (
+                        <small key={text}>{text}</small>
+                      ))}
+                    </>
+                  ),
+                },
+                { label: 'Dự trữ', cell: (check) => `${check.reservePct}%` },
+                { label: 'Hiệu lực', cell: (check) => (check === latest ? 'Hiện hành' : 'Đã thay thế') },
+              ]}
+            />
+          </div>
         </details>
       )}
     </div>

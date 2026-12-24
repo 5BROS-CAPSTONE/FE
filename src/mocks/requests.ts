@@ -16,7 +16,7 @@ import type {
 // các luật và màn hình trong src/features/requests giữ nguyên.
 export const otherCustomerId = 'KH-0412'
 const otherCustomer = 'Lê Thị Mai'
-const cooperative = { id: 'KH-0377', name: 'HTX Phước Thiền' }
+const cooperative = { id: 'KH-0377', name: 'HTX Phước Thiền', phone: '0900 000 377' }
 const otherManager = managers[1]
 
 /** Bản vẽ trong prototype dùng pixel; quy về WGS84 quanh Long Thành, 1 pixel khoảng 2,71 m. */
@@ -330,6 +330,7 @@ export function seedRequests(
         output: '',
         summary: 'Bón phân đều trên toàn bộ Cánh đồng số 5.',
       }),
+      attachments: ['So-do-loi-vao.pdf'],
     }),
     mission({
       code: 'S8-025',
@@ -428,7 +429,11 @@ export function seedRequests(
   ]
 
   return {
-    customers: [{ id: customerId, name: customer }, { id: otherCustomerId, name: otherCustomer }, cooperative],
+    customers: [
+      { id: customerId, name: customer, phone: '0900 000 381' },
+      { id: otherCustomerId, name: otherCustomer, phone: '0900 000 412' },
+      cooperative,
+    ],
     stations: seedStations(manager),
     droneStations: {
       'd-t20p-1': 'ST-001',
@@ -438,6 +443,19 @@ export function seedRequests(
       'd-t25-2': 'ST-002',
       'd-t30-1': null,
     },
+    droneMoves: [
+      ['d-t25-2', 'ST-002'],
+      ['d-t20p-2', 'ST-002'],
+      ['d-t25-1', 'ST-001'],
+      ['d-t20p-3', 'ST-001'],
+      ['d-t20p-1', 'ST-001'],
+    ].map(([droneId, to]) => ({
+      droneId,
+      to,
+      from: null,
+      at: time(to === 'ST-001' ? '11-02' : '11-06', '08:30'),
+      actor: otherManager,
+    })),
     overrides: seedOverrides(),
     policy: seedPolicy(expert),
     fields,

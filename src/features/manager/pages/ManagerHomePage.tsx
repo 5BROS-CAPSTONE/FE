@@ -79,7 +79,7 @@ export default function ManagerHomePage() {
           <Panel
             title="Đang theo dõi"
             className="h-full"
-            aside={<Link to={`${staffPaths.missionTickets}?nhom=waiting`}>Xem tất cả</Link>}
+            aside={<Link to={staffPaths.missionTickets}>Xem tất cả</Link>}
           >
             {waiting.length ? (
               <div className="ticket-rows">

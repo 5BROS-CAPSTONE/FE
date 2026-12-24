@@ -685,6 +685,9 @@ button.ui-metric[aria-pressed='true'] {
 .data-table {
   container-type: inline-size;
 }
+.data-table[data-many] {
+  --many-columns: 1;
+}
 .data-table-scroll {
   overflow-x: auto;
 }
@@ -711,12 +714,15 @@ button.ui-metric[aria-pressed='true'] {
   color: var(--muted);
   font-size: 13px;
 }
-.data-table td a:not(.ui-icon-button) {
+.data-table td :is(a:not(.ui-icon-button), .table-link) {
   color: var(--forest);
   font-weight: 600;
 }
-.data-table td a:not(.ui-icon-button):hover {
+.data-table td :is(a:not(.ui-icon-button), .table-link):hover {
   text-decoration: underline;
+}
+.data-table .table-link {
+  text-align: left;
 }
 .row-actions {
   display: inline-flex;
@@ -756,7 +762,8 @@ button.ui-metric[aria-pressed='true'] {
 .data-table-foot button:disabled {
   opacity: 0.35;
 }
-@container (max-width: 640px) {
+/* Bảng ít cột vẫn vừa khung hẹp, nên chỉ đổi thành thẻ khi hẹp cỡ điện thoại. */
+@container (max-width: 440px) or ((max-width: 640px) and style(--many-columns: 1)) {
   .data-table thead {
     position: absolute;
     width: 1px;

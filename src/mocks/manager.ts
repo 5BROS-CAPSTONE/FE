@@ -423,7 +423,7 @@ export function seedStations(manager: string): Station[] {
       chargePorts: 6,
       hours: '05:30–18:30',
       contact: 'Lê Văn Bình',
-      phone: '',
+      phone: '0900 000 101',
       note: '',
       active: true,
       points: [
@@ -445,7 +445,7 @@ export function seedStations(manager: string): Station[] {
       chargePorts: 4,
       hours: '06:00–18:00',
       contact: 'Trần Thị Hòa',
-      phone: '',
+      phone: '0900 000 102',
       note: '',
       active: true,
       points: [{ code: 'P1', name: 'Bãi đáp chính', position: [106.9582, 10.7783], use: 'BOTH', active: true }],
@@ -470,11 +470,20 @@ export function seedStations(manager: string): Station[] {
   ]
 }
 
-const inputs = (battery: string, health: string, payload: string, wind: string): OverrideCase['inputs'] => [
+const inputs = (
+  battery: string,
+  health: string,
+  payload: string,
+  wind: string,
+  distance: string,
+  temperature: string,
+): OverrideCase['inputs'] => [
   ['Mức pin', battery],
   ['Sức khỏe pin', health],
   ['Tải trọng', payload],
+  ['Khoảng cách bay', distance],
   ['Tốc độ gió', wind],
+  ['Nhiệt độ', temperature],
 ]
 const windRule = (wind: string, passed: boolean) => ({
   code: 'HR-WIND-01',
@@ -508,7 +517,7 @@ export const seedOverrides = (): OverrideCase[] => [
     outcome: 'Bay xong, an toàn',
     score: '0,71',
     threshold: { code: 'TH-SPRAY', version: 2 },
-    inputs: inputs('92%', '78%', '19 kg', '5,1 m/s'),
+    inputs: inputs('92%', '78%', '19 kg', '5,1 m/s', '2,4 km', '31 °C'),
     rules: [windRule('5,1 m/s', true), healthRule('78%', false), payloadRule('19 kg', false)],
     review: null,
   },
@@ -524,7 +533,7 @@ export const seedOverrides = (): OverrideCase[] => [
     outcome: 'Không bay',
     score: '0,18',
     threshold: { code: 'TH-SPRAY', version: 1 },
-    inputs: inputs('95%', '91%', '16 kg', '7,2 m/s'),
+    inputs: inputs('95%', '91%', '16 kg', '7,2 m/s', '1,8 km', '29 °C'),
     rules: [windRule('7,2 m/s', false), healthRule('91%', true), payloadRule('16 kg', true)],
     review: null,
   },
@@ -540,7 +549,7 @@ export const seedOverrides = (): OverrideCase[] => [
     outcome: 'Không bay',
     score: '0,88',
     threshold: { code: 'TH-DEFAULT', version: 1 },
-    inputs: inputs('97%', '93%', '15 kg', '3,4 m/s'),
+    inputs: inputs('97%', '93%', '15 kg', '3,4 m/s', '3,1 km', '28 °C'),
     rules: [windRule('3,4 m/s', true), healthRule('93%', true)],
     review: null,
   },
@@ -556,7 +565,7 @@ export const seedOverrides = (): OverrideCase[] => [
     outcome: 'Dừng giữa chừng',
     score: '0,36',
     threshold: { code: 'TH-SPRAY', version: 1 },
-    inputs: inputs('81%', '80%', '19 kg', '5,6 m/s'),
+    inputs: inputs('81%', '80%', '19 kg', '5,6 m/s', '2,2 km', '33 °C'),
     rules: [windRule('5,6 m/s', true), healthRule('80%', true), payloadRule('19 kg', false)],
     review: null,
   },
@@ -572,7 +581,7 @@ export const seedOverrides = (): OverrideCase[] => [
     outcome: 'Không bay',
     score: '0,12',
     threshold: { code: 'TH-DEFAULT', version: 1 },
-    inputs: inputs('90%', '88%', '0 kg', '8,0 m/s'),
+    inputs: inputs('90%', '88%', '0 kg', '8,0 m/s', '2,9 km', '27 °C'),
     rules: [windRule('8,0 m/s', false), healthRule('88%', true)],
     review: null,
   },

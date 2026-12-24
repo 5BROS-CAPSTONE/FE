@@ -31,7 +31,7 @@ export default function DataTable<T>({ label, columns, rows, keyOf, unit, resetK
   const start = unit ? page * size : 0
   const shown = unit ? rows.slice(start, start + size) : rows
   return (
-    <div className="data-table">
+    <div className="data-table" data-many={columns.length > 5 || undefined}>
       <div className="data-table-scroll">
         <table aria-label={label}>
           <thead>

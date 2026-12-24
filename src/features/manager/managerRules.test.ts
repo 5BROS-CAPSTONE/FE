@@ -228,7 +228,7 @@ describe('báo cáo', () => {
   })
 
   it('các nhóm khuyến nghị cộng lại bằng tổng', () => {
-    const report = dssReport(dssGroups, '')
+    const report = dssReport(dssGroups)
     const sum = (key: 'count' | 'overridden') => report.decisions.reduce((total, row) => total + row[key], 0)
     expect([sum('count'), sum('overridden')]).toEqual([report.total, report.overrides])
   })

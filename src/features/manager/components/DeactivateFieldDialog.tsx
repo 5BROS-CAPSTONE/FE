@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import DataTable from '@/components/ui/DataTable'
 import Notice from '@/components/ui/Notice'
+import { formatDay } from '@/features/requests/dates'
+import { ticketStatusLabels } from '@/features/requests/labels'
 import { useRequests } from '@/features/requests/requestsContext'
 import { problemOf } from '@/features/requests/ticketRules'
 import type { FieldRecord } from '@/features/requests/types'
@@ -26,7 +29,7 @@ export default function DeactivateFieldDialog({ field, ticketCode, onClose }: De
       description={`${customerName(data, field.customerId)} · ${field.areaHa.toFixed(1)} ha. Ngưng rồi không bật lại được.`}
       confirm="Ngưng cánh đồng"
       danger
-      disabled={!!flying}
+      disabled={!!flying || !(basis.ticketCode || basis.reason.trim())}
       onClose={onClose}
       onConfirm={() =>
         problemOf(run((draft, actor) => deactivateField(draft, actor, field.id, basis), `Đã ngưng ${field.name}.`))
@@ -38,10 +41,23 @@ export default function DeactivateFieldDialog({ field, ticketCode, onClose }: De
         </Notice>
       )}
       {planned.length > 0 && (
-        <Notice tone="warning" className="">
-          {planned.length} nhiệm vụ chưa bay trên cánh đồng này cần xem lại kế hoạch:{' '}
-          {planned.map((ticket) => ticket.code).join(', ')}.
-        </Notice>
+        <div>
+          <p className="mb-2 text-body-sm">
+            {planned.length} nhiệm vụ chưa bay trên cánh đồng này sẽ cần xem lại kế hoạch:
+          </p>
+          <div className="rounded-lg border border-outline-variant">
+            <DataTable
+              label="Nhiệm vụ bị ảnh hưởng"
+              rows={planned}
+              keyOf={(ticket) => ticket.code}
+              columns={[
+                { label: 'Mã', cell: (ticket) => ticket.code },
+                { label: 'Trạng thái', cell: (ticket) => ticketStatusLabels[ticket.status] },
+                { label: 'Ngày bay', cell: (ticket) => formatDay(ticket.terms.date) },
+              ]}
+            />
+          </div>
+        </div>
       )}
       <BasisPicker
         tickets={basisTickets(data, field.customerId, userName).filter(

@@ -6,7 +6,7 @@ import { inputClass } from '@/components/ui/inputClass'
 import Segmented from '@/components/ui/Segmented'
 import { formatArea, measurePolygon, validatePolygon } from '@/features/operations/geometry'
 import { proposedArea } from '../fieldTicketRules'
-import { kmlMaxBytes, parseKml, parsePoints, type KmlArea } from '../kml'
+import { kmlMaxBytes, kmlMaxPlacemarks, parseKml, parsePoints, type KmlArea } from '../kml'
 import type { AreaMode, FieldProposal } from '../types'
 import FieldMap, { type MapShape } from './FieldMap'
 
@@ -89,7 +89,11 @@ export default function AreaEditor({ proposal, shapes, error, onChange, onError 
         />
       </Field>
       {proposal.areaMode === 'KML' && (
-        <Field label="File KML" htmlFor="ticket-kml" hint="Tối đa 5 MB. File có nhiều vùng thì bạn chọn một vùng.">
+        <Field
+          label="File KML"
+          htmlFor="ticket-kml"
+          hint={`Không nhận .kmz. Tối đa 5 MB và ${kmlMaxPlacemarks} placemark. File có nhiều vùng thì bạn chọn một vùng.`}
+        >
           <input id="ticket-kml" type="file" accept=".kml" className={inputClass()} onChange={readKml} />
         </Field>
       )}

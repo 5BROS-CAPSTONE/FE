@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import type { Point } from '@/features/operations/geometry'
 
 export interface StationMark {
@@ -16,12 +17,22 @@ interface StationMapProps {
   closeUp?: boolean
   selectedId?: string | null
   onSelect?: (id: string) => void
+  /** Bấm lên bản đồ để đặt vị trí. */
+  onPlace?: (position: Point) => void
 }
 
 const kmPerLat = 110.574
 
 /** Vị trí trạm và bán kính phục vụ, cùng kiểu vẽ với bản đồ cánh đồng. */
-export default function StationMap({ title, stations, points = [], closeUp, selectedId, onSelect }: StationMapProps) {
+export default function StationMap({
+  title,
+  stations,
+  points = [],
+  closeUp,
+  selectedId,
+  onSelect,
+  onPlace,
+}: StationMapProps) {
   const all = [...stations.map((station) => station.position), ...points.map((point) => point.position)]
   if (!all.length) return null
   const [width, height] = closeUp ? [640, 260] : [440, 360]
@@ -38,9 +49,25 @@ export default function StationMap({ title, stations, points = [], closeUp, sele
     x: width / 2 + (lon * kmPerLon - (left + right) / 2) * scale,
     y: height / 2 - (lat * kmPerLat - (bottom + top) / 2) * scale,
   })
+  const pick = (event: MouseEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    const x = ((event.clientX - box.left) / box.width) * width
+    const y = ((event.clientY - box.top) / box.height) * height
+    const round = (value: number) => Math.round(value * 1e6) / 1e6
+    onPlace?.([
+      round(((x - width / 2) / scale + (left + right) / 2) / kmPerLon),
+      round(((height / 2 - y) / scale + (bottom + top) / 2) / kmPerLat),
+    ])
+  }
   return (
     <figure className="overflow-hidden rounded-lg border border-outline-variant bg-surface">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} className="mx-auto block w-full max-w-3xl">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={title}
+        className={`mx-auto block w-full max-w-3xl ${onPlace ? 'cursor-crosshair' : ''}`}
+        onClick={onPlace && pick}
+      >
         <rect width={width} height={height} fill="var(--map-ground)" />
         {!closeUp &&
           stations.map((station) => (
@@ -106,6 +133,11 @@ export default function StationMap({ title, stations, points = [], closeUp, sele
           )
         })}
       </svg>
+      <figcaption className="border-t border-outline-variant px-4 py-2 text-xs text-on-surface-variant">
+        {closeUp
+          ? 'Ô vuông: trạm. Chấm tròn: điểm hạ cánh, màu xám là đã ngưng.'
+          : 'Ô vuông: trạm, màu xám là đã ngưng. Nét đứt: bán kính phục vụ.'}
+      </figcaption>
     </figure>
   )
 }

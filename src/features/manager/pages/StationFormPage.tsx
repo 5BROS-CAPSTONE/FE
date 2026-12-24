@@ -9,6 +9,7 @@ import Panel from '@/components/ui/Panel'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import type { LandingPoint, Station } from '@/features/requests/types'
+import { AffectedPlans } from '../components/StationDialogs'
 import StationMap from '../components/StationMap'
 import { staffPaths } from '../paths'
 import {
@@ -40,6 +41,8 @@ function StationForm({ station }: { station?: Station }) {
   const [input, setInput] = useState(() => (station ? stationInput(station) : emptyStation()))
   const [errors, setErrors] = useState<StationErrors>({})
   const [problem, setProblem] = useState('')
+  /** Mã điểm đang đặt trên bản đồ; rỗng là vị trí trạm. */
+  const [placing, setPlacing] = useState('')
   const affected = station ? stationLogs(data, station.id) : []
   const position = positionOf(input)
   const radiusKm = Number(input.radiusKm) || 0
@@ -49,6 +52,8 @@ function StationForm({ station }: { station?: Station }) {
     setInput((current) => ({ ...current, [key]: value }))
     setErrors((current) => ({ ...current, [key]: undefined }))
   }
+  const [opens = '', closes = ''] = input.hours.split('–')
+  const setHours = (from: string, to: string) => set('hours', from || to ? `${from}–${to}` : '')
   const setPoint = (index: number, patch: Partial<PointInput>) => {
     setInput((current) => ({
       ...current,
@@ -74,6 +79,13 @@ function StationForm({ station }: { station?: Station }) {
   const removePoint = (index: number) => {
     setInput((current) => ({ ...current, points: current.points.filter((_, at) => at !== index) }))
     setErrors({})
+  }
+  const placeAt = ([longitude, latitude]: Station['position']) => {
+    const at = { latitude: String(latitude), longitude: String(longitude) }
+    const index = input.points.findIndex((point) => point.code === placing)
+    if (index >= 0) return setPoint(index, at)
+    setInput((current) => ({ ...current, ...at }))
+    setErrors((current) => ({ ...current, latitude: undefined, longitude: undefined }))
   }
   const save = () => {
     const found = stationErrors(data, station?.id ?? null, input)
@@ -125,14 +137,36 @@ function StationForm({ station }: { station?: Station }) {
         <div className="min-w-0 space-y-5">
           <Panel title="1. Thông tin trạm">
             <div className="grid gap-4 p-5 sm:grid-cols-2">
-              {text('name', 'Tên trạm', { required: true })}
-              {text('address', 'Địa chỉ')}
+              <Field label="Mã trạm" htmlFor="station-code" hint={station ? 'Mã trạm không đổi.' : undefined}>
+                <input id="station-code" className={inputClass()} readOnly value={station?.id ?? 'Tự cấp khi lưu'} />
+              </Field>
+              {text('name', 'Tên trạm', { required: true, placeholder: 'Ví dụ: Trạm An Bình - Bắc' })}
+              <div className="sm:col-span-2">{text('address', 'Địa chỉ', { placeholder: 'Ấp, xã, huyện, tỉnh' })}</div>
               {text('latitude', 'Vĩ độ', { required: true, placeholder: '10.790000' })}
               {text('longitude', 'Kinh độ', { required: true, placeholder: '106.950000' })}
               {number('radiusKm', 'Bán kính phục vụ', 'km', true)}
               {number('capacity', 'Sức chứa', 'drone', true)}
               {number('chargePorts', 'Số cổng sạc', 'cổng')}
-              {text('hours', 'Giờ hoạt động', { placeholder: '06:00–18:00' })}
+              <Field label="Giờ hoạt động" htmlFor="station-opens" error={errors.hours}>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="station-opens"
+                    type="time"
+                    aria-label="Giờ mở"
+                    className={inputClass(errors.hours)}
+                    value={opens}
+                    onChange={(event) => setHours(event.target.value, closes)}
+                  />
+                  <span aria-hidden="true">–</span>
+                  <input
+                    type="time"
+                    aria-label="Giờ đóng"
+                    className={inputClass(errors.hours)}
+                    value={closes}
+                    onChange={(event) => setHours(opens, event.target.value)}
+                  />
+                </div>
+              </Field>
               {text('contact', 'Người phụ trách')}
               {text('phone', 'Điện thoại')}
               <div className="sm:col-span-2">
@@ -168,6 +202,7 @@ function StationForm({ station }: { station?: Station }) {
                       <input
                         id={`point-name-${index}`}
                         className={inputClass()}
+                        placeholder="Ví dụ: Bãi đáp chính"
                         maxLength={100}
                         value={point.name}
                         onChange={(event) => setPoint(index, { name: event.target.value })}
@@ -226,17 +261,44 @@ function StationForm({ station }: { station?: Station }) {
               </Button>
             </div>
           </Panel>
+          {station && affected.length > 0 && (
+            <Panel title="Ảnh hưởng" aside={`${affected.length} chuyến bay`}>
+              <p className="px-5 py-4 text-body-sm">
+                Đổi vị trí, bán kính hoặc điểm hạ cánh thì các chuyến này phải xem lại kế hoạch trước khi bay.
+              </p>
+              <AffectedPlans logs={affected} stationId={station.id} />
+            </Panel>
+          )}
         </div>
         <aside className="space-y-5 lg:sticky lg:top-24">
           <Panel title="Xem trước vị trí">
             <div className="space-y-3 p-5">
               {mark ? (
                 <>
+                  <Field
+                    label="Bấm lên bản đồ gần để đặt"
+                    htmlFor="station-placing"
+                    hint="Chọn trạm hoặc điểm, rồi bấm vào vị trí mới trên bản đồ thứ hai."
+                  >
+                    <Select
+                      id="station-placing"
+                      value={placing}
+                      options={[
+                        { value: '', label: 'Vị trí trạm' },
+                        ...input.points.map((point) => ({
+                          value: point.code,
+                          label: `${point.code} · ${point.name || 'chưa đặt tên'}`,
+                        })),
+                      ]}
+                      onChange={setPlacing}
+                    />
+                  </Field>
                   {radiusKm > 0 && <StationMap title={`Bán kính phục vụ ${radiusKm} km`} stations={mark} />}
                   <StationMap
                     title="Trạm và các điểm hạ cánh"
                     closeUp
                     stations={mark}
+                    onPlace={placeAt}
                     points={input.points.flatMap((point) => {
                       const at = positionOf(point)
                       return at ? [{ id: point.code, label: point.code, position: at, active: point.active }] : []
@@ -251,10 +313,9 @@ function StationForm({ station }: { station?: Station }) {
           <Panel title="Lưu trạm">
             <div className="space-y-3 p-5">
               {affected.length > 0 && (
-                <Notice tone="warning" className="">
-                  {affected.length} chuyến bay đang dùng trạm này. Đổi vị trí, bán kính hoặc điểm hạ cánh thì cần xem
-                  lại kế hoạch: {affected.map(({ ticket }) => ticket.code).join(', ')}.
-                </Notice>
+                <p className="text-body-sm text-on-surface-variant">
+                  {affected.length} chuyến bay đang dùng trạm này, xem bảng Ảnh hưởng.
+                </p>
               )}
               <Button type="submit" icon="save" className="w-full">
                 Lưu trạm

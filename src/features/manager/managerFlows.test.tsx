@@ -107,6 +107,7 @@ describe('lập kế hoạch', () => {
     }
     await click(user, 'Tiếp tục')
     await click(user, 'Đưa lên lịch')
+    await confirm(user, 'Xác nhận')
     expect(screen.getByRole('heading', { name: /^Chuyến 1/ })).toBeTruthy()
   })
 

@@ -6,12 +6,15 @@ import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
+import { formatArea, measurePolygon } from '@/features/operations/geometry'
 import AreaEditor from '@/features/requests/components/AreaEditor'
 import type { MapShape } from '@/features/requests/components/FieldMap'
-import { proposalFromField } from '@/features/requests/fieldTicketRules'
+import { FactRows } from '@/features/requests/components/TicketParts'
+import { proposalFromField, proposedArea } from '@/features/requests/fieldTicketRules'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import type { FieldProposal, FieldRecord, FieldTicket } from '@/features/requests/types'
+import { customerContact } from '../common'
 import BasisPicker from '../components/BasisPicker'
 import {
   basisTickets,
@@ -24,6 +27,8 @@ import {
   type FieldInput,
 } from '../fieldRules'
 import { staffPaths } from '../paths'
+
+const areaSources = { KML: 'File KML', DRAW: 'Vẽ hoặc nhập tọa độ', AREA: 'Chỉ nhập diện tích' } as const
 
 function initialInput(field: FieldRecord | undefined, ticket: FieldTicket | undefined): FieldInput {
   if (field)
@@ -73,6 +78,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
   const [problem, setProblem] = useState('')
   const [areaError, setAreaError] = useState('')
   const { proposal } = input
+  const area = proposedArea(proposal)
   const change = (patch: Partial<FieldInput>) => {
     setInput((current) => ({ ...current, ...patch }))
     setProblem('')
@@ -150,7 +156,10 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                   value={input.customerId}
                   placeholder="Chọn khách hàng"
                   disabled={!!field || !!ticket}
-                  options={data.customers.map(({ id, name }) => ({ value: id, label: `${name} · ${id}` }))}
+                  options={data.customers.map(({ id }) => ({
+                    value: id,
+                    label: `${customerContact(data, id)} · ${id}`,
+                  }))}
                   onChange={(customerId) => change({ customerId })}
                 />
               </Field>
@@ -158,6 +167,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                 <Field label="Tên cánh đồng" htmlFor="field-name" required>
                   <input
                     id="field-name"
+                    placeholder="Ví dụ: Cánh đồng số 3"
                     className={inputClass()}
                     maxLength={160}
                     value={proposal.name}
@@ -171,6 +181,34 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                     maxLength={500}
                     value={proposal.address}
                     onChange={(event) => propose({ address: event.target.value })}
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  label="Vĩ độ tham chiếu"
+                  htmlFor="field-latitude"
+                  hint={
+                    proposal.areaMode === 'AREA' ? 'Để đánh dấu vị trí trên bản đồ.' : 'Chỉ lưu khi chưa có ranh giới.'
+                  }
+                >
+                  <input
+                    id="field-latitude"
+                    inputMode="decimal"
+                    placeholder="10.790000"
+                    className={inputClass()}
+                    value={input.latitude}
+                    onChange={(event) => change({ latitude: event.target.value })}
+                  />
+                </Field>
+                <Field label="Kinh độ tham chiếu" htmlFor="field-longitude">
+                  <input
+                    id="field-longitude"
+                    inputMode="decimal"
+                    placeholder="106.950000"
+                    className={inputClass()}
+                    value={input.longitude}
+                    onChange={(event) => change({ longitude: event.target.value })}
                   />
                 </Field>
               </div>
@@ -215,34 +253,25 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                 onChange={propose}
                 onError={setAreaError}
               />
-              {proposal.areaMode === 'AREA' && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Vĩ độ tham chiếu" htmlFor="field-latitude" hint="Để đánh dấu vị trí trên bản đồ.">
-                    <input
-                      id="field-latitude"
-                      inputMode="decimal"
-                      placeholder="10.790000"
-                      className={inputClass()}
-                      value={input.latitude}
-                      onChange={(event) => change({ latitude: event.target.value })}
-                    />
-                  </Field>
-                  <Field label="Kinh độ tham chiếu" htmlFor="field-longitude">
-                    <input
-                      id="field-longitude"
-                      inputMode="decimal"
-                      placeholder="106.950000"
-                      className={inputClass()}
-                      value={input.longitude}
-                      onChange={(event) => change({ longitude: event.target.value })}
-                    />
-                  </Field>
-                </div>
-              )}
             </div>
           </Panel>
         </div>
-        <aside className="lg:sticky lg:top-24">
+        <aside className="space-y-5 lg:sticky lg:top-24">
+          <Panel title="Xem trước ranh giới">
+            <div className="p-5">
+              <FactRows
+                items={[
+                  ['Nguồn ranh giới', areaSources[proposal.areaMode]],
+                  ['Số đỉnh', proposal.polygon.length || ''],
+                  ['Diện tích', area === null ? '' : `${formatArea(area)} ha`],
+                  [
+                    'Chu vi',
+                    proposal.polygon.length >= 3 ? `${Math.round(measurePolygon(proposal.polygon).perimeter)} m` : '',
+                  ],
+                ]}
+              />
+            </div>
+          </Panel>
           <Panel title="Căn cứ thay đổi">
             <div className="space-y-4 p-5">
               <BasisPicker

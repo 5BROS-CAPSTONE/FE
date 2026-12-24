@@ -81,7 +81,7 @@ it('thêm luật, chạy thử rồi bật', async () => {
 
 it('sửa ngưỡng theo đề xuất của Manager thì đề xuất được đánh dấu xong', async () => {
   const user = open('/staff/ra-soat-override/DSS-0031', 'MANAGER')
-  await user.selectOptions(screen.getByLabelText(/^Kết luận/), 'THRESHOLD_ISSUE')
+  await user.click(screen.getByRole('radio', { name: 'Nghi ngưỡng chưa đúng' }))
   await user.type(screen.getByLabelText(/Đề xuất chỉnh/), 'Hạ ngưỡng bay')
   await user.type(screen.getByLabelText(/Ghi chú rà soát/), 'Điểm sát ngưỡng')
   await click(user, 'Lưu kết luận')

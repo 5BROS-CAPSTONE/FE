@@ -7,12 +7,13 @@ import { TicketTimeline } from './TicketProgress'
 interface TicketSidePanelProps {
   facts: [string, ReactNode][]
   history: HistoryEntry[]
+  showStatus?: boolean
   /** Thao tác ít dùng, để cuối cho khỏi lẫn với việc chính. */
   action?: ReactNode
 }
 
 /** Cột bên của trang chi tiết: thông tin phụ và lịch sử gộp một thẻ. */
-export default function TicketSidePanel({ facts, history, action }: TicketSidePanelProps) {
+export default function TicketSidePanel({ facts, history, showStatus, action }: TicketSidePanelProps) {
   return (
     <Panel title="Thông tin phiếu">
       <div className="p-5">
@@ -20,7 +21,7 @@ export default function TicketSidePanel({ facts, history, action }: TicketSidePa
       </div>
       <div className="border-t border-outline-variant p-5">
         <h3 className="mb-3 text-sm font-semibold">Lịch sử</h3>
-        <TicketTimeline entries={history} />
+        <TicketTimeline entries={history} showStatus={showStatus} />
       </div>
       {action && <div className="border-t border-outline-variant p-5">{action}</div>}
     </Panel>

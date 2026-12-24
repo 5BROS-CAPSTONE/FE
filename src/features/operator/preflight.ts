@@ -5,8 +5,8 @@ import type { FlightLog, MissionTicket, PreflightCheck, RequestsData } from '@/f
 export const readingMinutes = 30
 const plannedShare = 0.7
 const warningShare = 0.7
-const minimumReserve = 10
-const normalReserve = 25
+export const minimumReserve = 10
+export const normalReserve = 25
 
 /** Phần thông số drone cần cho kiểm tra trước bay, lấy từ UAV Profile. */
 export interface FlightDrone {

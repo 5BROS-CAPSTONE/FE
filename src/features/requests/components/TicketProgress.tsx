@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import Icon from '@/components/ui/Icon'
 import { formatMoment } from '../dates'
+import { ticketStatusLabels } from '../labels'
 import type { NextStep } from '../nextStep'
 import type { HistoryEntry, TicketStatus } from '../types'
 
@@ -56,7 +57,8 @@ export function TicketStatusCard({ status, accepted, step, children }: TicketSta
   )
 }
 
-export function TicketTimeline({ entries }: { entries: HistoryEntry[] }) {
+/** `showStatus`: ghi thêm trạng thái của phiếu sau mỗi sự kiện. */
+export function TicketTimeline({ entries, showStatus }: { entries: HistoryEntry[]; showStatus?: boolean }) {
   return (
     <ol className="ticket-timeline" aria-label="Lịch sử phiếu">
       {entries.toReversed().map((entry, index) => (
@@ -64,6 +66,7 @@ export function TicketTimeline({ entries }: { entries: HistoryEntry[] }) {
           {entry.label}
           <small>
             {entry.actor} · {formatMoment(entry.at)}
+            {showStatus && ` · ${ticketStatusLabels[entry.status]}`}
           </small>
         </li>
       ))}

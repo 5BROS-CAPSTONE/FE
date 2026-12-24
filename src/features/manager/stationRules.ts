@@ -1,6 +1,6 @@
 import type { Actor } from '@/features/requests/ticketRules'
 import { nextCode, requireText, RuleError } from '@/features/requests/ticketRules'
-import type { LandingPoint, RequestsData, Station } from '@/features/requests/types'
+import type { FlightLog, LandingPoint, RequestsData, Station } from '@/features/requests/types'
 import { allLogs, distanceKm, markForReview, placeDrone } from './planning'
 
 export interface StationInput {
@@ -90,6 +90,21 @@ export const stationLogs = (data: RequestsData, stationId: string) =>
       (log.stationId === stationId || log.landing === `station:${stationId}`),
   )
 
+/** Chuyến bay dùng trạm để làm gì. */
+export function stationRole(log: FlightLog, stationId: string) {
+  const takeoff = log.stationId === stationId
+  const landing = log.landing === `station:${stationId}`
+  return takeoff && landing ? 'Xuất phát và hạ cánh' : takeoff ? 'Xuất phát' : 'Hạ cánh'
+}
+
+/** Vì sao drone chưa đổi trạm được; rỗng là đổi được. */
+export function droneLock(data: RequestsData, droneId: string) {
+  const logs = allLogs(data).filter(({ log }) => log.droneId === droneId)
+  if (logs.some(({ log }) => log.status === 'IN_FLIGHT')) return 'Đang làm nhiệm vụ'
+  if (logs.some(({ log }) => log.landed?.stationId && !log.landed.receivedAt)) return 'Đang chờ tiếp nhận'
+  return ''
+}
+
 export type StationErrors = Partial<
   Record<Exclude<keyof StationInput, 'points'> | `point-${number}` | 'points', string>
 >
@@ -107,6 +122,9 @@ export function stationErrors(data: RequestsData, id: string | null, input: Stat
   const ports = toNumber(input.chargePorts)
   if (input.chargePorts.trim() && (!Number.isInteger(ports) || ports < 0))
     errors.chargePorts = 'Số cổng sạc phải là số nguyên từ 0'
+  const [opens, closes] = input.hours.split('–')
+  if (input.hours && !(opens && closes)) errors.hours = 'Vui lòng nhập đủ giờ mở và giờ đóng'
+  else if (closes && closes <= opens) errors.hours = 'Giờ đóng phải sau giờ mở'
   if (!input.points.some((point) => point.active)) errors.points = 'Trạm cần ít nhất 1 điểm hạ cánh đang hoạt động'
   input.points.forEach((point, index) => {
     const key = `point-${index}` as const
@@ -203,10 +221,9 @@ export function moveDrone(
 ) {
   const from = data.droneStations[drone.id] ?? null
   if (from === stationId) throw new RuleError('Drone đang ở trạm này rồi.')
-  if (allLogs(data).some(({ log }) => log.droneId === drone.id && log.status === 'IN_FLIGHT'))
-    throw new RuleError(`${drone.name} đang bay nên chưa chuyển trạm được.`)
-  if (allLogs(data).some(({ log }) => log.droneId === drone.id && log.landed?.stationId && !log.landed.receivedAt))
-    throw new RuleError(`${drone.name} đang chờ tiếp nhận sau chuyến bay. Hãy xác nhận tiếp nhận trước.`)
+  const lock = droneLock(data, drone.id)
+  if (lock === 'Đang làm nhiệm vụ') throw new RuleError(`${drone.name} đang bay nên chưa chuyển trạm được.`)
+  if (lock) throw new RuleError(`${drone.name} đang chờ tiếp nhận sau chuyến bay. Hãy xác nhận tiếp nhận trước.`)
   if (stationId) {
     const station = find(data, stationId)
     if (!station.active) throw new RuleError('Trạm đã ngưng hoạt động nên không nhận drone.')
@@ -217,6 +234,20 @@ export function moveDrone(
   if (from) note(find(data, from), actor, `Gỡ ${drone.name} khỏi trạm.`)
   markForReview(data, actor, plansNeedingDrone(data, drone.id), `${drone.name} đã rời trạm xuất phát.`)
   placeDrone(data, actor, drone.id, stationId)
+}
+
+export interface DroneMove {
+  drone: { id: string; name: string }
+  to: string | null
+}
+
+/** Áp dụng nhiều thay đổi một lượt; gỡ và chuyển đi trước để trạm có chỗ nhận thêm. */
+export function moveDrones(data: RequestsData, actor: Actor, moves: DroneMove[]) {
+  if (!moves.length) throw new RuleError('Chưa chọn thao tác nào.')
+  const removals = moves.filter((move) => move.to === null)
+  const transfers = moves.filter((move) => move.to !== null && data.droneStations[move.drone.id])
+  const additions = moves.filter((move) => move.to !== null && !data.droneStations[move.drone.id])
+  for (const { drone, to } of [...removals, ...transfers, ...additions]) moveDrone(data, actor, drone, to)
 }
 
 /** Các chuyến chưa bay lấy drone này từ trạm hiện tại, cần chọn lại nếu drone rời trạm. */
