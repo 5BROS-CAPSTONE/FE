@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
 import { canUsePortal, portalInfo, roleLabels, type AppRole, type AuthUser, type Portal } from '@/auth/model'
+import BackButton from '@/components/ui/BackButton'
 import { Notice, Panel } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
@@ -129,10 +130,9 @@ export default function AccountDetailPage() {
   }
 
   const back = (
-    <Link to="/admin/tai-khoan" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">
-      <Icon name="arrow_back" size={18} />
-      Danh sách tài khoản
-    </Link>
+    <div className="mb-4">
+      <BackButton to="/admin/tai-khoan" />
+    </div>
   )
 
   if (!user) {

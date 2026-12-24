@@ -71,6 +71,28 @@ describe('mỗi role chỉ vào được cổng của mình', () => {
     }
 })
 
+it('mọi trang riêng đều có nút Quay lại, trang trong menu thì không', () => {
+  for (const role of roles) {
+    const portal = portalOf[role]
+    const user = demoAccounts.find((account) => account.roles.includes(role))!
+    for (const route of pathsOf(portalRoutes[portal])) {
+      render(
+        renderWorkspace(
+          <FleetProvider>
+            <Router portal={portal} />
+          </FleetProvider>,
+          { portal, route, user },
+        ),
+      )
+      if (!screen.queryByRole('heading', { name: 'Bạn không có quyền truy cập' })) {
+        const buttons = screen.queryAllByRole('button', { name: 'Quay lại trang trước' }).length
+        expect(`${role} ${route}: ${buttons}`).toBe(`${role} ${route}: ${route.split('/').length > 3 ? 1 : 0}`)
+      }
+      cleanup()
+    }
+  }
+}, 30_000)
+
 describe('trong cổng nhân viên, role khác nhau không vào màn của nhau', () => {
   // Nguồn đối chiếu: roles và permission trong portals/staff/navigation.ts và mocks/rolePermissions.ts.
   const allowed: Record<string, AppRole[]> = {

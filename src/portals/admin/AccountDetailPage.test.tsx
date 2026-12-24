@@ -113,7 +113,7 @@ describe('AccountDetailPage', () => {
   it('báo không tìm thấy khi mã tài khoản sai', async () => {
     openDetail('khong-co')
     expect(await screen.findByText('Không tìm thấy tài khoản')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Danh sách tài khoản/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Quay lại trang trước' })).toBeTruthy()
   })
 
   it('từ danh sách bấm Xem để mở chi tiết', async () => {

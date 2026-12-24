@@ -14,7 +14,7 @@ export default function TicketNotFound({
 }) {
   return (
     <>
-      <PageHeading title={title} />
+      <PageHeading title={title} back={backTo} />
       <EmptyState icon="search_off" title={text}>
         <Link to={backTo} className="font-semibold text-primary underline">
           Về danh sách

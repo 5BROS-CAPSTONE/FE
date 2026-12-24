@@ -37,19 +37,15 @@ export default function MaintenancePage() {
         title={`Phiếu bảo trì ${ticket.id}`}
         badge={<MaintenanceBadge ticket={ticket} />}
         actions={
-          <>
-            <Button variant="outline" icon="arrow_back" onClick={() => navigate(fleetPaths.drone(drone.id, 'bao-tri'))}>
-              Quay lại
+          !ticket.result &&
+          can('drone:update') && (
+            <Button
+              icon="assignment_turned_in"
+              onClick={() => navigate(fleetPaths.maintenanceResult(drone.id, ticket.id))}
+            >
+              Ghi kết quả
             </Button>
-            {!ticket.result && can('drone:update') && (
-              <Button
-                icon="assignment_turned_in"
-                onClick={() => navigate(fleetPaths.maintenanceResult(drone.id, ticket.id))}
-              >
-                Ghi kết quả
-              </Button>
-            )}
-          </>
+          )
         }
       />
       <div className="space-y-5">
