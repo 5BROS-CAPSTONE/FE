@@ -11,7 +11,13 @@ import {
   unavailableLabels,
 } from '../labels'
 
-export function DroneBadge({ drone, detailed }: { drone: Drone; detailed?: boolean }) {
+export function DroneBadge({
+  drone,
+  detailed,
+}: {
+  drone: Pick<Drone, 'status'> & Partial<Pick<Drone, 'unavailableKind'>>
+  detailed?: boolean
+}) {
   return (
     <Badge tone={droneStatusTones[drone.status]}>
       {droneStatusLabels[drone.status]}
@@ -37,8 +43,9 @@ export function SohValue({ battery }: { battery: Battery }) {
   const { value, date } = currentSoh(battery)
   return (
     <>
-      {value}% <span className="text-on-surface-variant">· {formatDay(date)}</span>
-      {!battery.retiredAt && isSohExpired(battery, new Date()) && (
+      {value == null ? 'Chưa đo' : value + '%'}{' '}
+      {date && <span className="text-on-surface-variant">· {formatDay(date)}</span>}
+      {date && !battery.retired && !battery.retiredAt && isSohExpired(battery, new Date()) && (
         <span className="mt-1 block">
           <Badge tone="warning">SoH quá hạn</Badge>
         </span>

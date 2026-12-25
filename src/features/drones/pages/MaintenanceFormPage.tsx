@@ -1,3 +1,4 @@
+import { startMaintenance } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -8,7 +9,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { maintenanceProblem, startMaintenance } from '@/features/fleet/fleetRules'
+import { maintenanceProblem } from '@/features/fleet/fleetRules'
 import { plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -51,15 +52,15 @@ export default function MaintenanceFormPage() {
       <form
         className="ticket-layout"
         noValidate
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
           setError(
-            act(
-              (draft, actor) => startMaintenance(draft, actor, drone.id, { content, startDate }),
+            (await act(
+              startMaintenance(drone.id, { content, startDate }),
               `Đã mở phiếu bảo trì cho ${drone.name}.`,
               (draft, actor) => releaseFlights(draft, actor, drone.id, `${drone.name} đang bảo trì.`),
               () => navigate(fleetPaths.drone(drone.id, 'bao-tri')),
-            ) ?? '',
+            )) ?? '',
           )
         }}
       >
@@ -85,7 +86,12 @@ export default function MaintenanceFormPage() {
                 onChange={(event) => setStartDate(event.target.value)}
               />
             </Field>
-            <FlightImpact flights={plannedFlights(requests, [drone.id])} release showEmpty />
+            <FlightImpact
+              target={'/drones/' + drone.id}
+              flights={plannedFlights(requests, [drone.id])}
+              release
+              showEmpty
+            />
           </div>
         </Panel>
         <Panel title="Drone">

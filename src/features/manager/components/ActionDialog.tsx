@@ -17,7 +17,7 @@ interface ActionDialogProps {
   disabled?: boolean
   children?: ReactNode
   /** Trả câu lỗi để giữ hộp thoại, null khi xong. */
-  onConfirm: () => string | null
+  onConfirm: () => string | null | Promise<string | null>
   onClose: () => void
 }
 
@@ -36,6 +36,7 @@ export default function ActionDialog({
   onConfirm,
   onClose,
 }: ActionDialogProps) {
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const top = useRef<HTMLDivElement>(null)
   return (
@@ -46,18 +47,23 @@ export default function ActionDialog({
       icon={icon}
       wide={form}
       keepOpen={form}
-      onClose={onClose}
+      onClose={() => {
+        if (!saving) onClose()
+      }}
       footer={
         <>
           {extra}
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={saving} onClick={onClose}>
             {cancel}
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
-            disabled={disabled}
-            onClick={() => {
-              const problem = onConfirm()
+            disabled={disabled || saving}
+            onClick={async () => {
+              const result = onConfirm()
+              if (result instanceof Promise) setSaving(true)
+              const problem = result instanceof Promise ? await result : result
+              setSaving(false)
               if (!problem) return onClose()
               setError(problem)
               // Hộp dài có thể đang cuộn ở dưới, đưa câu lỗi trên đầu vào tầm nhìn.

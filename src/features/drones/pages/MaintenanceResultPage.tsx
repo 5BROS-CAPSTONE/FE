@@ -1,3 +1,4 @@
+import { finishMaintenance } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -8,7 +9,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
-import { batteryCount, finishMaintenance, freeSlots, type MaintenanceOutcome } from '@/features/fleet/fleetRules'
+import { batteryCount, freeSlots, type MaintenanceOutcome } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import { FactRows } from '@/features/requests/components/TicketParts'
@@ -86,10 +87,10 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
       <form
         className="ticket-layout"
         noValidate
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          const problem = act(
-            (draft, actor) => finishMaintenance(draft, actor, ticket.id, form),
+          const problem = await act(
+            finishMaintenance(ticket.id, form),
             form.result === 'DONE' && !missing ? `${drone.name} đã sẵn sàng bay.` : 'Đã đóng phiếu bảo trì.',
             undefined,
             () => navigate(fleetPaths.drone(drone.id, form.result === 'DONE' && missing ? 'pin' : 'bao-tri')),

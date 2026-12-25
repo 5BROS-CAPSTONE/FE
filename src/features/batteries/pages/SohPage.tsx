@@ -1,3 +1,4 @@
+import { recordSoh } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -9,7 +10,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { currentSoh, recordSoh, sohRowErrors, type SohRow } from '@/features/fleet/fleetRules'
+import { currentSoh, sohRowErrors, type SohRow } from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -55,18 +56,18 @@ export default function SohPage() {
 
 /** Lưu bản đo rồi báo các chuyến bay có SoH hiện hành thay đổi. */
 function useSaveSoh(onSaved: (message: string) => void) {
-  const { requests, getDrone, act } = useFleetWork()
-  return (rows: SohRow[], source: SohSource, done: string) => {
+  const { requests, getDrone, act, remote } = useFleetWork()
+  return (rows: SohRow[], source: SohSource, done: string, original?: File) => {
     onSaved('')
     return act(
-      (draft, actor) => recordSoh(draft, actor, rows, source),
+      recordSoh(rows, source, original),
       'Đã lưu SoH.',
       (draft, actor, droneIds) => {
         for (const id of droneIds)
           reviewFlights(draft, actor, [id], `SoH pin của ${getDrone(id)?.name ?? id} vừa thay đổi.`)
       },
       (droneIds) => {
-        const flights = plannedFlights(requests, droneIds).length
+        const flights = remote ? 0 : plannedFlights(requests, droneIds).length
         onSaved(flights ? `${done} SoH thay đổi nên ${flights} chuyến bay cần Manager xem lại.` : done)
       },
     )
@@ -78,7 +79,7 @@ function ManualForm({ onSaved }: { onSaved: (message: string) => void }) {
   const [params] = useSearchParams()
   const { fleet, requests, getProfile } = useFleetWork()
   const save = useSaveSoh(onSaved)
-  const batteries = fleet.batteries.filter((battery) => !battery.retiredAt)
+  const batteries = fleet.batteries.filter((battery) => !battery.retired && !battery.retiredAt)
   const [code, setCode] = useState(() => batteries.find((item) => item.code === params.get('pin'))?.code ?? '')
   const [value, setValue] = useState('')
   const [date, setDate] = useState(() => vnDate(new Date()))
@@ -89,10 +90,10 @@ function ManualForm({ onSaved }: { onSaved: (message: string) => void }) {
   return (
     <form
       noValidate
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault()
         if (!code) return setError('Vui lòng chọn pin')
-        const problem = save(
+        const problem = await save(
           [{ line: 1, serial: code, value: amount, date }],
           'MANUAL',
           `Đã lưu SoH ${amount}% cho ${code}.`,
@@ -137,7 +138,10 @@ function ManualForm({ onSaved }: { onSaved: (message: string) => void }) {
           </Field>
           {changes && battery.droneId && date >= currentSoh(battery).date && (
             <div className="sm:col-span-2">
-              <FlightImpact flights={plannedFlights(requests, [battery.droneId])} />
+              <FlightImpact
+                target={'/drones/' + battery.droneId}
+                flights={plannedFlights(requests, [battery.droneId])}
+              />
             </div>
           )}
         </div>
@@ -166,7 +170,7 @@ function downloadTemplate() {
 function FileForm({ onSaved }: { onSaved: (message: string) => void }) {
   const { fleet } = useFleetWork()
   const save = useSaveSoh(onSaved)
-  const [file, setFile] = useState<{ name: string; rows: SohRow[] } | null>(null)
+  const [file, setFile] = useState<{ original: File; name: string; rows: SohRow[] } | null>(null)
   const [error, setError] = useState('')
   const errors = file ? sohRowErrors(fleet, file.rows, vnDate(new Date())) : []
   const choose = async (chosen: File | undefined) => {
@@ -175,7 +179,7 @@ function FileForm({ onSaved }: { onSaved: (message: string) => void }) {
     setError('')
     setFile(null)
     try {
-      setFile({ name: chosen.name, rows: await readSohFile(chosen) })
+      setFile({ original: chosen, name: chosen.name, rows: await readSohFile(chosen) })
     } catch (failure) {
       setError(failure instanceof RuleError ? failure.message : 'Không đọc được file này. Hãy lưu lại rồi thử lần nữa.')
     }
@@ -264,8 +268,13 @@ function FileForm({ onSaved }: { onSaved: (message: string) => void }) {
               </Button>
               <Button
                 icon="save"
-                onClick={() => {
-                  const problem = save(file.rows, 'IMPORT', `Đã lưu ${file.rows.length} bản đo từ ${file.name}.`)
+                onClick={async () => {
+                  const problem = await save(
+                    file.rows,
+                    'IMPORT',
+                    `Đã lưu ${file.rows.length} bản đo từ ${file.name}.`,
+                    file.original,
+                  )
                   setError(problem ?? '')
                   if (!problem) setFile(null)
                 }}

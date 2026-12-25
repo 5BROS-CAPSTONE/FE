@@ -20,6 +20,15 @@ export interface InfoChange {
 }
 
 export interface Drone {
+  installedCount?: number
+  reservations?: {
+    recordId: string
+    ticketCode: string
+    attemptNo: number
+    status: string
+    startsAt: string
+    endsAt: string
+  }[]
   id: string
   name: string
   serial: string

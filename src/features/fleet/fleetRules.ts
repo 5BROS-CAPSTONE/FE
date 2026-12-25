@@ -52,12 +52,16 @@ function batteryOf(data: FleetData, code: string) {
 }
 
 export const batteryStatus = (battery: Battery) =>
-  battery.retiredAt ? 'retired' : battery.droneId ? 'attached' : 'unassigned'
+  battery.retired || battery.retiredAt ? 'retired' : battery.droneId ? 'attached' : 'unassigned'
 
 export const attachedTo = (data: Pick<FleetData, 'batteries'>, droneId: string) =>
   data.batteries.filter((battery) => battery.droneId === droneId).toSorted((a, b) => (a.slot ?? 0) - (b.slot ?? 0))
 
-export const activeDrones = (data: Pick<FleetData, 'drones'>, profileId: string) =>
+export const activeDrones = (
+  data: Pick<FleetData, 'drones'> & Partial<Pick<FleetData, 'profiles'>>,
+  profileId: string,
+) =>
+  data.profiles?.find((profile) => profile.id === profileId)?.using ??
   data.drones.filter((drone) => drone.profileId === profileId && drone.status !== 'retired')
 
 export const openTicket = (data: Pick<FleetData, 'maintenance'>, droneId: string) =>
@@ -74,11 +78,12 @@ export const freeSlots = (data: FleetData, drone: Drone) => {
 }
 
 export const batteryCount = (data: FleetData, drone: Drone) =>
-  `${attachedTo(data, drone.id).length}/${profileOf(data, drone.profileId).batteriesPerDrone}`
+  `${drone.installedCount ?? attachedTo(data, drone.id).length}/${profileOf(data, drone.profileId).batteriesPerDrone}`
 
 export const currentSoh = (battery: Battery) => battery.soh[0]
 
-export const isSohExpired = (battery: Battery, now: Date) => currentSoh(battery).date < vnDate(now, -sohMaxAgeDays)
+export const isSohExpired = (battery: Battery, now: Date) =>
+  battery.expired ?? currentSoh(battery).date < vnDate(now, -sohMaxAgeDays)
 
 export const profileLabel = (profile: Pick<UavProfile, 'model' | 'version'>) => `${profile.model} – v${profile.version}`
 
@@ -288,7 +293,7 @@ const mountedDrone = (data: FleetData, battery: Battery) =>
 
 /** Vì sao chưa sửa được pin; rỗng là sửa được. */
 export function editBatteryProblem(data: FleetData, battery: Battery, flying: string[]) {
-  if (battery.retiredAt) return 'Pin đã ngưng sử dụng nên chỉ xem được.'
+  if (battery.retired || battery.retiredAt) return 'Pin đã ngưng sử dụng nên chỉ xem được.'
   const drone = mountedDrone(data, battery)
   return drone && flying.includes(drone.id)
     ? `Pin đang gắn trên ${drone.name} đang bay. Chỉ sửa được khi drone không bay.`
@@ -309,7 +314,7 @@ export function updateBattery(data: FleetData, actor: FleetActor, code: string, 
 }
 
 export function retireBatteryProblem(data: FleetData, battery: Battery) {
-  if (battery.retiredAt) return 'Pin đã ngưng sử dụng.'
+  if (battery.retired || battery.retiredAt) return 'Pin đã ngưng sử dụng.'
   const drone = mountedDrone(data, battery)
   return drone ? `Pin đang gắn vào ${drone.name}. Tháo hoặc thay pin trước khi ngưng.` : ''
 }
@@ -403,7 +408,7 @@ export function sohRowErrors(data: FleetData, rows: SohRow[], today: string): So
     const battery = data.batteries.find((item) => item.code.toLowerCase() === row.serial.toLowerCase())
     const reason = !battery
       ? 'Mã pin không tồn tại'
-      : battery.retiredAt
+      : battery.retired || battery.retiredAt
         ? 'Pin đã ngưng sử dụng'
         : rows.findIndex((item) => item.serial.toLowerCase() === row.serial.toLowerCase() && item.date === row.date) <
             index

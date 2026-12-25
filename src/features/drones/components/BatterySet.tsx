@@ -1,3 +1,4 @@
+import { attachBattery, replaceBattery, detachBattery } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -10,16 +11,7 @@ import Panel from '@/components/ui/Panel'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
 import { SohValue } from '@/features/fleet/components/FleetBadges'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import {
-  attachBattery,
-  attachedTo,
-  batteryCount,
-  currentSoh,
-  detachBattery,
-  freeSlots,
-  replaceBattery,
-  spareBatteries,
-} from '@/features/fleet/fleetRules'
+import { attachedTo, batteryCount, currentSoh, freeSlots, spareBatteries } from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -170,9 +162,7 @@ function AttachDialog({ drone, onClose }: { drone: Drone; onClose: () => void })
       description={`Bộ pin ${batteryCount(fleet, drone)}, còn thiếu ${slots.length} pin.`}
       confirm="Gắn pin"
       onClose={onClose}
-      onConfirm={() =>
-        act((draft, actor) => attachBattery(draft, actor, drone.id, code, Number(slot)), `Đã gắn ${code}.`)
-      }
+      onConfirm={() => act(attachBattery(drone.id, code, Number(slot)), `Đã gắn ${code}.`)}
     >
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Pin chưa gán, dòng {getProfile(drone.profileId)?.model}</legend>
@@ -222,7 +212,7 @@ function ReplaceDialog({ drone, battery, onClose }: { drone: Drone; battery: Bat
       onClose={onClose}
       onConfirm={() =>
         act(
-          (draft, actor) => replaceBattery(draft, actor, drone.id, battery.code, code, reason),
+          replaceBattery(drone.id, battery.code, code, reason),
           `Đã thay ${battery.code} bằng ${code}.`,
           (draft, actor) => reviewFlights(draft, actor, [drone.id], `${drone.name} vừa thay pin.`),
         )
@@ -253,7 +243,7 @@ function ReplaceDialog({ drone, battery, onClose }: { drone: Drone; battery: Bat
           onChange={(event) => setReason(event.target.value)}
         />
       </Field>
-      <FlightImpact flights={plannedFlights(requests, [drone.id])} showEmpty />
+      <FlightImpact target={'/drones/' + drone.id} flights={plannedFlights(requests, [drone.id])} showEmpty />
     </ActionDialog>
   )
 }
@@ -269,10 +259,7 @@ function DetachDialog({ drone, battery, onClose }: { drone: Drone; battery: Batt
       danger
       onClose={onClose}
       onConfirm={() =>
-        act(
-          (draft, actor) => detachBattery(draft, actor, drone.id, battery.code, reason),
-          `Đã tháo ${battery.code} khỏi ${drone.name}.`,
-        )
+        act(detachBattery(drone.id, battery.code, reason), `Đã tháo ${battery.code} khỏi ${drone.name}.`)
       }
     >
       <Field label="Lý do tháo" htmlFor="detach-reason" hint="Không bắt buộc">
