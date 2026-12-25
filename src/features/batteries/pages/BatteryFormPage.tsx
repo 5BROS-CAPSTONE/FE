@@ -8,7 +8,7 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { currentSoh, editBatteryProblem } from '@/features/fleet/fleetRules'
+import { batteryErrors, currentSoh, editBatteryProblem } from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -54,6 +54,8 @@ function BatteryForm({ battery }: { battery?: Battery }) {
     sohDate: vnDate(new Date()),
   }))
   const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const errors = submitted ? batteryErrors(fleet, form, vnDate(new Date()), battery) : {}
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }))
   const drone = battery?.droneId ? getDrone(battery.droneId) : undefined
   const capacityChanged = !!battery && Number(form.capacityAh.replace(',', '.')) !== battery.capacityAh
@@ -93,13 +95,22 @@ function BatteryForm({ battery }: { battery?: Battery }) {
         noValidate
         onSubmit={async (event) => {
           event.preventDefault()
+          setSubmitted(true)
+          setError('')
+          if (Object.keys(batteryErrors(fleet, form, vnDate(new Date()), battery)).length) return
           setError((await save()) ?? '')
         }}
       >
         <Panel title="Thông tin pin">
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <div className={battery ? undefined : 'sm:col-span-2'}>
-              <Field label="Mã pin (serial)" htmlFor="battery-code" required hint="Không được trùng">
+              <Field
+                label="Mã pin (serial)"
+                htmlFor="battery-code"
+                error={errors.code}
+                required
+                hint="Không được trùng"
+              >
                 <input
                   id="battery-code"
                   className={inputClass()}
@@ -113,6 +124,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             <Field
               label="Dòng drone"
               htmlFor="battery-profile"
+              error={errors.profileId}
               required
               hint={
                 drone ? `Không đổi được khi pin đang gắn vào drone ${drone.name}, vị trí ${battery?.slot}` : undefined
@@ -120,6 +132,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             >
               <Select
                 id="battery-profile"
+                error={errors.profileId}
                 value={form.profileId}
                 disabled={!!drone}
                 onChange={(profileId) =>
@@ -134,6 +147,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             <Field
               label="Dung lượng danh định"
               htmlFor="battery-capacity"
+              error={errors.capacityAh}
               required
               hint={
                 battery
@@ -143,6 +157,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             >
               <NumberInput
                 id="battery-capacity"
+                error={errors.capacityAh}
                 unit="Ah"
                 value={form.capacityAh}
                 onChange={(capacityAh) => set({ capacityAh })}
@@ -150,10 +165,22 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             </Field>
             {!battery && (
               <>
-                <Field label="SoH ban đầu" htmlFor="battery-soh" required hint="Gợi ý 100%, Kỹ thuật viên xác nhận">
-                  <NumberInput id="battery-soh" unit="%" value={form.soh} onChange={(soh) => set({ soh })} />
+                <Field
+                  label="SoH ban đầu"
+                  htmlFor="battery-soh"
+                  error={errors.soh}
+                  required
+                  hint="Gợi ý 100%, Kỹ thuật viên xác nhận"
+                >
+                  <NumberInput
+                    id="battery-soh"
+                    error={errors.soh}
+                    unit="%"
+                    value={form.soh}
+                    onChange={(soh) => set({ soh })}
+                  />
                 </Field>
-                <Field label="Ngày đo SoH ban đầu" htmlFor="battery-soh-date" required>
+                <Field label="Ngày đo SoH ban đầu" htmlFor="battery-soh-date" error={errors.sohDate} required>
                   <input
                     id="battery-soh-date"
                     type="date"

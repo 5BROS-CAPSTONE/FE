@@ -32,7 +32,7 @@ export default function MaintenanceListPage() {
     .filter(
       (ticket) =>
         (!droneId || ticket.droneId === droneId) &&
-        `${ticket.id} ${ticket.content} ${nameOf(ticket.droneId)}`.toLocaleLowerCase('vi').includes(keyword),
+        `${ticket.content} ${nameOf(ticket.droneId)}`.toLocaleLowerCase('vi').includes(keyword),
     )
     .toSorted((a, b) => Number(!!a.result) - Number(!!b.result) || b.startDate.localeCompare(a.startDate))
   const chosen = states.find((item) => item.value === state)
@@ -61,7 +61,7 @@ export default function MaintenanceListPage() {
         value={state}
         onChip={(value) => set('tinhTrang', value)}
         search={search}
-        placeholder="Tìm theo nội dung, mã phiếu hoặc drone"
+        placeholder="Tìm theo nội dung hoặc drone"
         onSearch={(value) => set('tim', value)}
       >
         <div className="sm:w-52">

@@ -178,7 +178,7 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
             </div>
           </Panel>
         </div>
-        <Panel title={`Phiếu ${ticket.id}`}>
+        <Panel title="Phiếu bảo trì">
           <div className="space-y-5 p-5">
             <FactRows
               items={[

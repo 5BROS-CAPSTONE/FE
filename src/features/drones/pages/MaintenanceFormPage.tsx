@@ -9,7 +9,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { maintenanceProblem } from '@/features/fleet/fleetRules'
+import { maintenanceErrors, maintenanceProblem } from '@/features/fleet/fleetRules'
 import { plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -24,6 +24,8 @@ export default function MaintenanceFormPage() {
   const [content, setContent] = useState('')
   const [startDate, setStartDate] = useState(() => vnDate(new Date()))
   const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const errors = maintenanceErrors(content, startDate, vnDate(new Date()))
   const drone = getDrone(id)
   const problem = drone && maintenanceProblem(fleet, drone, flying)
   if (!drone || problem)
@@ -54,6 +56,9 @@ export default function MaintenanceFormPage() {
         noValidate
         onSubmit={async (event) => {
           event.preventDefault()
+          setSubmitted(true)
+          setError('')
+          if (errors.content || errors.startDate) return
           setError(
             (await act(
               startMaintenance(drone.id, { content, startDate }),
@@ -66,7 +71,12 @@ export default function MaintenanceFormPage() {
       >
         <Panel title="Phiếu bảo trì">
           <div className="space-y-4 p-5">
-            <Field label="Nội dung bảo trì" htmlFor="maintenance-content" required>
+            <Field
+              label="Nội dung bảo trì"
+              htmlFor="maintenance-content"
+              error={submitted ? errors.content : undefined}
+              required
+            >
               <textarea
                 id="maintenance-content"
                 className={inputClass()}
@@ -76,7 +86,12 @@ export default function MaintenanceFormPage() {
                 onChange={(event) => setContent(event.target.value)}
               />
             </Field>
-            <Field label="Ngày bắt đầu" htmlFor="maintenance-start" required>
+            <Field
+              label="Ngày bắt đầu"
+              htmlFor="maintenance-start"
+              error={submitted ? errors.startDate : undefined}
+              required
+            >
               <input
                 id="maintenance-start"
                 type="date"

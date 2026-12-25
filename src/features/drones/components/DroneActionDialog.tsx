@@ -52,7 +52,7 @@ export default function DroneActionDialog({ drone, action, onClose }: DroneActio
         }}
         onClose={onClose}
       >
-        Phiếu {ticket.id} chưa đóng. Ghi kết quả bảo trì trước, drone đủ pin sẽ tự về Sẵn sàng khi hoàn thành.
+        Phiếu bảo trì chưa đóng. Ghi kết quả bảo trì trước, drone đủ pin sẽ tự về Sẵn sàng khi hoàn thành.
       </BlockedDialog>
     )
   if (action === 'maintenance')
