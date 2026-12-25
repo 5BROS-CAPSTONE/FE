@@ -1,19 +1,11 @@
+import { markUnavailable, reopenDrone, retireDrone } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Field } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import {
-  attachedTo,
-  batteryCount,
-  maintenanceProblem,
-  markUnavailable,
-  openTicket,
-  reopenDrone,
-  reopenProblem,
-  retireDrone,
-} from '@/features/fleet/fleetRules'
+import { attachedTo, batteryCount, maintenanceProblem, openTicket, reopenProblem } from '@/features/fleet/fleetRules'
 import { plannedFlights, releaseFlights } from '@/features/fleet/flightImpact'
 import { unavailableLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
@@ -84,10 +76,8 @@ function UnavailableDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'act
       confirm="Chuyển sang Không khả dụng"
       onClose={onClose}
       onConfirm={() =>
-        act(
-          (draft, actor) => markUnavailable(draft, actor, drone.id, reason),
-          `${drone.name} đã chuyển sang Không khả dụng.`,
-          (draft, actor) => releaseFlights(draft, actor, drone.id, `${drone.name} không khả dụng: ${reason.trim()}.`),
+        act(markUnavailable(drone.id, reason), `${drone.name} đã chuyển sang Không khả dụng.`, (draft, actor) =>
+          releaseFlights(draft, actor, drone.id, `${drone.name} không khả dụng: ${reason.trim()}.`),
         )
       }
     >
@@ -101,7 +91,7 @@ function UnavailableDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'act
           onChange={(event) => setReason(event.target.value)}
         />
       </Field>
-      <FlightImpact flights={plannedFlights(requests, [drone.id])} release showEmpty />
+      <FlightImpact target={'/drones/' + drone.id} flights={plannedFlights(requests, [drone.id])} release showEmpty />
     </ActionDialog>
   )
 }
@@ -127,7 +117,7 @@ function ReopenDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
       description="Drone sẽ về Sẵn sàng và Manager chọn được cho chuyến bay mới."
       confirm="Mở lại"
       onClose={onClose}
-      onConfirm={() => act((draft, actor) => reopenDrone(draft, actor, drone.id), `${drone.name} đã sẵn sàng bay.`)}
+      onConfirm={() => act(reopenDrone(drone.id), `${drone.name} đã sẵn sàng bay.`)}
     >
       <FactRows
         items={[
@@ -154,10 +144,8 @@ function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
       danger
       onClose={onClose}
       onConfirm={() =>
-        act(
-          (draft, actor) => retireDrone(draft, actor, drone.id),
-          `Đã ngưng sử dụng ${drone.name}.`,
-          (draft, actor) => releaseFlights(draft, actor, drone.id, `${drone.name} đã ngưng sử dụng.`),
+        act(retireDrone(drone.id), `Đã ngưng sử dụng ${drone.name}.`, (draft, actor) =>
+          releaseFlights(draft, actor, drone.id, `${drone.name} đã ngưng sử dụng.`),
         )
       }
     >
@@ -169,7 +157,7 @@ function RetireDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>
           ],
         ]}
       />
-      <FlightImpact flights={plannedFlights(requests, [drone.id])} release showEmpty />
+      <FlightImpact target={'/drones/' + drone.id} flights={plannedFlights(requests, [drone.id])} release showEmpty />
     </ActionDialog>
   )
 }

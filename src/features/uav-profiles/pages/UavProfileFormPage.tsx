@@ -1,3 +1,4 @@
+import { createProfile, updateProfile } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/Badge'
@@ -9,7 +10,7 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { activeDrones, createProfile, updateProfile } from '@/features/fleet/fleetRules'
+import { activeDrones } from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { capabilities, capabilityLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
@@ -116,7 +117,7 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
       ]
     : []
 
-  const save = () => {
+  const save = async () => {
     setSubmitted(true)
     const count = Object.keys(errors).length
     if (count) {
@@ -127,26 +128,20 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
     setProblem('')
     if (!profile)
       setProblem(
-        act(
-          (draft, actor) => createProfile(draft, actor, toSpecs(values)),
-          `Đã tạo UAV Profile ${values.model.trim()}.`,
-          undefined,
-          (id) => navigate(fleetPaths.profile(id)),
-        ) ?? '',
+        (await act(createProfile(toSpecs(values)), `Đã tạo UAV Profile ${values.model.trim()}.`, undefined, (id) =>
+          navigate(fleetPaths.profile(id)),
+        )) ?? '',
       )
     else if (changes.length) setConfirming(true)
     else setProblem('Chưa có thay đổi nào để lưu.')
   }
   const confirmVersion = (current: UavProfile) =>
     act(
-      (draft, actor) =>
-        updateProfile(
-          draft,
-          actor,
-          current.id,
-          toSpecs(values),
-          reason.trim() || `Sửa ${changes.map(([label]) => label.toLowerCase()).join(', ')}`,
-        ),
+      updateProfile(
+        current.id,
+        toSpecs(values),
+        reason.trim() || `Sửa ${changes.map(([label]) => label.toLowerCase()).join(', ')}`,
+      ),
       `Đã lưu ${current.model} thành phiên bản v${next}.`,
       (draft, actor) =>
         reviewFlights(
@@ -424,7 +419,7 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
             ))}
           </ul>
           <FactRows items={[['Lý do sửa', reason.trim()]]} />
-          <FlightImpact flights={flights} showEmpty />
+          <FlightImpact target={'/uav-profiles/' + profile.id} flights={flights} showEmpty />
         </ActionDialog>
       )}
     </>

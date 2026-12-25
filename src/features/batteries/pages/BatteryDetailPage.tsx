@@ -34,6 +34,7 @@ export default function BatteryDetailPage() {
         subtitle={`Pin ${battery.capacityAh} Ah cho dòng ${getProfile(battery.profileId)?.model}`}
         badge={<BatteryBadge battery={battery} />}
         actions={
+          !battery.retired &&
           !battery.retiredAt && (
             <>
               <Button
@@ -53,7 +54,7 @@ export default function BatteryDetailPage() {
           )
         }
       />
-      {!battery.retiredAt && isSohExpired(battery, new Date()) && (
+      {!battery.retired && !battery.retiredAt && isSohExpired(battery, new Date()) && (
         <Notice tone="warning" title="SoH quá hạn">
           Lần đo gần nhất là {formatDay(currentSoh(battery).date)}, quá {sohMaxAgeDays} ngày. Đo lại để đánh giá chuyến
           bay cho đúng.
@@ -80,7 +81,14 @@ export default function BatteryDetailPage() {
                 ['SoH hiện hành', <SohValue battery={battery} />],
                 ['Ngày thêm', formatMoment(battery.addedAt)],
                 ['Người thêm', battery.addedBy],
-                ...(battery.retiredAt ? [['Ngày ngưng', formatMoment(battery.retiredAt)] as [string, string]] : []),
+                ...(battery.retired || battery.retiredAt
+                  ? [
+                      ['Ngày ngưng', battery.retiredAt ? formatMoment(battery.retiredAt) : 'Chưa có ngày'] as [
+                        string,
+                        string,
+                      ],
+                    ]
+                  : []),
               ]}
             />
           </div>

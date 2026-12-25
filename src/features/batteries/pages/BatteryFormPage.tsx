@@ -1,3 +1,4 @@
+import { addBattery, updateBattery } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -7,7 +8,7 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { addBattery, currentSoh, editBatteryProblem, updateBattery } from '@/features/fleet/fleetRules'
+import { currentSoh, editBatteryProblem } from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -26,6 +27,14 @@ export default function BatteryFormPage() {
         backTo={battery ? fleetPaths.battery(battery.code) : fleetPaths.batteries}
         title={battery ? `Chưa sửa ${battery.code} được` : 'Không tìm thấy pin'}
         text={problem || 'Không có pin này'}
+      />
+    )
+  if (!battery && !fleet.profiles.some((p) => p.status === 'active'))
+    return (
+      <TicketNotFound
+        backTo={fleetPaths.profiles}
+        title="Chưa thể thêm pin"
+        text="Cần có UAV Profile đang hoạt động trước khi thêm pin."
       />
     )
   return <BatteryForm key={code ?? 'new'} battery={battery} />
@@ -52,7 +61,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
   const save = () =>
     battery
       ? act(
-          (draft, actor) => updateBattery(draft, actor, battery.code, form),
+          updateBattery(battery.code, form),
           'Đã lưu thay đổi của pin.',
           (draft, actor, affects) => {
             if (affects && drone)
@@ -60,11 +69,8 @@ function BatteryForm({ battery }: { battery?: Battery }) {
           },
           () => navigate(fleetPaths.battery(form.code.trim().toUpperCase())),
         )
-      : act(
-          (draft, actor) => addBattery(draft, actor, form),
-          'Đã thêm pin, đang ở trạng thái Chưa gán.',
-          undefined,
-          (code) => navigate(fleetPaths.battery(code)),
+      : act(addBattery(form), 'Đã thêm pin, đang ở trạng thái Chưa gán.', undefined, (code) =>
+          navigate(fleetPaths.battery(code)),
         )
   return (
     <>
@@ -85,9 +91,9 @@ function BatteryForm({ battery }: { battery?: Battery }) {
       <form
         className="ticket-layout"
         noValidate
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          setError(save() ?? '')
+          setError((await save()) ?? '')
         }}
       >
         <Panel title="Thông tin pin">
@@ -161,7 +167,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             )}
             {capacityChanged && drone && (
               <div className="sm:col-span-2">
-                <FlightImpact flights={plannedFlights(requests, [drone.id])} />
+                <FlightImpact target={'/drones/' + drone.id} flights={plannedFlights(requests, [drone.id])} />
               </div>
             )}
           </div>

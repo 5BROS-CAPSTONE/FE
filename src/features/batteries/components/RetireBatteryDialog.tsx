@@ -1,6 +1,7 @@
+import { retireBattery } from '@/features/fleet/fleetCommands'
 import { useNavigate } from 'react-router-dom'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
-import { retireBattery, retireBatteryProblem } from '@/features/fleet/fleetRules'
+import { retireBatteryProblem } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import ActionDialog from '@/features/manager/components/ActionDialog'
@@ -29,9 +30,7 @@ export default function RetireBatteryDialog({ battery, onClose }: { battery: Bat
       confirm="Xác nhận ngưng"
       danger
       onClose={onClose}
-      onConfirm={() =>
-        act((draft, actor) => retireBattery(draft, actor, battery.code), `Đã ngưng sử dụng ${battery.code}.`)
-      }
+      onConfirm={() => act(retireBattery(battery.code), `Đã ngưng sử dụng ${battery.code}.`)}
     >
       <FactRows
         items={[

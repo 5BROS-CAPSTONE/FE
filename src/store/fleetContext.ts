@@ -1,9 +1,11 @@
+import type { FleetCommand } from '@/features/fleet/fleetCommands'
 import { createContext, useContext } from 'react'
 import type { FleetData } from '@/features/fleet/fleetRules'
 import type { Battery, Drone, UavProfile } from '@/types'
 import type { RunResult } from './useSampleStore'
 
 export interface FleetStore extends FleetData {
+  send?: <T>(command: FleetCommand<T>, success: string) => Promise<T>
   data: FleetData
   toast: string | null
   notify: (message: string) => void

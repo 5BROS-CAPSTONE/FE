@@ -45,7 +45,7 @@ export function technicianItems(data: FleetData, now: Date): TechnicianItem[] {
       }
     })
   const old = data.batteries
-    .filter((battery) => !battery.retiredAt && isSohExpired(battery, now))
+    .filter((battery) => !battery.retired && !battery.retiredAt && isSohExpired(battery, now))
     .map((battery) => ({
       code: 'Pin',
       title: battery.code,

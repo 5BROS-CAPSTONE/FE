@@ -39,7 +39,11 @@ export default function StaffWorkspaceLayout() {
           <NotificationBell notifications={notifications} pathOf={pathOf} />
         )
       }
-      note="Phiếu, lịch bay, đội drone và chính sách an toàn là dữ liệu mẫu, chỉ lưu trên trình duyệt này."
+      note={
+        session?.mode === 'api'
+          ? 'Đội drone và pin lấy từ máy chủ. Phiếu, lịch bay và chính sách an toàn vẫn dùng dữ liệu mẫu.'
+          : 'Phiếu, lịch bay, đội drone và chính sách an toàn là dữ liệu mẫu, chỉ lưu trên trình duyệt này.'
+      }
     />
   )
 }

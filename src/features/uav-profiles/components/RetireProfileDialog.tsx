@@ -1,7 +1,8 @@
+import { retireProfile } from '@/features/fleet/fleetCommands'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
-import { activeDrones, retireProfile } from '@/features/fleet/fleetRules'
+import { activeDrones } from '@/features/fleet/fleetRules'
 import { droneStatusLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -13,8 +14,9 @@ export default function RetireProfileDialog({ profile, onClose }: { profile: Uav
   const navigate = useNavigate()
   const { can } = useAuth()
   const { drones, act } = useFleetWork()
-  const using = activeDrones({ drones }, profile.id)
-  if (using.length)
+  const using = profile.using ?? activeDrones({ drones }, profile.id)
+  const count = profile.activeDroneCount ?? using.length
+  if (count)
     return (
       <BlockedDialog
         title={`Không thể ngưng sử dụng ${profile.model}`}
@@ -25,8 +27,8 @@ export default function RetireProfileDialog({ profile, onClose }: { profile: Uav
         }
         onClose={onClose}
       >
-        Còn {using.length} drone chưa ngưng sử dụng thuộc profile này. Hãy ngưng sử dụng các drone này hoặc đổi UAV
-        Profile cho chúng trước.
+        Còn {count} drone chưa ngưng sử dụng thuộc profile này. Hãy ngưng sử dụng các drone này hoặc đổi UAV Profile cho
+        chúng trước.
         <ul className="mt-2 list-inside list-disc">
           {using.map((drone) => (
             <li key={drone.id}>
@@ -43,9 +45,7 @@ export default function RetireProfileDialog({ profile, onClose }: { profile: Uav
       confirm="Xác nhận ngưng"
       danger
       onClose={onClose}
-      onConfirm={() =>
-        act((draft, actor) => retireProfile(draft, actor, profile.id), `Đã ngưng sử dụng ${profile.model}.`)
-      }
+      onConfirm={() => act(retireProfile(profile.id), `Đã ngưng sử dụng ${profile.model}.`)}
     >
       <FactRows items={[['Drone thuộc profile', '0']]} />
     </ActionDialog>

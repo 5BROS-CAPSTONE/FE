@@ -23,6 +23,8 @@ export interface BatteryMount {
 }
 
 export interface Battery {
+  expired?: boolean
+  retired?: boolean
   code: string
   /** Dòng drone dùng được pin này. */
   profileId: string

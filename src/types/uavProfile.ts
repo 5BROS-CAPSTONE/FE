@@ -1,3 +1,4 @@
+import type { DroneStatus } from './drone'
 export type ProfileStatus = 'active' | 'retired'
 
 export interface ProfileVersion {
@@ -36,6 +37,8 @@ export interface ProfileSpecs {
 }
 
 export interface UavProfile extends ProfileSpecs {
+  activeDroneCount?: number
+  using?: { id: string; name: string; serial: string; status: DroneStatus }[]
   id: string
   version: number
   status: ProfileStatus
