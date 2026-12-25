@@ -25,6 +25,8 @@ export const requiredFieldOptions = [
   { key: 'timeWindow', label: 'Khung giờ mong muốn' },
   { key: 'material', label: 'Vật tư sử dụng' },
   { key: 'note', label: 'Ghi chú cho đội bay' },
+  { key: 'sprayVolumeL', label: 'Tổng dung dịch phun (lít)' },
+  { key: 'fertilizerMassKg', label: 'Tổng khối lượng phân (kg)' },
 ] as const
 export type RequiredFieldKey = (typeof requiredFieldOptions)[number]['key']
 
