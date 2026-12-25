@@ -63,7 +63,7 @@ const battery = {
   status: 'UNASSIGNED',
 }
 const route = '/staff/drones/' + drone.id
-function mockFleet() {
+function mockFleet(cell: typeof battery & { deactivatedAt?: string; createdByName?: string } = battery) {
   const server = vi.fn(async (input: string, options: RequestInit) => {
     const url = new URL(input)
     const endpoint = url.pathname.slice('/api/v1'.length)
@@ -75,9 +75,43 @@ function mockFleet() {
       case '/drones':
         return Response.json(group([drone]))
       case '/batteries':
-        return Response.json(group([battery]))
+        return Response.json(group([cell]))
+      case '/batteries/cell-uuid':
+        return Response.json({
+          battery: cell,
+          sohHistory: [
+            { percent: 90, measuredAt: battery.sohMeasuredAt, source: 'MANUAL', measuredByName: 'Kỹ thuật 2' },
+          ],
+          installationHistory: [
+            {
+              installedAt: battery.createdAt,
+              droneId: drone.id,
+              slot: 1,
+              installedByName: 'Kỹ thuật 1',
+              removedBy: 'actor-id',
+              removedByName: 'Kỹ thuật 3',
+              removedAt: battery.sohMeasuredAt,
+            },
+          ],
+        })
       case '/drones/drone-uuid/maintenance':
-        return Response.json(group([]))
+        return Response.json(
+          group([
+            {
+              id: 'period-uuid',
+              droneId: drone.id,
+              description: 'Kiểm tra cánh quạt',
+              startedOn: '2026-01-01',
+              endedOn: '2026-01-02',
+              status: 'COMPLETED',
+              openedBy: 'user-id',
+              openedByName: 'Người mở phiếu',
+              closedBy: 'another-id',
+              closedByName: 'Người đóng phiếu',
+              parts: [],
+            },
+          ]),
+        )
       case '/drones/drone-uuid/lifecycle':
         return Response.json({
           installedBatteries: [
@@ -92,7 +126,14 @@ function mockFleet() {
               active: true,
             },
           ],
-          history: [],
+          history: [
+            {
+              changedBy: 'hidden-id',
+              changedByName: 'Người cập nhật',
+              changedAt: drone.createdAt,
+              newStatus: 'AVAILABLE',
+            },
+          ],
           informationChanges: [],
         })
       default:
@@ -109,6 +150,95 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+})
+
+it('đọc tên người thao tác và thời điểm ngưng pin từ API', async () => {
+  const deactivatedAt = '2026-02-01T04:00:00Z'
+  mockFleet({ ...battery, status: 'RETIRED', deactivatedAt, createdByName: 'Người thêm' })
+  const data = await loadFleet('tech', [...access], '/staff/pin/' + battery.serial)
+  expect(data.batteries[0]).toMatchObject({
+    retired: true,
+    retiredAt: deactivatedAt,
+    addedBy: 'Người thêm',
+    soh: [{ by: 'Kỹ thuật 2' }],
+    mounts: [{ by: 'Kỹ thuật 1', removedBy: 'Kỹ thuật 3' }],
+  })
+  const device = await loadFleet('tech', [...access], route)
+  expect(device.drones[0].history[0].by).toBe('Người cập nhật')
+  expect(device.maintenance[0]).toMatchObject({ openedBy: 'Người mở phiếu', closedBy: 'Người đóng phiếu' })
+})
+
+it('hiển thị ngày ngưng và người thêm ở chi tiết pin', async () => {
+  mockFleet({ ...battery, status: 'RETIRED', deactivatedAt: '2026-02-01T04:00:00Z', createdByName: 'Người thêm' })
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Routes />
+      </FleetProvider>,
+      { portal: 'staff', route: '/staff/pin/PIN-01', mode: 'api', user: { roles: ['TECHNICIAN'] } },
+    ),
+  )
+  expect(await screen.findByText('01/02/2026 11:00')).toBeTruthy()
+  expect(document.body.textContent).toContain('Người thêm')
+  expect(document.body.textContent).not.toContain('Chưa có ngày')
+})
+
+it('chặn form sai trước khi gọi API ghi', async () => {
+  const server = mockFleet()
+  const user = userEvent.setup()
+  function visit(path: string) {
+    return render(
+      renderWorkspace(
+        <FleetProvider>
+          <Routes />
+        </FleetProvider>,
+        { portal: 'staff', route: path, mode: 'api', user: { roles: ['TECHNICIAN'] } },
+      ),
+    )
+  }
+  const list = visit('/staff/pin/moi')
+  await user.click(await screen.findByRole('button', { name: 'Lưu pin' }))
+  expect(screen.getByLabelText(/Mã pin/).getAttribute('aria-invalid')).toBe('true')
+  list.unmount()
+  visit(route + '/bao-tri/moi')
+  await user.click(await screen.findByRole('button', { name: 'Bắt đầu bảo trì' }))
+  expect(screen.getByLabelText(/Nội dung bảo trì/).getAttribute('aria-invalid')).toBe('true')
+  expect(server.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false)
+})
+
+it('hiển thị tên người mở phiếu và ẩn ID tại danh sách lẫn chi tiết', async () => {
+  mockFleet()
+  const user = userEvent.setup()
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Routes />
+      </FleetProvider>,
+      { portal: 'staff', route: '/staff/bao-tri', mode: 'api', user: { roles: ['TECHNICIAN'] } },
+    ),
+  )
+  const link = await screen.findByRole('link', { name: 'Kiểm tra cánh quạt' })
+  expect(document.body.textContent).not.toContain('period-uuid')
+  expect(document.body.textContent).toContain('Người mở phiếu')
+  await user.click(link)
+  expect(await screen.findByRole('heading', { level: 1, name: 'Phiếu bảo trì' })).toBeTruthy()
+  expect(document.body.textContent).not.toContain('period-uuid')
+  expect(document.body.textContent).toContain('Người đóng phiếu')
+})
+
+it('ẩn sửa và ngưng với pin đã ngưng kể cả khi thiếu ngày', async () => {
+  mockFleet({ ...battery, status: 'RETIRED' })
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Routes />
+      </FleetProvider>,
+      { portal: 'staff', route: '/staff/pin', mode: 'api', user: { roles: ['TECHNICIAN'] } },
+    ),
+  )
+  expect(await screen.findByRole('link', { name: 'Xem chi tiết PIN-01' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa PIN-01' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ngưng sử dụng PIN-01' })).toBeNull()
 })
 
 it('tra cứu UUID theo serial, gửi đúng slot và version của drone', async () => {

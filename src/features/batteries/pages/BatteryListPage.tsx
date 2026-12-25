@@ -112,14 +112,16 @@ export default function BatteryListPage() {
                     name={battery.code}
                     view={fleetPaths.battery(battery.code)}
                     onEdit={
-                      battery.retiredAt
+                      batteryStatus(battery) === 'retired'
                         ? undefined
                         : () =>
                             editBatteryProblem(fleet, battery, flying)
                               ? setDialog({ kind: 'edit', battery })
                               : navigate(fleetPaths.editBattery(battery.code))
                     }
-                    onRetire={battery.retiredAt ? undefined : () => setDialog({ kind: 'retire', battery })}
+                    onRetire={
+                      batteryStatus(battery) === 'retired' ? undefined : () => setDialog({ kind: 'retire', battery })
+                    }
                   />
                 ),
               },

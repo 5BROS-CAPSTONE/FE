@@ -32,9 +32,9 @@ export default function MaintenancePage() {
         crumbs={[
           { label: 'Danh sách drone', to: '/drones' },
           { label: drone.name, to: `/drones/${drone.id}?muc=bao-tri` },
-          { label: ticket.id },
+          { label: 'Phiếu bảo trì' },
         ]}
-        title={`Phiếu bảo trì ${ticket.id}`}
+        title="Phiếu bảo trì"
         badge={<MaintenanceBadge ticket={ticket} />}
         actions={
           !ticket.result &&

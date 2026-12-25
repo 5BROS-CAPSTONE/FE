@@ -21,7 +21,7 @@ type Specifications = {
 }
 interface Revision {
   versionNo: number
-  createdBy: string
+  createdByName?: string | null
   createdAt: string
   changeReason?: string
   specifications: Specifications
@@ -69,11 +69,18 @@ interface Lifecycle {
     reasonDetail: string
     reasonCode: string
     changedAt: string
-    changedBy: string
+    changedByName?: string | null
   }[]
-  informationChanges: { field: string; previousValue: string; newValue: string; changedAt: string; changedBy: string }[]
+  informationChanges: {
+    field: string
+    previousValue: string
+    newValue: string
+    changedAt: string
+    changedByName?: string | null
+  }[]
 }
 interface BatteryDto {
+  deactivatedAt?: string | null
   id: string
   version: number
   serial: string
@@ -86,18 +93,19 @@ interface BatteryDto {
   sohMeasuredAt: string
   sohExpired: boolean
   createdAt: string
-  createdBy: string
+  createdByName?: string | null
 }
 interface BatteryDetails {
   battery: BatteryDto
-  sohHistory: { percent: number; source: string; measuredAt: string; measuredBy: string }[]
+  sohHistory: { percent: number; source: string; measuredAt: string; measuredByName?: string | null }[]
   installationHistory: {
     droneId: string
     slot: number
     installedAt: string
-    installedBy: string
+    installedByName?: string | null
     removedAt: string | null
-    removedBy: string
+    removedBy: string | null
+    removedByName?: string | null
     reason: string
   }[]
 }
@@ -108,8 +116,9 @@ interface MaintenanceDto {
   description: string
   startedOn: string
   endedOn: string | null
-  openedBy: string
-  closedBy: string
+  openedByName?: string | null
+  closedBy: string | null
+  closedByName?: string | null
   notes: string
   closeReason: string
   requiredBatteryCountAtClose: number
@@ -210,8 +219,8 @@ function batteryView(b: BatteryDto, details?: BatteryDetails): Battery {
     slot: i.slot,
     from: i.installedAt,
     to: i.removedAt,
-    by: i.installedBy,
-    removedBy: i.removedBy ?? '',
+    by: i.installedByName || '—',
+    removedBy: i.removedBy ? i.removedByName || '—' : '',
     reason: i.reason ?? '',
   }))
   return {
@@ -221,10 +230,10 @@ function batteryView(b: BatteryDto, details?: BatteryDetails): Battery {
     droneId: b.droneId,
     slot: b.slot,
     attachedAt: mounts.find((m) => !m.to)?.from ?? null,
-    retiredAt: null,
+    retiredAt: b.deactivatedAt ?? null,
     retired: b.status === 'RETIRED',
     addedAt: b.createdAt,
-    addedBy: b.createdBy,
+    addedBy: b.createdByName || '—',
     expired: b.sohExpired ?? undefined,
     mounts,
     soh: details?.sohHistory
@@ -232,9 +241,9 @@ function batteryView(b: BatteryDto, details?: BatteryDetails): Battery {
       .map((r) => ({
         date: measuredDate(r.measuredAt),
         value: r.percent,
-        by: r.measuredBy,
+        by: r.measuredByName || '—',
         source: r.source === 'IMPORT' ? 'IMPORT' : r.source === 'MANUAL' ? 'MANUAL' : 'INIT',
-      })) ?? [{ date: measuredDate(b.sohMeasuredAt), value: b.sohPercent, source: 'INIT', by: b.createdBy }],
+      })) ?? [{ date: measuredDate(b.sohMeasuredAt), value: b.sohPercent, source: 'INIT', by: b.createdByName || '—' }],
   }
 }
 function ticketView(t: MaintenanceDto): MaintenanceTicket {
@@ -244,8 +253,8 @@ function ticketView(t: MaintenanceDto): MaintenanceTicket {
     content: t.description,
     startDate: t.startedOn,
     endDate: t.endedOn,
-    openedBy: t.openedBy,
-    closedBy: t.closedBy ?? '',
+    openedBy: t.openedByName || '—',
+    closedBy: t.closedBy ? t.closedByName || '—' : '',
     result: !t.endedOn ? null : t.status === 'COMPLETED' ? 'DONE' : 'NOT_DONE',
     reason: t.closeReason ?? '',
     note: t.notes ?? '',
@@ -271,7 +280,7 @@ function droneView(d: DroneDto, life?: Lifecycle): Drone {
     installedCount: d.batteryInstallation?.batteryIds.length,
     history: (life?.history ?? []).map((h) => ({
       at: h.changedAt,
-      by: h.changedBy,
+      by: h.changedByName || '—',
       from: !h.previousStatus || h.previousStatus === 'CREATED' ? 'new' : statusOf(h.previousStatus),
       to: statusOf(h.newStatus),
       reason: h.reasonDetail || h.reasonCode,
@@ -280,7 +289,7 @@ function droneView(d: DroneDto, life?: Lifecycle): Drone {
       field: c.field,
       from: c.previousValue,
       to: c.newValue,
-      by: c.changedBy,
+      by: c.changedByName || '—',
       at: c.changedAt,
     })),
   }
@@ -345,7 +354,7 @@ export async function loadFleet(
         .map((r) => ({
           version: r.versionNo,
           createdAt: r.createdAt,
-          createdBy: r.createdBy,
+          createdBy: r.createdByName || '—',
           note: r.changeReason ?? '',
           specs: specs(p, r),
         }))

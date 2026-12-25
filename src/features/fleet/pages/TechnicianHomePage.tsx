@@ -96,7 +96,7 @@ export default function TechnicianHomePage() {
                     <span className="min-w-0">
                       <strong className="block font-semibold">{ticket.content}</strong>
                       <small className="text-body-sm text-on-surface-variant">
-                        {nameOf(ticket.droneId)} · {ticket.id} · {formatDay(ticket.startDate)}
+                        {nameOf(ticket.droneId)} · {formatDay(ticket.startDate)}
                       </small>
                     </span>
                     <MaintenanceBadge ticket={ticket} />
