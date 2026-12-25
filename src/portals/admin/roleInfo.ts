@@ -11,6 +11,7 @@ export const resourceLabels: Record<string, string> = {
   'mission-type': 'Loại nhiệm vụ',
   'operating-config': 'Thiết lập vận hành',
   'system-setting': 'Cấu hình hệ thống',
+  weather: 'Thời tiết',
 }
 
 export const actionText: Record<string, string> = {

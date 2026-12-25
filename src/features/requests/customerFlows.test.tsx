@@ -202,7 +202,7 @@ it('menu dưới đáy sáng đúng mục đang xem', () => {
   expect(nav.getByRole('link', { name: /Tổng quan/ }).getAttribute('aria-current')).toBeNull()
 })
 
-it('khách dùng chung khung thanh bên và có đủ năm mục', () => {
+it('khách dùng chung khung thanh bên và có đủ sáu mục', () => {
   open('/customer/khu-vuc-canh-tac')
   const sidebar = within(document.getElementById('workspace-navigation') as HTMLElement)
   const links = sidebar.getAllByRole('link', { hidden: true }).slice(1)
@@ -211,6 +211,7 @@ it('khách dùng chung khung thanh bên và có đủ năm mục', () => {
     '/customer/quan-ly-phieu',
     '/customer/phieu-canh-dong',
     '/customer/khu-vuc-canh-tac',
+    '/customer/thoi-tiet',
     '/customer/ho-so',
   ])
   expect(links.filter((link) => link.getAttribute('aria-current') === 'page')).toHaveLength(1)
