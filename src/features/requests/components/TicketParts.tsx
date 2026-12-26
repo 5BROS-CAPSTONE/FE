@@ -8,6 +8,10 @@ import { formatMoment } from '../dates'
 import { ticketStatusLabels, ticketStatusTones } from '../labels'
 import type { NextStep } from '../nextStep'
 import type { Message, TicketStatus } from '../types'
+import { useSending } from '../useSending'
+
+/** Thao tác trả câu lỗi, hoặc null khi xong; chờ máy chủ thì trả Promise. */
+type Result = string | null | Promise<string | null>
 
 /** Phiếu đang chờ khách thì nói rõ chờ gì, còn lại hiện trạng thái. */
 export function TicketBadge({ status, step }: { status: TicketStatus; step: NextStep }) {
@@ -48,7 +52,7 @@ export function FactRows({ items }: { items: [string, ReactNode][] }) {
 interface ConversationProps {
   messages: Message[]
   /** Trả câu lỗi, hoặc null khi đã gửi. Không truyền thì chỉ xem. */
-  onSend?: (text: string, internal: boolean) => string | null
+  onSend?: (text: string, internal: boolean) => Result
   /** Nhân viên được ghi chú nội bộ, khách không thấy. */
   allowInternal?: boolean
   readOnlyNote?: string
@@ -65,6 +69,7 @@ export function Conversation({
   const [text, setText] = useState('')
   const [internal, setInternal] = useState(false)
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   return (
     <div className="space-y-4">
       {messages.length > 0 ? (
@@ -86,9 +91,13 @@ export function Conversation({
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            const problem = onSend(text, internal)
-            setError(problem ?? '')
-            if (!problem) setText('')
+            send(
+              () => onSend(text, internal),
+              (problem) => {
+                setError(problem ?? '')
+                if (!problem) setText('')
+              },
+            )
           }}
         >
           <Field label="Nội dung trao đổi" htmlFor="ticket-comment" error={error}>
@@ -108,8 +117,8 @@ export function Conversation({
                 Ghi chú nội bộ, khách không thấy
               </label>
             )}
-            <Button type="submit" variant="outline" icon="send">
-              {internal ? 'Lưu ghi chú' : 'Gửi trao đổi'}
+            <Button type="submit" variant="outline" icon="send" disabled={sending}>
+              {sending ? 'Đang gửi…' : internal ? 'Lưu ghi chú' : 'Gửi trao đổi'}
             </Button>
           </div>
         </form>
@@ -128,8 +137,10 @@ interface ReasonDialogProps {
   placeholder?: string
   danger?: boolean
   /** Trả câu lỗi để giữ hộp thoại, null khi xong. */
-  onConfirm: (text: string) => string | null
+  onConfirm: (text: string) => Result
   onClose: () => void
+  /** Ô nhập thêm, đứng dưới ô nội dung. */
+  children?: ReactNode
 }
 
 /** Hộp thoại bắt buộc nhập nội dung trước khi làm thao tác. */
@@ -142,9 +153,11 @@ export function ReasonDialog({
   danger,
   onConfirm,
   onClose,
+  children,
 }: ReasonDialogProps) {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   return (
     <Modal
       title={title}
@@ -158,13 +171,15 @@ export function ReasonDialog({
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
-            onClick={() => {
-              const problem = onConfirm(text)
-              if (problem) setError(problem)
-              else onClose()
-            }}
+            disabled={sending}
+            onClick={() =>
+              send(
+                () => onConfirm(text),
+                (problem) => (problem ? setError(problem) : onClose()),
+              )
+            }
           >
-            {confirm}
+            {sending ? 'Đang gửi…' : confirm}
           </Button>
         </>
       }
@@ -179,6 +194,7 @@ export function ReasonDialog({
           onChange={(event) => setText(event.target.value)}
         />
       </Field>
+      {children && <div className="mt-4">{children}</div>}
     </Modal>
   )
 }
@@ -193,10 +209,11 @@ export function ConfirmDialog({
   title: string
   description: string
   confirm: string
-  onConfirm: () => string | null
+  onConfirm: () => Result
   onClose: () => void
 }) {
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   return (
     <Modal
       title={title}
@@ -209,13 +226,10 @@ export function ConfirmDialog({
             Quay lại
           </Button>
           <Button
-            onClick={() => {
-              const problem = onConfirm()
-              if (problem) setError(problem)
-              else onClose()
-            }}
+            disabled={sending}
+            onClick={() => send(onConfirm, (problem) => (problem ? setError(problem) : onClose()))}
           >
-            {confirm}
+            {sending ? 'Đang gửi…' : confirm}
           </Button>
         </>
       }

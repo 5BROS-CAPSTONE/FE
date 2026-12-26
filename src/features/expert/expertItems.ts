@@ -1,7 +1,7 @@
 import { staffPaths } from '@/features/manager/paths'
 import { openProposals, proposalTarget } from '@/features/manager/reports'
 import type { TicketItem } from '@/features/requests/ticketItems'
-import { missionIcons } from '@/features/requests/ticketItems'
+import { fieldIcons, missionIcons } from '@/features/requests/ticketItems'
 import type { RequestsData } from '@/features/requests/types'
 import { awaitsOpinion, expertStep, expertTickets } from './expertTickets'
 
@@ -14,7 +14,14 @@ export function expertItems(data: RequestsData, me: string): ExpertItem[] {
     .map((ticket) => ({
       code: ticket.code,
       title: ticket.title,
-      icon: ticket.terms.type ? missionIcons[ticket.terms.type] : 'assignment',
+      icon:
+        'terms' in ticket
+          ? ticket.terms.type
+            ? missionIcons[ticket.terms.type]
+            : 'assignment'
+          : ticket.action
+            ? fieldIcons[ticket.action]
+            : 'crop_free',
       step: expertStep(ticket, me),
     }))
   const proposals = openProposals(data).map((item) => ({

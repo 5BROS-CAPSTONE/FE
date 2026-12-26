@@ -5,17 +5,26 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Tabs from '@/components/ui/Tabs'
 import { customerName } from '@/features/manager/common'
+import FieldProposalPanel from '@/features/manager/components/FieldProposalPanel'
 import FieldMap from '@/features/requests/components/FieldMap'
 import MissionTermsFacts from '@/features/requests/components/MissionTermsFacts'
 import { Conversation, Facts, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
 import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
-import { missionTypeLabels, ticketStatusLabels } from '@/features/requests/labels'
+import { ticketStatusLabels } from '@/features/requests/labels'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
-import { problemOf } from '@/features/requests/ticketRules'
-import { awaitsOpinion, expertStep, expertTickets, holderText, noteAsExpert, returnToManager } from '../expertTickets'
+import { closedStatuses, problemOf } from '@/features/requests/ticketRules'
+import {
+  awaitsOpinion,
+  expertStep,
+  expertTickets,
+  holderText,
+  noteAsExpert,
+  returnToManager,
+  ticketTypeLabel,
+} from '../expertTickets'
 import { expertPaths } from '../paths'
 
 export default function ExpertTicketPage() {
@@ -27,7 +36,7 @@ export default function ExpertTicketPage() {
   if (!ticket) return <TicketNotFound backTo={expertPaths.tickets} text="Phiếu này không được giao cho bạn" />
   const waiting = awaitsOpinion(ticket, userName)
   const step = expertStep(ticket, userName)
-  const field = data.fields.find((item) => item.id === ticket.terms.fieldId)
+  const field = data.fields.find((item) => item.id === ('terms' in ticket ? ticket.terms.fieldId : ticket.fieldId))
   return (
     <>
       <PageHeading
@@ -58,28 +67,32 @@ export default function ExpertTicketPage() {
               />
               <div role="tabpanel" aria-label="Nội dung phần đang chọn">
                 {tab === 'info' ? (
-                  <div className="space-y-5">
-                    <MissionTermsFacts terms={ticket.terms} fields={data.fields} />
-                    <Facts
-                      items={[
-                        ['Phiên bản yêu cầu', ticket.version],
-                        ['Tài liệu đính kèm', ticket.attachments?.join('\n') || 'Không có'],
-                      ]}
-                    />
-                    {field && (
-                      <FieldMap
-                        title={`Vị trí ${field.name}`}
-                        shapes={[{ id: field.id, label: field.name, polygon: field.polygon, pin: field.pin }]}
+                  'terms' in ticket ? (
+                    <div className="space-y-5">
+                      <MissionTermsFacts terms={ticket.terms} fields={data.fields} />
+                      <Facts
+                        items={[
+                          ['Phiên bản yêu cầu', ticket.version],
+                          ['Tài liệu đính kèm', ticket.attachments?.join('\n') || 'Không có'],
+                        ]}
                       />
-                    )}
-                  </div>
+                      {field && (
+                        <FieldMap
+                          title={`Vị trí ${field.name}`}
+                          shapes={[{ id: field.id, label: field.name, polygon: field.polygon, pin: field.pin }]}
+                        />
+                      )}
+                    </div>
+                  ) : (
+                    <FieldProposalPanel ticket={ticket} field={field} />
+                  )
                 ) : (
                   <Conversation
                     messages={ticket.messages}
                     placeholder="Ghi chú cho Manager, khách không thấy"
-                    readOnlyNote="Phiếu đã trả Manager nên chỉ xem lại trao đổi."
+                    readOnlyNote="Phiếu đã kết thúc nên chỉ xem lại trao đổi."
                     onSend={
-                      waiting
+                      !closedStatuses.includes(ticket.status)
                         ? (text) =>
                             problemOf(
                               run(
@@ -98,7 +111,7 @@ export default function ExpertTicketPage() {
         <TicketSidePanel
           facts={[
             ['Mã phiếu', ticket.code],
-            ['Loại phiếu', ticket.terms.type && missionTypeLabels[ticket.terms.type]],
+            ['Loại phiếu', ticketTypeLabel(ticket)],
             ['Trạng thái', ticketStatusLabels[ticket.status]],
             ['Khách hàng', customerName(data, ticket.customerId)],
             ['Ngày gửi', ticket.submittedAt && formatMoment(ticket.submittedAt)],
@@ -114,7 +127,7 @@ export default function ExpertTicketPage() {
         <ReasonDialog
           title="Gửi ý kiến và trả Manager"
           description="Chỉ nhân viên thấy ý kiến này, khách không thấy."
-          label="Ý kiến chuyên môn"
+          label="Ý kiến chuyên môn nội bộ"
           placeholder="Ví dụ: Nên giới hạn tốc độ và thu hẹp vùng phun gần khu dân cư"
           confirm="Gửi và trả phiếu"
           onClose={() => setAnswering(false)}

@@ -14,7 +14,7 @@ const demoCustomer = demoAccounts.find((account) => account.roles.includes('CUST
  * Tài khoản thật: mỗi người một ngăn riêng, vì dữ liệu mẫu chưa được máy chủ phân quyền.
  */
 const keyFor = (session: AuthSession | null) =>
-  `smartdronehub-requests-v4:${session?.mode === 'api' ? session.user.id : 'demo'}`
+  `smartdronehub-requests-v5:${session?.mode === 'api' ? session.user.id : 'demo'}`
 
 const complete = (saved: RequestsData) =>
   [saved.fields, saved.fieldTickets, saved.missionTickets, saved.customers, saved.policy?.rules].every(Array.isArray)

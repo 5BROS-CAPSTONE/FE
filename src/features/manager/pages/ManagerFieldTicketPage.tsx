@@ -1,54 +1,43 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
-import { Field } from '@/components/ui/FormFields'
-import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
-import Segmented from '@/components/ui/Segmented'
-import { formatArea } from '@/features/operations/geometry'
-import FieldMap, { type MapShape } from '@/features/requests/components/FieldMap'
-import {
-  ConfirmDialog,
-  Conversation,
-  FactRows,
-  Facts,
-  ReasonDialog,
-  TicketBadge,
-} from '@/features/requests/components/TicketParts'
+import { ConfirmDialog, Conversation, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
 import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
-import { proposedArea } from '@/features/requests/fieldTicketRules'
 import { fieldActionLabels } from '@/features/requests/labels'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import { problemOf, type Actor } from '@/features/requests/ticketRules'
 import type { FieldTicket, RequestsData } from '@/features/requests/types'
 import { customerContact, staffFieldTickets } from '../common'
-import ActionDialog from '../components/ActionDialog'
 import DeactivateFieldDialog from '../components/DeactivateFieldDialog'
+import FieldProposalPanel from '../components/FieldProposalPanel'
 import HandOverDialog from '../components/HandOverDialog'
+import HandedOverNotice from '../components/HandedOverNotice'
+import RecallDialog from '../components/RecallDialog'
+import ResolveDialog from '../components/ResolveDialog'
 import {
   acceptFieldTicket,
   askFieldConfirm,
   askFieldInfo,
   cancelFieldTicket,
   commentAsManager,
-  fieldRecipients,
-  handOverFieldTicket,
   managerFieldActions,
   rejectFieldTicket,
   resolveFieldTicket,
   restartFieldTicket,
-  resultLevels,
   reviewFieldTicket,
 } from '../fieldRules'
+import { handOver, recall, recipients } from '../handOver'
 import { managerFieldStep } from '../managerSteps'
 import { staffPaths } from '../paths'
 
-type Dialog = 'accept' | 'reject' | 'askInfo' | 'askConfirm' | 'deactivate' | 'resolve' | 'handOver' | 'cancel'
+type Dialog =
+  'accept' | 'reject' | 'askInfo' | 'askConfirm' | 'deactivate' | 'resolve' | 'handOver' | 'recall' | 'cancel'
 
 export default function ManagerFieldTicketPage() {
   const { code } = useParams()
@@ -64,16 +53,8 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const actions = managerFieldActions(ticket, userName)
   const step = managerFieldStep(ticket, userName)
-  const { proposal } = ticket
   const field = data.fields.find((item) => item.id === ticket.fieldId)
   const stopping = ticket.action === 'DEACTIVATE_FIELD'
-  const area = proposedArea(proposal)
-  const shapes: MapShape[] = [
-    ...(field ? [{ id: field.id, label: field.name, polygon: field.polygon, pin: field.pin }] : []),
-    ...(proposal.polygon.length && !ticket.done
-      ? [{ id: 'proposal', label: 'Khách đề xuất', polygon: proposal.polygon, tone: 'proposal' as const }]
-      : []),
-  ]
   const close = () => setDialog(null)
   const act = (action: (data: RequestsData, actor: Actor, code: string) => void, success: string) =>
     problemOf(run((draft, actor) => action(draft, actor, ticket.code), success))
@@ -134,6 +115,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
               </div>
             ) : null}
           </TicketStatusCard>
+          <HandedOverNotice ticket={ticket} me={userName} onRecall={() => setDialog('recall')} />
           {ticket.status === 'NEEDS_INFO' && ticket.needs && (
             <Notice
               tone="warning"
@@ -153,54 +135,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
               {ticket.decisionReason}
             </Notice>
           )}
-          <Panel title="Đề xuất của khách" aside={ticket.action && fieldActionLabels[ticket.action]}>
-            <div className="space-y-5 p-5">
-              {stopping ? (
-                <Facts
-                  items={[
-                    ['Cánh đồng', field && `${field.name} · ${field.areaHa.toFixed(1)} ha`],
-                    ['Lý do ngưng', proposal.reason],
-                  ]}
-                />
-              ) : (
-                <div className="grid gap-4 md:grid-cols-2">
-                  <CompareCard title="Hiện tại">
-                    {field ? (
-                      <FactRows
-                        items={[
-                          ['Tên', field.name],
-                          ['Diện tích', `${formatArea(field.areaHa)} ha`],
-                          ['Địa chỉ', field.address],
-                          ['Trạng thái', field.active ? 'Đang sử dụng' : 'Đã ngưng'],
-                        ]}
-                      />
-                    ) : (
-                      <p className="text-body-sm text-on-surface-variant">Chưa có, đây là cánh đồng mới.</p>
-                    )}
-                  </CompareCard>
-                  <CompareCard title="Khách đề xuất" highlight>
-                    <FactRows
-                      items={[
-                        ['Tên', proposal.name],
-                        ['Diện tích', area === null ? '' : `${formatArea(area)} ha`],
-                        ['Địa chỉ', proposal.address],
-                        [
-                          'Ranh giới',
-                          !proposal.polygon.length
-                            ? 'Chưa có, chỉ nhập diện tích'
-                            : proposal.kmlName
-                              ? `File ${proposal.kmlName}`
-                              : 'Khách vẽ trên bản đồ',
-                        ],
-                        ['Ghi chú', proposal.note],
-                      ]}
-                    />
-                  </CompareCard>
-                </div>
-              )}
-              {shapes.length > 0 && <FieldMap title="Vị trí cánh đồng và đề xuất của khách" shapes={shapes} />}
-            </div>
-          </Panel>
+          <FieldProposalPanel ticket={ticket} field={field} />
           {ticket.result && (
             <Panel title="Kết quả đã gửi khách" aside={`Phiên bản ${ticket.resultVersion}`}>
               <p className="whitespace-pre-line break-words p-5 text-body-md">{ticket.result}</p>
@@ -234,22 +169,31 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
             ['Ngày gửi', ticket.submittedAt && formatMoment(ticket.submittedAt)],
             ...(ticket.createdBy ? ([['Người lập thay', ticket.createdBy]] as [string, string][]) : []),
             ['Manager tiếp nhận', ticket.accepted ? ticket.manager : 'Chưa có'],
-            ['Đang giữ phiếu', ticket.assignee === 'customer' ? 'Khách hàng' : (ticket.handler ?? 'Chưa có')],
+            ['Người xử lý hiện tại', ticket.assignee === 'customer' ? 'Khách hàng' : (ticket.handler ?? 'Chưa có')],
           ]}
           history={ticket.history}
           showStatus
           action={
             actions.handOver && (
               <div className="space-y-2">
-                <Button variant="outline" icon="how_to_reg" className="w-full" onClick={() => setDialog('askConfirm')}>
-                  Gửi khách xác nhận
-                </Button>
+                {actions.askConfirm && (
+                  <Button
+                    variant="outline"
+                    icon="how_to_reg"
+                    className="w-full"
+                    onClick={() => setDialog('askConfirm')}
+                  >
+                    Gửi khách xác nhận
+                  </Button>
+                )}
                 <Button variant="outline" icon="person_add" className="w-full" onClick={() => setDialog('handOver')}>
-                  Bàn giao
+                  Giao người xử lý phiếu
                 </Button>
-                <Button variant="danger-outline" className="w-full" onClick={() => setDialog('cancel')}>
-                  Hủy phiếu
-                </Button>
+                {actions.cancel && (
+                  <Button variant="danger-outline" className="w-full" onClick={() => setDialog('cancel')}>
+                    Hủy phiếu
+                  </Button>
+                )}
               </div>
             )
           }
@@ -303,15 +247,22 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
       )}
       {dialog === 'handOver' && (
         <HandOverDialog
-          title="Bàn giao phiếu"
-          description={`Người nhận sẽ làm tiếp. ${ticket.manager} vẫn là Manager đã tiếp nhận phiếu.`}
-          people={fieldRecipients(userName).map((name) => ({ name, role: 'Manager' }))}
+          people={recipients(userName)}
           onClose={close}
           onConfirm={(recipient, note) =>
             act(
-              (draft, actor, code) => handOverFieldTicket(draft, actor, code, recipient, note),
-              `Đã bàn giao cho ${recipient}.`,
+              (draft, actor, code) => handOver(draft, actor, code, recipient, note),
+              `Đã giao phiếu cho ${recipient}.`,
             )
+          }
+        />
+      )}
+      {dialog === 'recall' && (
+        <RecallDialog
+          ticket={ticket}
+          onClose={close}
+          onConfirm={(reason) =>
+            act((draft, actor, code) => recall(draft, actor, code, reason), 'Bạn đã thu hồi phiếu về xử lý.')
           }
         />
       )}
@@ -334,69 +285,14 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
       )}
       {dialog === 'resolve' && (
         <ResolveDialog
-          done={ticket.done}
-          version={ticket.resultVersion + 1}
+          description={`Kết quả phiên bản ${ticket.resultVersion + 1}. Khách xem rồi đóng phiếu, hoặc yêu cầu xử lý lại.`}
+          initialText={`${ticket.done}.`}
           onClose={close}
-          onConfirm={(level, text) =>
-            act((draft, actor, code) => resolveFieldTicket(draft, actor, code, level, text), 'Đã gửi kết quả.')
+          onConfirm={(text, level, reason) =>
+            act((draft, actor, code) => resolveFieldTicket(draft, actor, code, level, text, reason), 'Đã gửi kết quả.')
           }
         />
       )}
     </>
-  )
-}
-
-function CompareCard({ title, highlight, children }: { title: string; highlight?: boolean; children: ReactNode }) {
-  return (
-    <section
-      aria-label={title}
-      className={`rounded-lg border p-4 ${highlight ? 'border-primary bg-surface-container-low' : 'border-outline-variant'}`}
-    >
-      <h3 className="mb-3 text-sm font-semibold">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
-function ResolveDialog({
-  done,
-  version,
-  onConfirm,
-  onClose,
-}: {
-  done: string
-  version: number
-  onConfirm: (level: string, text: string) => string | null
-  onClose: () => void
-}) {
-  const [level, setLevel] = useState<(typeof resultLevels)[number]>(resultLevels[0])
-  const [text, setText] = useState(`${done}.`)
-  return (
-    <ActionDialog
-      title="Gửi kết quả cho khách"
-      description={`Kết quả phiên bản ${version}. Khách xem rồi đóng phiếu, hoặc yêu cầu xử lý lại.`}
-      confirm="Gửi kết quả"
-      onClose={onClose}
-      onConfirm={() => onConfirm(level, text)}
-    >
-      <Field label="Mức hoàn thành" htmlFor="resolve-level">
-        <Segmented
-          name="resolve-level"
-          label="Mức hoàn thành"
-          value={level}
-          options={resultLevels.map((value) => ({ value, label: value }))}
-          onChange={setLevel}
-        />
-      </Field>
-      <Field label="Nội dung kết quả" htmlFor="resolve-text" required>
-        <textarea
-          id="resolve-text"
-          className={inputClass()}
-          maxLength={1000}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </Field>
-    </ActionDialog>
   )
 }

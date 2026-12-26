@@ -22,6 +22,8 @@ export interface HistoryEntry {
   actor: string
   label: string
   status: TicketStatus
+  /** Việc giao qua lại giữa nhân viên, không hiện cho khách. */
+  internal?: boolean
 }
 
 export interface Message {
@@ -30,6 +32,12 @@ export interface Message {
   text: string
   /** Trao đổi nội bộ giữa nhân viên, không hiện cho khách. */
   internal?: boolean
+}
+
+/** Kết quả Manager gửi khách; phiếu chưa xong hết thì kèm lý do. */
+export interface MissionResult extends Message {
+  level?: string
+  reason?: string
 }
 
 export interface Customer {
@@ -75,6 +83,8 @@ export interface FieldTicketInput {
   action: FieldAction | null
   fieldId: string | null
   proposal: FieldProposal
+  /** Tên giấy tờ đất gửi kèm; bỏ trống khi nhân viên lập phiếu thay, vì chỉ khách tải file lên được. */
+  attachments?: string[]
 }
 
 interface TicketBase {
@@ -130,6 +140,7 @@ export interface MissionTerms {
 export interface MissionInput {
   title: string
   terms: MissionTerms
+  attachments?: string[]
 }
 
 export interface MissionChange {
@@ -284,7 +295,7 @@ export interface MissionTicket extends TicketBase {
   changes: MissionChange[]
   cancelRequest: CancelRequest | null
   cancelReason: string
-  results: Message[]
+  results: MissionResult[]
   /** Tên các tài liệu khách gửi kèm. */
   attachments?: string[]
   logs: FlightLog[]

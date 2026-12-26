@@ -7,12 +7,15 @@ import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
+import DocumentPicker from '../components/DocumentPicker'
 import MissionTermsFacts from '../components/MissionTermsFacts'
-import { ConfirmDialog, Conversation, ReasonDialog, TicketBadge } from '../components/TicketParts'
+import ResultText from '../components/ResultText'
+import SharedFlights from '../components/SharedFlights'
+import { ConfirmDialog, Conversation, Facts, ReasonDialog, TicketBadge } from '../components/TicketParts'
 import { TicketStatusCard } from '../components/TicketProgress'
 import TicketSidePanel from '../components/TicketSidePanel'
-import { formatDay, formatMoment } from '../dates'
-import { changeStatusLabels, flightStatusLabels } from '../labels'
+import { formatMoment } from '../dates'
+import { changeStatusLabels } from '../labels'
 import {
   cancelMissionTicket,
   closeMissionTicket,
@@ -27,6 +30,7 @@ import { requestPaths } from '../paths'
 import { useRequests } from '../requestsContext'
 import { ownFields, ownMissionTickets, problemOf } from '../ticketRules'
 import type { MissionTicket } from '../types'
+import { useSending } from '../useSending'
 import TicketNotFound from './TicketNotFound'
 
 type Dialog = 'cancel' | 'requestCancel' | 'close' | 'reopen' | null
@@ -45,6 +49,8 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
   const [dialog, setDialog] = useState<Dialog>(null)
   const [supplement, setSupplement] = useState('')
   const [supplementError, setSupplementError] = useState('')
+  const [files, setFiles] = useState<string[]>([])
+  const { sending, send } = useSending()
   const fields = ownFields(data, customerId)
   const actions = missionActions(ticket)
   const step = missionStep(ticket)
@@ -67,13 +73,19 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
               <form
                 onSubmit={(event) => {
                   event.preventDefault()
-                  const problem = problemOf(
-                    run(
-                      (data, actor) => supplementMissionTicket(data, actor, ticket.code, supplement),
-                      'Đã gửi bổ sung thông tin.',
-                    ),
+                  send(
+                    () =>
+                      problemOf(
+                        run(
+                          (data, actor) => supplementMissionTicket(data, actor, ticket.code, supplement, files),
+                          'Đã gửi bổ sung thông tin.',
+                        ),
+                      ),
+                    (problem) => {
+                      setSupplementError(problem ?? '')
+                      if (!problem) setFiles([])
+                    },
                   )
-                  setSupplementError(problem ?? '')
                 }}
               >
                 <Field label="Nội dung bổ sung" htmlFor="mission-supplement" required error={supplementError}>
@@ -85,8 +97,18 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
                     onChange={(event) => setSupplement(event.target.value)}
                   />
                 </Field>
-                <Button type="submit" icon="send" className="mt-3">
-                  Gửi bổ sung
+                <div className="mt-4">
+                  <DocumentPicker
+                    id="mission-supplement-files"
+                    label="Tài liệu gửi thêm"
+                    note="Không bắt buộc."
+                    names={files}
+                    sent={ticket.attachments}
+                    onChange={setFiles}
+                  />
+                </div>
+                <Button type="submit" icon="send" className="mt-3" disabled={sending}>
+                  {sending ? 'Đang gửi…' : 'Gửi bổ sung'}
                 </Button>
               </form>
             ) : actions.respondChange ? (
@@ -133,7 +155,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
               <ul className="divide-y divide-outline-variant">
                 {ticket.results.toReversed().map((result, index) => (
                   <li key={index} className="p-5">
-                    <p className="whitespace-pre-line break-words text-body-md">{result.text}</p>
+                    <ResultText result={result} />
                     <p className="mt-1 text-body-sm text-on-surface-variant">
                       {ticket.results.length > 1 && `Lần ${ticket.results.length - index} · `}
                       {result.actor} · {formatMoment(result.at)}
@@ -141,21 +163,13 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
                   </li>
                 ))}
               </ul>
-              {ticket.logs.length > 0 && (
-                <ul className="border-t border-outline-variant p-5 text-body-sm text-on-surface-variant">
-                  {ticket.logs.map((log) => (
-                    <li key={log.number}>
-                      Chuyến bay {log.number} · {formatDay(log.date)} · {log.operator} ·{' '}
-                      {flightStatusLabels[log.status]}
-                    </li>
-                  ))}
-                </ul>
-              )}
             </Panel>
           )}
+          <SharedFlights ticket={ticket} />
           <Panel title="Nội dung yêu cầu" aside={ticket.version > 1 ? `Phiên bản ${ticket.version}` : undefined}>
-            <div className="p-5">
+            <div className="space-y-5 p-5">
               <MissionTermsFacts terms={ticket.terms} fields={fields} />
+              <Facts items={[['Tài liệu đính kèm', ticket.attachments?.join('\n') || 'Không có']]} />
             </div>
           </Panel>
           {pastChanges.length > 0 && (
@@ -212,7 +226,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
             ['Ngày gửi', ticket.submittedAt ? formatMoment(ticket.submittedAt) : 'Chưa gửi'],
             ['Manager phụ trách', ticket.manager ?? 'Chưa có'],
           ]}
-          history={ticket.history}
+          history={ticket.history.filter((entry) => !entry.internal)}
           action={
             actions.cancel ? (
               <Button variant="danger-outline" className="w-full" onClick={() => setDialog('cancel')}>

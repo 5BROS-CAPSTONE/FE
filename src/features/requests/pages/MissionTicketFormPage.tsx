@@ -8,8 +8,10 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
+import DocumentPicker from '../components/DocumentPicker'
 import MissionTermsFacts from '../components/MissionTermsFacts'
-import { earliestMissionDate, formatDay } from '../dates'
+import { Facts } from '../components/TicketParts'
+import { vnDate } from '../dates'
 import { missionTypeLabels, shiftLabels } from '../labels'
 import {
   cleanTerms,
@@ -24,6 +26,7 @@ import { useRequests } from '../requestsContext'
 import { termRows } from '../termRows'
 import { ownFields, ownMissionTickets } from '../ticketRules'
 import type { FieldRecord, MissionInput, MissionTerms, MissionTicket, MissionType, Shift } from '../types'
+import { useSending } from '../useSending'
 import TicketNotFound from './TicketNotFound'
 
 const typeOptions = [
@@ -72,12 +75,13 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
   const [input, setInput] = useState<MissionInput>({
     title: ticket?.title ?? '',
     terms: ticket?.terms ?? { ...emptyTerms(), fieldId: presetField },
+    attachments: ticket?.attachments ?? [],
   })
   const [errors, setErrors] = useState<MissionErrors>({})
   const [problem, setProblem] = useState('')
   const [reviewing, setReviewing] = useState(false)
+  const { sending, send } = useSending()
   const { terms } = input
-  const earliest = earliestMissionDate()
   const left = Object.keys(missionErrors(input, true)).length
 
   const titleFor = ({ type, fieldId }: MissionTerms) =>
@@ -92,7 +96,7 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
       const next = { ...current.terms, ...patch }
       // Tên phiếu tự đặt theo loại và cánh đồng; khách đã tự gõ thì giữ nguyên.
       const auto = !current.title.trim() || current.title === titleFor(current.terms)
-      return { title: auto ? titleFor(next) : current.title, terms: next }
+      return { ...current, title: auto ? titleFor(next) : current.title, terms: next }
     })
     clear([...Object.keys(patch), ...('type' in patch || 'fieldId' in patch ? ['title'] : [])])
   }
@@ -108,20 +112,33 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
   }
   const saveDraft = () => {
     if (!check(false)) return
-    const result = run((data, actor) => saveMissionDraft(data, actor, ticket?.code ?? null, input), 'Đã lưu nháp.')
-    if (result.ok) navigate(requestPaths.editMissionTicket(result.value), { replace: true })
-    else setProblem(result.error)
+    send(
+      () => {
+        const result = run((data, actor) => saveMissionDraft(data, actor, ticket?.code ?? null, input), 'Đã lưu nháp.')
+        if (!result.ok) return result.error
+        navigate(requestPaths.editMissionTicket(result.value), { replace: true })
+        return null
+      },
+      (failure) => setProblem(failure ?? ''),
+    )
   }
   const submit = () => {
-    const result = run(
-      (data, actor) => submitMissionTicket(data, actor, ticket?.code ?? null, input),
-      'Đã gửi phiếu cho Mission Manager.',
+    send(
+      () => {
+        const result = run(
+          (data, actor) => submitMissionTicket(data, actor, ticket?.code ?? null, input),
+          'Đã gửi phiếu cho Mission Manager.',
+        )
+        if (!result.ok) return result.error
+        navigate(requestPaths.missionTicket(result.value))
+        return null
+      },
+      (failure) => {
+        if (!failure) return
+        setReviewing(false)
+        setProblem(failure)
+      },
     )
-    if (result.ok) navigate(requestPaths.missionTicket(result.value))
-    else {
-      setReviewing(false)
-      setProblem(result.error)
-    }
   }
 
   const crumbs = [{ label: 'Phiếu nhiệm vụ', to: '/quan-ly-phieu' }, { label: ticket ? ticket.code : 'Đặt nhiệm vụ' }]
@@ -135,16 +152,17 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
           subtitle="Kiểm tra lại nội dung. Sau khi gửi, bạn không sửa trực tiếp trên phiếu được nữa."
         />
         <Panel title={input.title.trim()}>
-          <div className="p-5">
+          <div className="space-y-5 p-5">
             <MissionTermsFacts terms={cleanTerms(terms)} fields={fields} />
+            <Facts items={[['Tài liệu đính kèm', input.attachments?.join('\n') || 'Không có']]} />
           </div>
         </Panel>
         <div className="mt-5 flex flex-wrap justify-end gap-3">
           <Button variant="outline" icon="arrow_back" onClick={() => setReviewing(false)}>
             Quay lại chỉnh sửa
           </Button>
-          <Button icon="send" onClick={submit}>
-            Xác nhận gửi
+          <Button icon="send" disabled={sending} onClick={submit}>
+            {sending ? 'Đang gửi…' : 'Xác nhận gửi'}
           </Button>
         </div>
       </>
@@ -234,18 +252,12 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
           <Panel title="2. Khi nào?">
             <div className="p-5">
               <div className="grid gap-4 md:grid-cols-2">
-                <Field
-                  label="Ngày mong muốn"
-                  htmlFor="mission-date"
-                  required
-                  error={errors.date}
-                  hint={`Ngày sớm nhất là ${formatDay(earliest)}. Đặt trước ít nhất 2 ngày.`}
-                >
+                <Field label="Ngày mong muốn" htmlFor="mission-date" required error={errors.date}>
                   <input
                     id="mission-date"
                     type="date"
                     className={inputClass(errors.date)}
-                    min={earliest}
+                    min={vnDate(new Date())}
                     value={terms.date}
                     onChange={(event) => set({ date: event.target.value })}
                   />
@@ -293,6 +305,13 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
                   onChange={(event) => set({ summary: event.target.value })}
                 />
               </Field>
+              <DocumentPicker
+                id="mission-documents"
+                label="Tài liệu đính kèm"
+                note="Không bắt buộc."
+                names={input.attachments ?? []}
+                onChange={(attachments) => setInput((current) => ({ ...current, attachments }))}
+              />
               <Field
                 label="Tên phiếu"
                 htmlFor="mission-title"
@@ -333,7 +352,7 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
               <Button type="submit" icon="fact_check" className="w-full">
                 Rà soát và gửi
               </Button>
-              <Button variant="outline" icon="save" className="w-full" onClick={saveDraft}>
+              <Button variant="outline" icon="save" className="w-full" disabled={sending} onClick={saveDraft}>
                 Lưu nháp
               </Button>
               <Button variant="secondary" className="w-full" onClick={() => navigate(requestPaths.missionTickets)}>

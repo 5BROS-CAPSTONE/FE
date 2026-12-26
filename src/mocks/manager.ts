@@ -179,6 +179,7 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
       actor,
       label,
       status: ticket.status,
+      internal: true,
     })
     return {
       ...ticket,
@@ -186,7 +187,7 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
       history: [
         ...ticket.history,
         step('09:40', manager, `Giao phiếu cho ${expert}`),
-        ...(opinion ? [step('11:15', expert, 'Expert gửi ý kiến và trả Manager')] : []),
+        ...(opinion ? [step('11:15', expert, 'Expert trả phiếu về Manager')] : []),
       ],
       messages: [
         { at: moment(-1, '09:40'), actor: manager, text: note, internal: true },

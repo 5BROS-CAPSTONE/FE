@@ -11,7 +11,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
 import { ConfirmDialog, Conversation } from '../components/TicketParts'
-import { earliestMissionDate, formatDay, formatMoment } from '../dates'
+import { formatMoment, vnDate } from '../dates'
 import { changeStatusLabels, shiftLabels } from '../labels'
 import {
   approveChange,
@@ -215,7 +215,6 @@ function RevisionDialog({
 }) {
   const [revision, setRevision] = useState<ChangeRevision>({ date: '', shift: null, content: '', reason: '' })
   const [error, setError] = useState('')
-  const earliest = earliestMissionDate()
   const set = (patch: Partial<ChangeRevision>) => {
     setRevision((current) => ({ ...current, ...patch }))
     setError('')
@@ -248,15 +247,11 @@ function RevisionDialog({
           {error}
         </Notice>
       )}
-      <Field
-        label="Ngày mong muốn"
-        htmlFor="revision-date"
-        hint={`Ngày sớm nhất là ${formatDay(earliest)}. Đặt trước ít nhất 2 ngày.`}
-      >
+      <Field label="Ngày mong muốn" htmlFor="revision-date">
         <input
           id="revision-date"
           type="date"
-          min={earliest}
+          min={vnDate(new Date())}
           className={inputClass()}
           value={revision.date}
           onChange={(event) => set({ date: event.target.value })}

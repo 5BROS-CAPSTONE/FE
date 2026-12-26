@@ -30,7 +30,7 @@ function sharedStep(ticket: MissionTicket | FieldTicket, me: string, to: string)
   if (ticket.status === 'RESOLVED')
     return idle('Đang chờ khách xác nhận kết quả', 'Khách đồng ý thì phiếu đóng, chưa đồng ý thì phiếu mở lại.', to)
   if (ticket.assignee === 'manager' && !isMine(ticket, me))
-    return idle(`${ticket.handler ?? 'Người khác'} đang xử lý`, 'Bạn xem và trao đổi được, không thao tác được.', to)
+    return idle(`${ticket.handler ?? 'Người khác'} đang xử lý`, 'Bạn có thể xem phiếu và gửi trao đổi.', to)
   if (ticket.status === 'UNDER_REVIEW')
     return {
       needsYou: true,

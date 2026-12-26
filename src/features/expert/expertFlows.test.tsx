@@ -46,7 +46,24 @@ it('gửi ý kiến rồi phiếu về Manager, Manager đọc được ý kiế
   expect(screen.queryByRole('button', { name: 'Gửi ý kiến và trả Manager' })).toBeNull()
   expect(text()).toContain('Đã gửi ý kiến cho Manager')
   open('/staff/quan-ly-phieu/S8-030', 'MANAGER')
-  expect(text()).toContain('Expert gửi ý kiến và trả Manager')
+  expect(text()).toContain('Expert trả phiếu về Manager')
+})
+
+it('phiếu cánh đồng giao cho Expert: xem được đề xuất của khách rồi trả về Manager', async () => {
+  let user = open('/staff/phieu-canh-dong/FT-2026-0121', 'MANAGER')
+  await click(user, 'Giao người xử lý phiếu')
+  await user.selectOptions(dialog().getByLabelText(/Người xử lý phiếu/), 'Lê Hoàng Anh')
+  await confirm(user, 'Giao phiếu')
+  expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Thu hồi về tôi' })).toBeTruthy()
+
+  user = open('/staff/nhiem-vu')
+  await user.click(within(screen.getByRole('row', { name: /FT-2026-0121/ })).getByRole('link', { name: 'Cho ý kiến' }))
+  expect(text()).toContain('Lý do ngưng')
+  await click(user, 'Gửi ý kiến và trả Manager')
+  await user.type(dialog().getByRole('textbox'), 'Đồng ý ngưng')
+  await confirm(user, 'Gửi và trả phiếu')
+  expect(text()).toContain('Đã gửi ý kiến cho Manager')
 })
 
 it('phiếu không giao cho mình thì không mở được', () => {
@@ -136,7 +153,7 @@ it('danh sách phiếu đủ cột và lọc được theo chặng, loại, tr�
     'Trạng thái',
     'Khách hàng',
     'Manager phụ trách',
-    'Người xử lý',
+    'Người xử lý hiện tại',
     'Cập nhật',
     'Thao tác',
   ])

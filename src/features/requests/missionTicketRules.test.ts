@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { otherCustomerId, seedRequests } from '@/mocks/requests'
-import { earliestMissionDate, formatMoment } from './dates'
+import { formatMoment, vnDate } from './dates'
 import {
   approveChange,
   cancelMissionTicket,
@@ -45,15 +45,20 @@ beforeEach(() => {
 })
 
 describe('kiểm tra phiếu nhiệm vụ', () => {
-  it('ngày sớm nhất tính theo giờ Việt Nam, không theo UTC', () => {
-    expect(earliestMissionDate(now)).toBe('2026-12-25')
-    expect(earliestMissionDate(new Date('2026-12-23T17:30:00.000Z'))).toBe('2026-12-26')
+  it('ngày tính theo giờ Việt Nam, không theo UTC', () => {
+    expect(vnDate(new Date('2026-12-23T16:59:00.000Z'))).toBe('2026-12-23')
+    expect(vnDate(new Date('2026-12-23T17:30:00.000Z'))).toBe('2026-12-24')
     expect(formatMoment('2026-12-23T17:30:00.000Z')).toBe('24/12/2026 00:30')
   })
 
-  it('đặt trước ít nhất 2 ngày', () => {
-    expect(missionErrors(spray(), true, now)).toEqual({})
-    expect(missionErrors(spray({ date: '2026-12-24' }), true, now).date).toContain('25/12/2026')
+  it('đặt được ngay hôm nay, chỉ chặn ngày và khung giờ đã qua', () => {
+    const at = (time: string) => new Date(`2026-12-23T${time}:00+07:00`)
+    const today = (shift: 'MORNING' | 'AFTERNOON', time: string) =>
+      missionErrors(spray({ date: '2026-12-23', shift }), true, at(time)).date
+    expect(today('MORNING', '10:59')).toBeUndefined()
+    expect(today('MORNING', '11:00')).toContain('Khung giờ này của hôm nay đã qua')
+    expect(today('AFTERNOON', '11:00')).toBeUndefined()
+    expect(missionErrors(spray({ date: '2026-12-22' }), true, at('08:00')).date).toContain('Ngày này đã qua')
   })
 
   it('mỗi loại nhiệm vụ đòi đúng ô của nó', () => {
@@ -113,7 +118,7 @@ describe('vòng đời phiếu nhiệm vụ phía khách', () => {
     expect(() => requestChangeRevision(data, me, 'S8-024', 2, { ...empty, shift: 'MORNING', reason: '' })).toThrow(
       'lý do',
     )
-    expect(() => requestChangeRevision(data, me, 'S8-024', 2, { ...empty, date: '2026-12-24' })).toThrow('25/12/2026')
+    expect(() => requestChangeRevision(data, me, 'S8-024', 2, { ...empty, date: '2026-12-22' })).toThrow('đã qua')
     requestChangeRevision(data, me, 'S8-024', 2, { ...empty, shift: 'MORNING' })
     expect(find('S8-024')).toMatchObject({ version: 1, status: 'IN_PROGRESS', terms: { shift: 'MORNING' } })
     expect(find('S8-024').changes[0]).toMatchObject({ status: 'REVISION_REQUESTED' })

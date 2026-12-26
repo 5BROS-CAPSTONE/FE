@@ -7,10 +7,12 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import AreaEditor from './AreaEditor'
+import DocumentPicker from './DocumentPicker'
 import FieldMap from './FieldMap'
 import {
   emptyProposal,
   fieldTicketErrors,
+  needsLandDocument,
   proposalFromField,
   reasonMax,
   titleMax,
@@ -18,6 +20,7 @@ import {
 } from '../fieldTicketRules'
 import { fieldActionLabels } from '../labels'
 import type { FieldAction, FieldProposal, FieldRecord, FieldTicket, FieldTicketInput } from '../types'
+import { useSending } from '../useSending'
 
 const actionOptions = [
   {
@@ -41,7 +44,7 @@ interface FieldTicketFormProps {
   /** Cánh đồng đang sử dụng của khách sở hữu phiếu. */
   fields: FieldRecord[]
   /** Trả câu lỗi, hoặc null khi đã lưu và chuyển trang. */
-  onSave: (input: FieldTicketInput, submit: boolean) => string | null
+  onSave: (input: FieldTicketInput, submit: boolean) => string | null | Promise<string | null>
   onCancel: () => void
   title: string
   subtitle: string
@@ -65,6 +68,7 @@ export default function FieldTicketForm({
   const [input, setInput] = useState(initial)
   const [errors, setErrors] = useState<FieldTicketErrors>({})
   const [problem, setProblem] = useState('')
+  const { sending, send } = useSending()
   const { action, proposal } = input
   const field = fields.find((item) => item.id === input.fieldId)
 
@@ -75,14 +79,18 @@ export default function FieldTicketForm({
   }
   const change = (patch: Partial<FieldTicketInput>) => {
     setInput((current) => ({ ...current, ...patch }))
-    clear('action' in patch || 'fieldId' in patch ? ['title', 'action', 'field', 'name', 'area', 'reason'] : ['title'])
+    clear(
+      'action' in patch || 'fieldId' in patch
+        ? ['title', 'action', 'field', 'name', 'area', 'reason', 'attachments']
+        : ['title'],
+    )
   }
   const propose = (patch: Partial<FieldProposal>) => {
     setInput((current) => ({ ...current, proposal: { ...current.proposal, ...patch } }))
     clear([
       ...('name' in patch ? (['name'] as const) : []),
       ...('reason' in patch ? (['reason'] as const) : []),
-      ...('areaMode' in patch || 'polygon' in patch || 'areaHa' in patch ? (['area'] as const) : []),
+      ...('areaMode' in patch || 'polygon' in patch || 'areaHa' in patch ? (['area', 'attachments'] as const) : []),
     ])
   }
   // Tên phiếu do hệ thống điền sẵn thì đổi theo; khách đã tự gõ thì giữ nguyên.
@@ -93,7 +101,7 @@ export default function FieldTicketForm({
   }
 
   const save = (submit: boolean) => {
-    const found = fieldTicketErrors(input, submit)
+    const found = fieldTicketErrors(input, submit, field)
     setErrors(found)
     if (Object.keys(found).length) {
       setProblem(
@@ -104,7 +112,10 @@ export default function FieldTicketForm({
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    setProblem(onSave(input, submit) ?? '')
+    send(
+      () => onSave(input, submit),
+      (failure) => setProblem(failure ?? ''),
+    )
   }
 
   const others = fields.filter((item) => item.id !== field?.id)
@@ -253,6 +264,24 @@ export default function FieldTicketForm({
                       onChange={propose}
                       onError={(area) => setErrors({ area })}
                     />
+                    {input.attachments && (
+                      <DocumentPicker
+                        id="ticket-documents"
+                        label="Giấy tờ đất"
+                        note={
+                          action === 'EDIT_FIELD'
+                            ? 'Bắt buộc khi đổi ranh giới hoặc diện tích.'
+                            : 'Để xác minh cánh đồng.'
+                        }
+                        required={needsLandDocument(input, field)}
+                        error={errors.attachments}
+                        names={input.attachments}
+                        onChange={(attachments) => {
+                          setInput((current) => ({ ...current, attachments }))
+                          clear(['attachments'])
+                        }}
+                      />
+                    )}
                     <Field label="Ghi chú" htmlFor="ticket-note">
                       <textarea
                         id="ticket-note"
@@ -272,10 +301,10 @@ export default function FieldTicketForm({
           <Panel title="Gửi phiếu">
             <div className="space-y-3 p-5">
               <p className="mb-4 text-sm text-on-surface-variant">{sendNote}</p>
-              <Button type="submit" icon="send" className="w-full">
-                Gửi phiếu
+              <Button type="submit" icon="send" className="w-full" disabled={sending}>
+                {sending ? 'Đang gửi…' : 'Gửi phiếu'}
               </Button>
-              <Button variant="outline" icon="save" className="w-full" onClick={() => save(false)}>
+              <Button variant="outline" icon="save" className="w-full" disabled={sending} onClick={() => save(false)}>
                 Lưu nháp
               </Button>
               <Button variant="secondary" className="w-full" onClick={onCancel}>

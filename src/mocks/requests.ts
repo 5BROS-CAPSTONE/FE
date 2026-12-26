@@ -165,6 +165,7 @@ export function seedRequests(
         polygon: shape('236,58 334,52 345,135 246,140'),
         note: 'Ranh giới cũ thiếu phần bờ kênh',
       },
+      attachments: ['Giay-to-dat.pdf'],
       result: 'Đã cập nhật ranh giới theo file KML khách gửi. Diện tích mới 5.2 ha.',
       resultVersion: 1,
       history: [
@@ -192,6 +193,7 @@ export function seedRequests(
         address: 'Xã Tân Lập, Long Thành',
         areaHa: '3.2',
       },
+      attachments: ['Giay-to-dat.pdf'],
       history: [{ at: time('12-14', '17:05'), actor: otherCustomer, label: 'Khách gửi phiếu', status: 'SUBMITTED' }],
     }),
     fieldTicket({
@@ -392,6 +394,15 @@ export function seedRequests(
           droneId: 'd-t20p-1',
           status: 'COMPLETED',
           landed: { place: 'Lối vào cánh đồng', at: time('12-13', '08:12') },
+          execution: {
+            areaHa: 8,
+            minutes: 62,
+            summary: 'Chụp ảnh toàn bộ vùng yêu cầu, ảnh rõ nét.',
+            stopReason: '',
+            battery: 'Pin sau bay 34%',
+            material: '',
+            evidence: 'Bộ ảnh khảo sát Cánh đồng số 3',
+          },
         }),
       ],
       updatedAt: time('12-13', '15:30'),

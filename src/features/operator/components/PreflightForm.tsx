@@ -6,6 +6,7 @@ import Notice from '@/components/ui/Notice'
 import Segmented from '@/components/ui/Segmented'
 import { toInputTime, type CheckInput } from '../flightRules'
 import type { PreflightCheck } from '@/features/requests/types'
+import { useSending } from '@/features/requests/useSending'
 import { readingMinutes, type FlightDrone } from '../preflight'
 
 const measured = 'Tự đo tại ruộng'
@@ -15,7 +16,7 @@ interface PreflightFormProps {
   drone: FlightDrone
   /** Số đo trước còn hiệu lực: điền sẵn để sửa và phải nêu lý do. */
   current: PreflightCheck | null
-  onSave: (input: CheckInput) => string | null
+  onSave: (input: CheckInput) => string | null | Promise<string | null>
   onCancel?: () => void
 }
 
@@ -38,6 +39,7 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
     }
   })
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   const change = (patch: Partial<CheckInput>) => {
     setInput((value) => ({ ...value, ...patch }))
     setError('')
@@ -49,7 +51,10 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
       className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault()
-        setError(onSave(input) ?? '')
+        send(
+          () => onSave(input),
+          (problem) => setError(problem ?? ''),
+        )
       }}
     >
       <p className="text-body-md">Số đo dùng được trong {readingMinutes} phút, quá hạn thì phải đo lại.</p>
@@ -181,8 +186,8 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
         </Notice>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" icon="fact_check">
-          Lưu và đánh giá
+        <Button type="submit" icon="fact_check" disabled={sending}>
+          {sending ? 'Đang gửi…' : 'Lưu và đánh giá'}
         </Button>
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel}>

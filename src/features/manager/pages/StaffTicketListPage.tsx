@@ -30,7 +30,7 @@ const status: Column<StaffItem> = {
   cell: (item) => <TicketBadge status={item.status} step={item.step} />,
 }
 const customer: Column<StaffItem> = { label: 'Khách hàng', cell: (item) => item.customer }
-const holder: Column<StaffItem> = { label: 'Người xử lý', cell: (item) => item.holder }
+const holder: Column<StaffItem> = { label: 'Người xử lý hiện tại', cell: (item) => item.holder }
 const updated: Column<StaffItem> = { label: 'Cập nhật', cell: (item) => formatMoment(item.updatedAt) }
 const action: Column<StaffItem> = {
   label: 'Thao tác',

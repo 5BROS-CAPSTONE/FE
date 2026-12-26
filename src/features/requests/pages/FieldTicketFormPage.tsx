@@ -11,10 +11,22 @@ import TicketNotFound from './TicketNotFound'
 function initialInput(action: string | null, field: FieldRecord | undefined): FieldTicketInput {
   const chosen = (Object.keys(fieldActionLabels) as FieldAction[]).find((value) => value === action) ?? null
   if (chosen === 'EDIT_FIELD' && field)
-    return { title: `Sửa ${field.name}`, action: chosen, fieldId: field.id, proposal: proposalFromField(field) }
+    return {
+      title: `Sửa ${field.name}`,
+      action: chosen,
+      fieldId: field.id,
+      proposal: proposalFromField(field),
+      attachments: [],
+    }
   if (chosen === 'DEACTIVATE_FIELD' && field)
-    return { title: `Ngưng ${field.name}`, action: chosen, fieldId: field.id, proposal: emptyProposal() }
-  return { title: '', action: chosen, fieldId: null, proposal: emptyProposal() }
+    return {
+      title: `Ngưng ${field.name}`,
+      action: chosen,
+      fieldId: field.id,
+      proposal: emptyProposal(),
+      attachments: [],
+    }
+  return { title: '', action: chosen, fieldId: null, proposal: emptyProposal(), attachments: [] }
 }
 
 export default function FieldTicketFormPage() {
@@ -26,7 +38,13 @@ export default function FieldTicketFormPage() {
   if (code && ticket?.status !== 'DRAFT') return <TicketNotFound backTo={requestPaths.fieldTickets} />
   const fields = ownFields(data, customerId).filter((field) => field.active)
   const initial: FieldTicketInput = ticket
-    ? { title: ticket.title, action: ticket.action, fieldId: ticket.fieldId, proposal: ticket.proposal }
+    ? {
+        title: ticket.title,
+        action: ticket.action,
+        fieldId: ticket.fieldId,
+        proposal: ticket.proposal,
+        attachments: ticket.attachments ?? [],
+      }
     : initialInput(
         params.get('hanhDong'),
         fields.find((field) => field.id === params.get('canhDong')),

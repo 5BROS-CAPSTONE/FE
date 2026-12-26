@@ -1,9 +1,10 @@
-import { earliestMissionDate, formatDay } from '@/features/requests/dates'
+import { pastSlotProblem } from '@/features/requests/dates'
 import type { Actor } from '@/features/requests/ticketRules'
 import { closedStatuses, notifyStaff, requireText, RuleError } from '@/features/requests/ticketRules'
 import type { MissionTicket, RequestsData, Shift } from '@/features/requests/types'
-import { experts, managers } from '@/mocks/staff'
-import { isMine, notifyCustomer, record, requireTicket } from './common'
+import { managers } from '@/mocks/staff'
+import { isMine, notifyCustomer, record, requireTicket, resultLevels, resultReason, type ResultLevel } from './common'
+import { canHandOver } from './handOver'
 
 const find = (data: RequestsData, code: string) => requireTicket(data.missionTickets, code)
 
@@ -11,26 +12,34 @@ export const isFlying = (ticket: MissionTicket) => ticket.logs.some((log) => log
 
 export const hasFlown = (ticket: MissionTicket) => ticket.logs.some((log) => log.status === 'COMPLETED')
 
+/** Phiếu từng có chuyến, không còn chuyến nào đang chờ: gửi khách được, kể cả khi phải dừng sớm. */
+export const canSendResult = (ticket: MissionTicket) =>
+  hasFlown(ticket)
+    ? !ticket.logs.some((log) => log.handover?.at === null)
+    : ticket.logs.length > 0 &&
+      ticket.logs.every((log) => (log.status === 'ABORTED' || log.status === 'CANCELLED') && log.handover?.at !== null)
+
 /** Những việc Manager được làm trên phiếu lúc này. Màn hình và luật cùng dùng một nguồn. */
 export function managerMissionActions(ticket: MissionTicket, me: string) {
   const { status } = ticket
   const mine = isMine(ticket, me)
   const cancelPending = ticket.cancelRequest?.status === 'PENDING'
   const free = mine && !cancelPending
+  const heldByManager = ticket.assignee === 'manager' && managers.includes(ticket.handler ?? '')
   const inProgress = free && status === 'IN_PROGRESS'
   return {
     review: status === 'SUBMITTED',
     accept: free && status === 'UNDER_REVIEW',
     reject: free && status === 'UNDER_REVIEW',
     ask: free && (status === 'UNDER_REVIEW' || status === 'IN_PROGRESS'),
-    assign: mine && ['UNDER_REVIEW', 'IN_PROGRESS', 'RE_OPEN'].includes(status),
+    assign: canHandOver(ticket, me),
     plan: inProgress,
     propose: inProgress,
     resolve: inProgress,
     restart: free && status === 'RE_OPEN',
     cancel: free && ['UNDER_REVIEW', 'IN_PROGRESS', 'RE_OPEN'].includes(status),
-    // Phiếu có thể đang nằm ở khách lúc họ xin hủy, nên người phụ trách vẫn duyệt được.
-    decideCancel: cancelPending && (mine || ticket.manager === me),
+    // Phiếu đang ở khách hoặc Expert thì Manager đã tiếp nhận quyết định.
+    decideCancel: cancelPending && (mine || (ticket.manager === me && !heldByManager)),
     comment: !closedStatuses.includes(status),
   }
 }
@@ -87,23 +96,6 @@ export function askMission(data: RequestsData, actor: Actor, code: string, reque
   notifyCustomer(data, ticket, actor.now, 'Manager cần bạn bổ sung thông tin.')
 }
 
-/** Người có thể nhận phiếu: Manager khác hoặc Expert. */
-export const missionRecipients = (me: string) => [
-  ...managers.filter((name) => name !== me).map((name) => ({ name, role: 'Manager' })),
-  ...experts.map((name) => ({ name, role: 'Expert' })),
-]
-
-export function assignMission(data: RequestsData, actor: Actor, code: string, recipient: string, note: string) {
-  const ticket = find(data, code)
-  allow(ticket, actor, 'assign')
-  if (!missionRecipients(actor.name).some((person) => person.name === recipient))
-    throw new RuleError('Vui lòng chọn người nhận')
-  ticket.handler = recipient
-  if (note.trim()) ticket.messages.push({ at: actor.now, actor: actor.name, text: note.trim(), internal: true })
-  record(ticket, actor, `Giao phiếu cho ${recipient}`)
-  notifyStaff(data, ticket, actor, `${actor.name} giao phiếu này cho bạn.`, recipient)
-}
-
 export interface MissionProposal {
   date: string
   shift: Shift | null
@@ -129,9 +121,10 @@ export function proposeMission(data: RequestsData, actor: Actor, code: string, p
     summary: proposal.summary.trim() || terms.summary,
     areaHa: area === currentArea ? (terms.areaHa ?? '') : String(area),
   }
-  const earliest = earliestMissionDate(new Date(actor.now))
-  if (next.date !== terms.date && next.date < earliest) throw new RuleError(`Ngày sớm nhất là ${formatDay(earliest)}`)
-  if (next.date === terms.date && next.shift === terms.shift && next.summary === terms.summary && area === currentArea)
+  const moved = next.date !== terms.date || next.shift !== terms.shift
+  const past = moved && pastSlotProblem(next.date, next.shift, new Date(actor.now))
+  if (past) throw new RuleError(past)
+  if (!moved && next.summary === terms.summary && area === currentArea)
     throw new RuleError('Hãy đổi ít nhất một mục để khách xác nhận')
   const reason = requireText(proposal.reason, 'Vui lòng nhập lý do thay đổi')
   const version = Math.max(ticket.version, ...ticket.changes.map((change) => change.version)) + 1
@@ -153,7 +146,14 @@ export function proposeMission(data: RequestsData, actor: Actor, code: string, p
   notifyCustomer(data, ticket, actor.now, 'Manager đề xuất thay đổi yêu cầu, chờ bạn xác nhận.')
 }
 
-export function resolveMission(data: RequestsData, actor: Actor, code: string, result: string) {
+export function resolveMission(
+  data: RequestsData,
+  actor: Actor,
+  code: string,
+  result: string,
+  level: ResultLevel = resultLevels[0],
+  reason = '',
+) {
   const ticket = find(data, code)
   allow(ticket, actor, 'resolve')
   if (isFlying(ticket)) throw new RuleError('Chờ chuyến đang bay kết thúc trước khi gửi kết quả.')
@@ -161,15 +161,19 @@ export function resolveMission(data: RequestsData, actor: Actor, code: string, r
     throw new RuleError('Còn chuyến bay chưa thực hiện. Hãy chờ bay xong hoặc hủy chuyến đó trước.')
   if (ticket.logs.some((log) => log.handover?.at === null))
     throw new RuleError('Operator chưa giao kết quả chuyến bay. Hãy chờ họ giao rồi mới gửi khách.')
-  if (!hasFlown(ticket)) throw new RuleError('Phiếu chưa có chuyến bay hoàn thành nên chưa có kết quả để gửi.')
+  if (level === resultLevels[0] && !hasFlown(ticket))
+    throw new RuleError('Phiếu chưa có chuyến bay hoàn thành nên không chọn Hoàn tất được.')
+  const why = resultReason(level, reason)
   ticket.results.push({
     at: actor.now,
     actor: actor.name,
     text: requireText(result, 'Vui lòng nhập nội dung kết quả gửi khách'),
+    level,
+    ...(why && { reason: why }),
   })
   ticket.status = 'RESOLVED'
   ticket.assignee = 'customer'
-  record(ticket, actor, 'Xác nhận kết quả và giao khách')
+  record(ticket, actor, `Xác nhận kết quả và giao khách (${level.toLowerCase()})`)
   notifyCustomer(data, ticket, actor.now, 'Phiếu đã có kết quả, chờ bạn xác nhận.')
 }
 

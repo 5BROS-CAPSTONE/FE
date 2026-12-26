@@ -27,6 +27,8 @@ let reply: () => { status: number; body: object }
 const asked: string[] = []
 
 beforeEach(() => {
+  // Dữ liệu mẫu là ngày 25/12 nên giữ nguyên ngày đó, chạy hôm nào cũng ra cùng kết quả.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T03:20:00Z') })
   installMatchMedia(true)
   asked.length = 0
   fields = [field]
@@ -44,6 +46,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 

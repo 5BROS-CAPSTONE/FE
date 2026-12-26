@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import Notice from '@/components/ui/Notice'
+import { useSending } from '@/features/requests/useSending'
 
 interface ActionDialogProps {
   title: string
@@ -17,7 +18,7 @@ interface ActionDialogProps {
   disabled?: boolean
   children?: ReactNode
   /** Trả câu lỗi để giữ hộp thoại, null khi xong. */
-  onConfirm: () => string | null
+  onConfirm: () => string | null | Promise<string | null>
   onClose: () => void
 }
 
@@ -37,6 +38,7 @@ export default function ActionDialog({
   onClose,
 }: ActionDialogProps) {
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   const top = useRef<HTMLDivElement>(null)
   return (
     <Modal
@@ -55,16 +57,17 @@ export default function ActionDialog({
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
-            disabled={disabled}
-            onClick={() => {
-              const problem = onConfirm()
-              if (!problem) return onClose()
-              setError(problem)
-              // Hộp dài có thể đang cuộn ở dưới, đưa câu lỗi trên đầu vào tầm nhìn.
-              top.current?.parentElement?.scrollTo?.({ top: 0 })
-            }}
+            disabled={disabled || sending}
+            onClick={() =>
+              send(onConfirm, (problem) => {
+                if (!problem) return onClose()
+                setError(problem)
+                // Hộp dài có thể đang cuộn ở dưới, đưa câu lỗi trên đầu vào tầm nhìn.
+                top.current?.parentElement?.scrollTo?.({ top: 0 })
+              })
+            }
           >
-            {confirm}
+            {sending ? 'Đang gửi…' : confirm}
           </Button>
         </>
       }

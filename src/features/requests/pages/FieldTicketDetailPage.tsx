@@ -5,6 +5,7 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { formatArea } from '@/features/operations/geometry'
+import DocumentPicker from '../components/DocumentPicker'
 import FieldMap, { type MapShape } from '../components/FieldMap'
 import { ConfirmDialog, Conversation, Facts, ReasonDialog, TicketBadge } from '../components/TicketParts'
 import { TicketStatusCard } from '../components/TicketProgress'
@@ -33,6 +34,7 @@ export default function FieldTicketDetailPage() {
   const { data, customerId, run } = useRequests()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [files, setFiles] = useState<string[]>([])
   const ticket = ownFieldTickets(data, customerId).find((item) => item.code === code)
   if (!ticket) return <TicketNotFound backTo={requestPaths.fieldTickets} />
   if (ticket.status === 'DRAFT') return <Navigate to={requestPaths.editFieldTicket(ticket.code)} replace />
@@ -49,7 +51,10 @@ export default function FieldTicketDetailPage() {
       : []),
   ]
   const step = fieldStep(ticket)
-  const close = () => setDialog(null)
+  const close = () => {
+    setDialog(null)
+    setFiles([])
+  }
   return (
     <>
       <PageHeading
@@ -146,6 +151,7 @@ export default function FieldTicketDetailPage() {
                 />
               )}
               {stopping && <Facts items={[['Lý do ngưng', proposal.reason]]} />}
+              {!stopping && <Facts items={[['Giấy tờ đất', ticket.attachments?.join('\n') || 'Không có']]} />}
               {!stopping && proposal.note && <Facts items={[['Ghi chú của bạn', proposal.note]]} />}
             </div>
           </Panel>
@@ -173,7 +179,7 @@ export default function FieldTicketDetailPage() {
             ['Ngày gửi', ticket.submittedAt && formatMoment(ticket.submittedAt)],
             ['Manager phụ trách', ticket.manager ?? 'Chưa có'],
           ]}
-          history={ticket.history}
+          history={ticket.history.filter((entry) => !entry.internal)}
         />
       </div>
       {dialog === 'supplement' && (
@@ -184,9 +190,22 @@ export default function FieldTicketDetailPage() {
           confirm="Gửi bổ sung"
           onClose={close}
           onConfirm={(text) =>
-            problemOf(run((data, actor) => supplementFieldTicket(data, actor, ticket.code, text), 'Đã gửi bổ sung.'))
+            problemOf(
+              run((data, actor) => supplementFieldTicket(data, actor, ticket.code, text, files), 'Đã gửi bổ sung.'),
+            )
           }
-        />
+        >
+          {!stopping && (
+            <DocumentPicker
+              id="supplement-files"
+              label="Giấy tờ gửi thêm"
+              note="Không bắt buộc."
+              names={files}
+              sent={ticket.attachments}
+              onChange={setFiles}
+            />
+          )}
+        </ReasonDialog>
       )}
       {dialog === 'confirm' && (
         <ConfirmDialog
