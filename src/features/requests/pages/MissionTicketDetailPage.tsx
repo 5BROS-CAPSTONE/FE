@@ -11,24 +11,26 @@ import DocumentPicker from '../components/DocumentPicker'
 import MissionTermsFacts from '../components/MissionTermsFacts'
 import ResultText from '../components/ResultText'
 import SharedFlights from '../components/SharedFlights'
+import TicketFiles from '../components/TicketFiles'
 import { ConfirmDialog, Conversation, Facts, ReasonDialog, TicketBadge } from '../components/TicketParts'
 import { TicketStatusCard } from '../components/TicketProgress'
 import TicketSidePanel from '../components/TicketSidePanel'
 import { formatMoment } from '../dates'
 import { changeStatusLabels } from '../labels'
-import {
-  cancelMissionTicket,
-  closeMissionTicket,
-  commentMissionTicket,
-  missionActions,
-  reopenMissionTicket,
-  requestMissionCancel,
-  supplementMissionTicket,
-} from '../missionTicketRules'
+import { mergeFiles } from '../documentRules'
+import { missionActions } from '../missionTicketRules'
 import { missionStep } from '../nextStep'
 import { requestPaths } from '../paths'
 import { useRequests } from '../requestsContext'
-import { ownFields, ownMissionTickets, problemOf } from '../ticketRules'
+import {
+  cancelMission,
+  closeMission,
+  commentMission,
+  reopenMission,
+  requestCancel,
+  supplementMission,
+} from '../ticketCommands'
+import { ownFields, ownMissionTickets } from '../ticketRules'
 import type { MissionTicket } from '../types'
 import { useSending } from '../useSending'
 import TicketNotFound from './TicketNotFound'
@@ -44,12 +46,13 @@ export default function MissionTicketDetailPage() {
 }
 
 function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
-  const { data, customerId, run } = useRequests()
+  const { data, customerId, act } = useRequests()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [supplement, setSupplement] = useState('')
   const [supplementError, setSupplementError] = useState('')
   const [files, setFiles] = useState<string[]>([])
+  const [picked, setPicked] = useState<File[]>([])
   const { sending, send } = useSending()
   const fields = ownFields(data, customerId)
   const actions = missionActions(ticket)
@@ -74,13 +77,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
                 onSubmit={(event) => {
                   event.preventDefault()
                   send(
-                    () =>
-                      problemOf(
-                        run(
-                          (data, actor) => supplementMissionTicket(data, actor, ticket.code, supplement, files),
-                          'Đã gửi bổ sung thông tin.',
-                        ),
-                      ),
+                    () => act(supplementMission(ticket.code, supplement, files, picked), 'Đã gửi bổ sung thông tin.'),
                     (problem) => {
                       setSupplementError(problem ?? '')
                       if (!problem) setFiles([])
@@ -105,6 +102,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
                     names={files}
                     sent={ticket.attachments}
                     onChange={setFiles}
+                    onFiles={(added) => setPicked((current) => mergeFiles(current, added))}
                   />
                 </div>
                 <Button type="submit" icon="send" className="mt-3" disabled={sending}>
@@ -169,7 +167,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
           <Panel title="Nội dung yêu cầu" aside={ticket.version > 1 ? `Phiên bản ${ticket.version}` : undefined}>
             <div className="space-y-5 p-5">
               <MissionTermsFacts terms={ticket.terms} fields={fields} />
-              <Facts items={[['Tài liệu đính kèm', ticket.attachments?.join('\n') || 'Không có']]} />
+              <Facts items={[['Tài liệu đính kèm', <TicketFiles key="files" ticket={ticket} />]]} />
             </div>
           </Panel>
           {pastChanges.length > 0 && (
@@ -205,15 +203,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
                   messages={ticket.messages.filter((message) => !message.internal)}
                   readOnlyNote="Bạn nhắn được khi phiếu đang chờ bạn bổ sung, xác nhận thay đổi hoặc xác nhận kết quả."
                   onSend={
-                    actions.comment
-                      ? (text) =>
-                          problemOf(
-                            run(
-                              (data, actor) => commentMissionTicket(data, actor, ticket.code, text),
-                              'Đã gửi trao đổi.',
-                            ),
-                          )
-                      : undefined
+                    actions.comment ? (text) => act(commentMission(ticket.code, text), 'Đã gửi trao đổi.') : undefined
                   }
                 />
               </div>
@@ -249,9 +239,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
           confirm="Hủy phiếu"
           danger
           onClose={close}
-          onConfirm={(text) =>
-            problemOf(run((data, actor) => cancelMissionTicket(data, actor, ticket.code, text), 'Đã hủy phiếu.'))
-          }
+          onConfirm={(text) => act(cancelMission(ticket.code, text), 'Đã hủy phiếu.')}
         />
       )}
       {dialog === 'requestCancel' && (
@@ -262,9 +250,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
           confirm="Gửi yêu cầu hủy"
           danger
           onClose={close}
-          onConfirm={(text) =>
-            problemOf(run((data, actor) => requestMissionCancel(data, actor, ticket.code, text), 'Đã gửi yêu cầu hủy.'))
-          }
+          onConfirm={(text) => act(requestCancel(ticket.code, text), 'Đã gửi yêu cầu hủy.')}
         />
       )}
       {dialog === 'close' && (
@@ -273,9 +259,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
           description="Phiếu đã đóng không mở lại được. Nếu kết quả chưa đúng, hãy chọn Yêu cầu xử lý lại."
           confirm="Đồng ý và đóng phiếu"
           onClose={close}
-          onConfirm={() =>
-            problemOf(run((data, actor) => closeMissionTicket(data, actor, ticket.code), 'Đã đóng phiếu.'))
-          }
+          onConfirm={() => act(closeMission(ticket.code), 'Đã đóng phiếu.')}
         />
       )}
       {dialog === 'reopen' && (
@@ -285,11 +269,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
           label="Lý do yêu cầu xử lý lại"
           confirm="Gửi yêu cầu"
           onClose={close}
-          onConfirm={(text) =>
-            problemOf(
-              run((data, actor) => reopenMissionTicket(data, actor, ticket.code, text), 'Đã gửi yêu cầu xử lý lại.'),
-            )
-          }
+          onConfirm={(text) => act(reopenMission(ticket.code, text), 'Đã gửi yêu cầu xử lý lại.')}
         />
       )}
     </>

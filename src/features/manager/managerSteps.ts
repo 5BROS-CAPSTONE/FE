@@ -1,7 +1,7 @@
 import type { NextStep } from '@/features/requests/nextStep'
 import { closedStatuses } from '@/features/requests/ticketRules'
 import type { FieldTicket, MissionTicket } from '@/features/requests/types'
-import { isMine } from './common'
+import { canReview, isMine } from './common'
 import { managerFieldActions } from './fieldRules'
 import { isFlying, managerMissionActions } from './missionRules'
 import { staffPaths } from './paths'
@@ -19,7 +19,7 @@ const idle = (title: string, detail: string, to: string): NextStep => ({ needsYo
 function sharedStep(ticket: MissionTicket | FieldTicket, me: string, to: string): NextStep | null {
   if (closedStatuses.includes(ticket.status))
     return idle('Phiếu đã kết thúc', ticket.status === 'CLOSED' ? 'Khách đã đồng ý kết quả.' : '', to)
-  if (ticket.status === 'SUBMITTED')
+  if (canReview(ticket, me))
     return {
       needsYou: true,
       title: 'Phiếu mới, chưa có người xem',
@@ -60,8 +60,16 @@ export function managerMissionStep(ticket: MissionTicket, me: string): NextStep 
     return {
       needsYou: true,
       title: 'Khách yêu cầu xử lý lại',
-      detail: ticket.messages.findLast((message) => !message.internal)?.text ?? '',
+      detail: ticket.messages.findLast((message) => !message.internal)?.text ?? 'Mở phiếu để xem lý do.',
       cta: 'Xử lý lại',
+      to,
+    }
+  if (ticket.remote)
+    return {
+      needsYou: true,
+      title: 'Phiếu đang chờ bạn xử lý',
+      detail: 'Phần lập lịch bay chưa nối với máy chủ. Bạn vẫn giao phiếu, đề xuất thay đổi và gửi kết quả được.',
+      cta: 'Xử lý',
       to,
     }
   const logPath = (number: number) => staffPaths.log(ticket.code, number)
@@ -149,7 +157,7 @@ export function managerFieldStep(ticket: FieldTicket, me: string): NextStep {
     return {
       needsYou: true,
       title: 'Khách yêu cầu xử lý lại',
-      detail: ticket.reopenReason,
+      detail: ticket.reopenReason || 'Mở phiếu để xem lý do.',
       cta: 'Xử lý lại',
       to,
     }

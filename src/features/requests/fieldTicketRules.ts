@@ -44,7 +44,7 @@ export function proposedArea(proposal: FieldProposal) {
 }
 
 export type FieldTicketErrors = Partial<
-  Record<'title' | 'action' | 'field' | 'name' | 'area' | 'reason' | 'attachments', string>
+  Record<'title' | 'action' | 'field' | 'name' | 'address' | 'area' | 'reason' | 'attachments', string>
 >
 
 /** Cần giấy tờ đất khi thêm cánh đồng, hoặc khi sửa mà đổi ranh giới hay diện tích. Cùng luật với BE. */

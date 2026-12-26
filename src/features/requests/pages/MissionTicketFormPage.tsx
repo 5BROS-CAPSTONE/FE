@@ -12,18 +12,14 @@ import DocumentPicker from '../components/DocumentPicker'
 import MissionTermsFacts from '../components/MissionTermsFacts'
 import { Facts } from '../components/TicketParts'
 import { vnDate } from '../dates'
+import { mergeFiles } from '../documentRules'
 import { missionTypeLabels, shiftLabels } from '../labels'
-import {
-  cleanTerms,
-  emptyTerms,
-  missionErrors,
-  saveMissionDraft,
-  submitMissionTicket,
-  type MissionErrors,
-} from '../missionTicketRules'
+import { cleanTerms, emptyTerms, missionErrors, type MissionErrors } from '../missionTicketRules'
+import { amountKeys, extraLabels, missionTypeName } from '../missionTypes'
 import { requestPaths } from '../paths'
 import { useRequests } from '../requestsContext'
 import { termRows } from '../termRows'
+import { saveMission } from '../ticketCommands'
 import { ownFields, ownMissionTickets } from '../ticketRules'
 import type { FieldRecord, MissionInput, MissionTerms, MissionTicket, MissionType, Shift } from '../types'
 import { useSending } from '../useSending'
@@ -70,8 +66,10 @@ interface MissionTicketFormProps {
 }
 
 function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormProps) {
-  const { run } = useRequests()
+  const { act, data } = useRequests()
   const navigate = useNavigate()
+  const [files, setFiles] = useState<File[]>([])
+  const [requestId] = useState(() => crypto.randomUUID())
   const [input, setInput] = useState<MissionInput>({
     title: ticket?.title ?? '',
     terms: ticket?.terms ?? { ...emptyTerms(), fieldId: presetField },
@@ -84,8 +82,8 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
   const { terms } = input
   const left = Object.keys(missionErrors(input, true)).length
 
-  const titleFor = ({ type, fieldId }: MissionTerms) =>
-    [type && missionTypeLabels[type], fields.find((field) => field.id === fieldId)?.name].filter(Boolean).join(' ')
+  const titleFor = (next: MissionTerms) =>
+    [missionTypeName(next), fields.find((field) => field.id === next.fieldId)?.name].filter(Boolean).join(' ')
   /** Chỉ gỡ báo lỗi của ô vừa sửa, các ô còn thiếu vẫn giữ báo đỏ. */
   const clear = (keys: string[]) => {
     setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key))))
@@ -113,26 +111,21 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
   const saveDraft = () => {
     if (!check(false)) return
     send(
-      () => {
-        const result = run((data, actor) => saveMissionDraft(data, actor, ticket?.code ?? null, input), 'Đã lưu nháp.')
-        if (!result.ok) return result.error
-        navigate(requestPaths.editMissionTicket(result.value), { replace: true })
-        return null
-      },
+      () =>
+        act(saveMission(ticket?.code ?? null, input, false, { files, requestId }), 'Đã lưu nháp.', (code) =>
+          navigate(requestPaths.editMissionTicket(code), { replace: true }),
+        ),
       (failure) => setProblem(failure ?? ''),
     )
   }
   const submit = () => {
     send(
-      () => {
-        const result = run(
-          (data, actor) => submitMissionTicket(data, actor, ticket?.code ?? null, input),
+      () =>
+        act(
+          saveMission(ticket?.code ?? null, input, true, { files, requestId }),
           'Đã gửi phiếu cho Mission Manager.',
-        )
-        if (!result.ok) return result.error
-        navigate(requestPaths.missionTicket(result.value))
-        return null
-      },
+          (code) => navigate(requestPaths.missionTicket(code)),
+        ),
       (failure) => {
         if (!failure) return
         setReviewing(false)
@@ -214,13 +207,37 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
           <Panel title="1. Bạn cần làm gì, ở đâu?">
             <div className="space-y-5 p-5">
               <Field label="Loại nhiệm vụ" htmlFor="mission-type" required error={errors.type}>
-                <ChoiceCards
-                  name="mission-type"
-                  label="Loại nhiệm vụ"
-                  options={typeOptions}
-                  value={terms.type}
-                  onChange={(type) => set({ type })}
-                />
+                {data.missionTypes ? (
+                  <ChoiceCards
+                    name="mission-type"
+                    label="Loại nhiệm vụ"
+                    options={data.missionTypes.map((type) => ({
+                      value: type.id,
+                      label: type.name,
+                      hint: type.description,
+                      icon: typeOptions.find((option) => option.value === type.kind)?.icon ?? 'flight',
+                    }))}
+                    value={terms.typeId ?? null}
+                    onChange={(id) => {
+                      const chosen = data.missionTypes?.find((type) => type.id === id)
+                      if (chosen)
+                        set({
+                          type: chosen.kind,
+                          typeId: chosen.id,
+                          typeName: chosen.name,
+                          extraKeys: chosen.extraKeys,
+                        })
+                    }}
+                  />
+                ) : (
+                  <ChoiceCards
+                    name="mission-type"
+                    label="Loại nhiệm vụ"
+                    options={typeOptions}
+                    value={terms.type}
+                    onChange={(type) => set({ type })}
+                  />
+                )}
               </Field>
               <div>
                 <Field
@@ -286,6 +303,21 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
                   {terms.type === 'SPRAY' && amount('sprayVolumeL', 'Lượng dung dịch', 'lít')}
                   {terms.type === 'FERTILIZE' && amount('fertilizerMassKg', 'Khối lượng phân', 'kg')}
                   {terms.type === 'SURVEY' && text('output', 'Kết quả mong muốn')}
+                  {terms.extraKeys?.map((key) => (
+                    <Field key={key} label={extraLabels[key]} htmlFor={`mission-${key}`} required error={errors[key]}>
+                      <input
+                        id={`mission-${key}`}
+                        className={inputClass(errors[key])}
+                        inputMode={amountKeys.includes(key) ? 'decimal' : undefined}
+                        maxLength={300}
+                        value={terms.extras?.[key] ?? ''}
+                        onChange={(event) => {
+                          set({ extras: { ...terms.extras, [key]: event.target.value } })
+                          clear([key])
+                        }}
+                      />
+                    </Field>
+                  ))}
                 </div>
               ) : (
                 <p className="text-sm text-on-surface-variant">Chọn loại nhiệm vụ ở trên để điền phần này.</p>
@@ -311,6 +343,7 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
                 note="Không bắt buộc."
                 names={input.attachments ?? []}
                 onChange={(attachments) => setInput((current) => ({ ...current, attachments }))}
+                onFiles={(added) => setFiles((current) => mergeFiles(current, added))}
               />
               <Field
                 label="Tên phiếu"

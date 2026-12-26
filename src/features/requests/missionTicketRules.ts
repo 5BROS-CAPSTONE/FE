@@ -2,7 +2,8 @@ import { formatDay, pastSlotProblem } from './dates'
 import { addDocuments } from './documentRules'
 import { nextCode, notifyStaff, ownFields, requireOwn, requireStatus, requireText, RuleError } from './ticketRules'
 import type { Actor } from './ticketRules'
-import type { MissionInput, MissionTerms, MissionTicket, RequestsData, TicketStatus } from './types'
+import { amountKeys, extraLabels } from './missionTypes'
+import type { ExtraKey, MissionInput, MissionTerms, MissionTicket, RequestsData, TicketStatus } from './types'
 
 export const emptyTerms = (): MissionTerms => ({
   type: null,
@@ -17,7 +18,7 @@ export const emptyTerms = (): MissionTerms => ({
   summary: '',
 })
 
-export type MissionErrors = Partial<Record<'title' | keyof MissionTerms, string>>
+export type MissionErrors = Partial<Record<'title' | keyof MissionTerms | ExtraKey, string>>
 
 const positive = (value: string) => Number(value.replace(',', '.')) > 0
 
@@ -40,6 +41,13 @@ export function missionErrors({ title, terms }: MissionInput, submit: boolean, n
   if (terms.type === 'FERTILIZE' && !positive(terms.fertilizerMassKg))
     errors.fertilizerMassKg = 'Khối lượng phân phải lớn hơn 0 kg'
   if (terms.type === 'SURVEY' && !terms.output.trim()) errors.output = 'Vui lòng nhập Kết quả mong muốn'
+  for (const key of terms.extraKeys ?? []) {
+    const value = terms.extras?.[key] ?? ''
+    if (amountKeys.includes(key) ? !positive(value) : !value.trim())
+      errors[key] = amountKeys.includes(key)
+        ? `${extraLabels[key]} phải lớn hơn 0`
+        : `Vui lòng nhập ${extraLabels[key]}`
+  }
   if (!terms.summary.trim()) errors.summary = 'Vui lòng nhập Nội dung yêu cầu'
   return errors
 }

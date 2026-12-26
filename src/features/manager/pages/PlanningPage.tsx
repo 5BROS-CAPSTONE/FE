@@ -21,7 +21,7 @@ const dayTitle = (date: string, today: string) =>
 
 /** Lịch bay theo ngày, phía trên là các phiếu còn thiếu lịch. */
 export default function PlanningPage() {
-  const { data, userName } = useRequests()
+  const { data, userName, remote } = useRequests()
   const drones = useDroneResources()
   const [params, setParams] = useSearchParams()
   const now = new Date()
@@ -53,6 +53,16 @@ export default function PlanningPage() {
               <ActionCard key={item.code} item={item} />
             ))}
           </div>
+        ) : remote ? (
+          <Panel title="Chưa lập kế hoạch được">
+            <p className="p-5 text-sm text-on-surface-variant">
+              Phần lập kế hoạch bay chưa nối với máy chủ. Phiếu đã tiếp nhận vẫn nằm ở{' '}
+              <Link to={staffPaths.missionTickets} className="font-semibold text-primary underline">
+                phiếu nhiệm vụ
+              </Link>
+              .
+            </p>
+          </Panel>
         ) : (
           <Panel title="Không còn phiếu nào thiếu lịch">
             <p className="p-5 text-sm text-on-surface-variant">

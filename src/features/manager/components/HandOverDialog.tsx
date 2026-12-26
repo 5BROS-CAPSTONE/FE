@@ -5,7 +5,7 @@ import ActionDialog from './ActionDialog'
 
 interface HandOverDialogProps {
   people: { name: string; role: string }[]
-  onConfirm: (recipient: string, note: string) => string | null
+  onConfirm: (recipient: string, note: string) => string | null | Promise<string | null>
   onClose: () => void
 }
 

@@ -13,18 +13,14 @@ import Segmented from '@/components/ui/Segmented'
 import { ConfirmDialog, Conversation } from '../components/TicketParts'
 import { formatMoment, vnDate } from '../dates'
 import { changeStatusLabels, shiftLabels } from '../labels'
-import {
-  approveChange,
-  commentMissionTicket,
-  missionActions,
-  requestChangeRevision,
-  type ChangeRevision,
-} from '../missionTicketRules'
+import { missionActions, type ChangeRevision } from '../missionTicketRules'
 import { requestPaths } from '../paths'
 import { useRequests } from '../requestsContext'
 import { termRows } from '../termRows'
-import { ownFields, ownMissionTickets, problemOf } from '../ticketRules'
+import { approveChange, commentMission, requestRevision } from '../ticketCommands'
+import { ownFields, ownMissionTickets } from '../ticketRules'
 import type { MissionChange, MissionTicket, Shift } from '../types'
+import { useSending } from '../useSending'
 import TicketNotFound from './TicketNotFound'
 
 export default function ChangeConfirmPage() {
@@ -42,7 +38,7 @@ export default function ChangeConfirmPage() {
 }
 
 function ChangeConfirm({ ticket, change }: { ticket: MissionTicket; change: MissionChange }) {
-  const { data, customerId, run } = useRequests()
+  const { data, customerId, act } = useRequests()
   const fields = ownFields(data, customerId)
   const [dialog, setDialog] = useState<'approve' | 'revise' | null>(null)
   // Đã phản hồi thì so với nội dung lúc phản hồi, vì phiếu có thể đã sang bản khác.
@@ -152,15 +148,10 @@ function ChangeConfirm({ ticket, change }: { ticket: MissionTicket; change: Miss
         <Panel title="Trao đổi trên phiếu" aside="Gửi trao đổi không tính là đồng ý thay đổi">
           <div className="p-4">
             <Conversation
-              messages={ticket.messages}
+              messages={ticket.messages.filter((message) => !message.internal)}
               readOnlyNote="Phiếu đang ở phía Manager nên bạn chỉ xem lại trao đổi."
               onSend={
-                actions.comment
-                  ? (text) =>
-                      problemOf(
-                        run((data, actor) => commentMissionTicket(data, actor, ticket.code, text), 'Đã gửi trao đổi.'),
-                      )
-                  : undefined
+                actions.comment ? (text) => act(commentMission(ticket.code, text), 'Đã gửi trao đổi.') : undefined
               }
             />
           </div>
@@ -182,23 +173,14 @@ function ChangeConfirm({ ticket, change }: { ticket: MissionTicket; change: Miss
           description="Nội dung mới có hiệu lực ngay và phiếu được giao lại cho Manager."
           confirm="Đồng ý thay đổi"
           onClose={() => setDialog(null)}
-          onConfirm={() =>
-            problemOf(
-              run((data, actor) => approveChange(data, actor, ticket.code, change.version), 'Đã đồng ý thay đổi.'),
-            )
-          }
+          onConfirm={() => act(approveChange(ticket.code, change.version), 'Đã đồng ý thay đổi.')}
         />
       )}
       {dialog === 'revise' && (
         <RevisionDialog
           onClose={() => setDialog(null)}
           onConfirm={(revision) =>
-            problemOf(
-              run(
-                (data, actor) => requestChangeRevision(data, actor, ticket.code, change.version, revision),
-                'Đã gửi yêu cầu điều chỉnh.',
-              ),
-            )
+            act(requestRevision(ticket.code, change.version, revision), 'Đã gửi yêu cầu điều chỉnh.')
           }
         />
       )}
@@ -211,10 +193,11 @@ function RevisionDialog({
   onConfirm,
 }: {
   onClose: () => void
-  onConfirm: (revision: ChangeRevision) => string | null
+  onConfirm: (revision: ChangeRevision) => string | null | Promise<string | null>
 }) {
   const [revision, setRevision] = useState<ChangeRevision>({ date: '', shift: null, content: '', reason: '' })
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   const set = (patch: Partial<ChangeRevision>) => {
     setRevision((current) => ({ ...current, ...patch }))
     setError('')
@@ -231,13 +214,15 @@ function RevisionDialog({
             Quay lại
           </Button>
           <Button
-            onClick={() => {
-              const problem = onConfirm(revision)
-              if (problem) setError(problem)
-              else onClose()
-            }}
+            disabled={sending}
+            onClick={() =>
+              send(
+                () => onConfirm(revision),
+                (problem) => (problem ? setError(problem) : onClose()),
+              )
+            }
           >
-            Gửi yêu cầu
+            {sending ? 'Đang gửi…' : 'Gửi yêu cầu'}
           </Button>
         </>
       }

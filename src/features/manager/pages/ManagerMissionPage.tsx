@@ -21,11 +21,11 @@ import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatDay, formatMoment } from '@/features/requests/dates'
 import { shiftLabels } from '@/features/requests/labels'
+import TicketFiles from '@/features/requests/components/TicketFiles'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
-import { problemOf } from '@/features/requests/ticketRules'
-import type { MissionTicket, RequestsData } from '@/features/requests/types'
-import type { Actor } from '@/features/requests/ticketRules'
+import type { MissionTicket } from '@/features/requests/types'
+import { useSending } from '@/features/requests/useSending'
 import { customerContact, staffMissionTickets } from '../common'
 import HandOverDialog from '../components/HandOverDialog'
 import HandedOverNotice from '../components/HandedOverNotice'
@@ -35,25 +35,24 @@ import PostFlightReview from '../components/PostFlightReview'
 import ProposeDialog from '../components/ProposeDialog'
 import RecallDialog from '../components/RecallDialog'
 import ResolveDialog from '../components/ResolveDialog'
-import { handOver, recall, recipients } from '../handOver'
+import { recipients } from '../handOver'
 import { managerMissionStep } from '../managerSteps'
 import { flownLogs } from '../reports'
 import {
   acceptMission,
   askMission,
-  canSendResult,
   cancelMission,
   commentMission,
-  decideMissionCancel,
-  hasFlown,
-  isFlying,
-  managerMissionActions,
+  decideCancel,
+  handOver,
   proposeMission,
+  recall,
   rejectMission,
   resolveMission,
   restartMission,
   reviewMission,
-} from '../missionRules'
+} from '../managerCommands'
+import { canSendResult, hasFlown, isFlying, managerMissionActions } from '../missionRules'
 import { staffPaths } from '../paths'
 import { missionArea, returnedLog, slotText } from '../planning'
 import { useDroneResources } from '../useDroneResources'
@@ -83,7 +82,7 @@ export default function ManagerMissionPage() {
 }
 
 function MissionDetail({ ticket }: { ticket: MissionTicket }) {
-  const { data, userName, run } = useRequests()
+  const { data, userName, remote, act } = useRequests()
   const navigate = useNavigate()
   const drones = useDroneResources()
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -92,9 +91,15 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
   const step = managerMissionStep(ticket, userName)
   const field = data.fields.find((item) => item.id === ticket.terms.fieldId)
   const close = () => setDialog(null)
-  /** Chạy một thao tác trên phiếu này; trả câu lỗi hoặc null. */
-  const act = (action: (data: RequestsData, actor: Actor, code: string) => void, success: string) =>
-    problemOf(run((draft, actor) => action(draft, actor, ticket.code), success))
+  const { code } = ticket
+  const [problem, setProblem] = useState('')
+  const { sending, send } = useSending()
+  /** Thao tác bấm thẳng, không qua hộp thoại nên câu lỗi hiện ngay dưới thẻ trạng thái. */
+  const start = (command: ReturnType<typeof reviewMission>, success: string) =>
+    send(
+      () => act(command, success),
+      (failure) => setProblem(failure ?? ''),
+    )
   // Câu trả lời của khách nằm trong trao đổi, ngay lúc phiếu ghi nhận khách đã bổ sung.
   const suppliedAt = ticket.history.findLast((entry) => entry.label === 'Khách gửi bổ sung thông tin')?.at
   const supplied = ticket.messages.find((message) => message.at === suppliedAt)
@@ -134,7 +139,11 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
                 )}
               </>
             ) : actions.review ? (
-              <Button icon="visibility" onClick={() => act(reviewMission, 'Đã nhận xem xét phiếu.')}>
+              <Button
+                icon="visibility"
+                disabled={sending}
+                onClick={() => start(reviewMission(code), 'Đã nhận xem xét phiếu.')}
+              >
                 Mở xem xét
               </Button>
             ) : actions.accept ? (
@@ -150,7 +159,11 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
                 </Button>
               </div>
             ) : actions.restart ? (
-              <Button icon="restart_alt" onClick={() => act(restartMission, 'Đã bắt đầu xử lý lại.')}>
+              <Button
+                icon="restart_alt"
+                disabled={sending}
+                onClick={() => start(restartMission(code), 'Đã bắt đầu xử lý lại.')}
+              >
                 Bắt đầu xử lý lại
               </Button>
             ) : actions.resolve ? (
@@ -172,6 +185,11 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
               </div>
             ) : null}
           </TicketStatusCard>
+          {problem && (
+            <Notice tone="error" alert className="">
+              {problem}
+            </Notice>
+          )}
           <HandedOverNotice ticket={ticket} me={userName} onRecall={() => setDialog('recall')} />
           {(ticket.status === 'REJECTED' || ticket.status === 'CANCELLED') && ticket.cancelReason && (
             <Notice className="" title={ticket.status === 'REJECTED' ? 'Lý do từ chối' : 'Lý do hủy'}>
@@ -213,7 +231,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
                     <Facts
                       items={[
                         ['Phiên bản yêu cầu', ticket.version],
-                        ['Tài liệu đính kèm', ticket.attachments?.join('\n') || 'Không có'],
+                        ['Tài liệu đính kèm', <TicketFiles key="files" ticket={ticket} />],
                       ]}
                     />
                     {field && (
@@ -348,10 +366,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
                     onSend={
                       actions.comment
                         ? (text, internal) =>
-                            act(
-                              (draft, actor, code) => commentMission(draft, actor, code, text, internal),
-                              internal ? 'Đã lưu ghi chú nội bộ.' : 'Đã gửi.',
-                            )
+                            act(commentMission(code, text, internal), internal ? 'Đã lưu ghi chú nội bộ.' : 'Đã gửi.')
                         : undefined
                     }
                   />
@@ -399,14 +414,19 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
       {dialog === 'accept' && (
         <ConfirmDialog
           title={`Tiếp nhận phiếu ${ticket.code}?`}
-          description="Bạn sẽ là Manager phụ trách và chuyển sang bước lập kế hoạch bay."
+          description={
+            remote
+              ? 'Bạn sẽ là Manager phụ trách phiếu này.'
+              : 'Bạn sẽ là Manager phụ trách và chuyển sang bước lập kế hoạch bay.'
+          }
           confirm="Tiếp nhận"
           onClose={close}
-          onConfirm={() => {
-            const problem = act(acceptMission, 'Đã tiếp nhận phiếu.')
-            if (!problem) navigate(staffPaths.plan(ticket.code))
-            return problem
-          }}
+          onConfirm={() =>
+            act(acceptMission(code), 'Đã tiếp nhận phiếu.', () => {
+              // Lập kế hoạch bay chưa nối với máy chủ nên ở lại trang phiếu.
+              if (!remote) navigate(staffPaths.plan(code))
+            })
+          }
         />
       )}
       {dialog === 'reject' && (
@@ -418,9 +438,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
           confirm="Từ chối phiếu"
           danger
           onClose={close}
-          onConfirm={(text) =>
-            act((draft, actor, code) => rejectMission(draft, actor, code, text), 'Đã từ chối phiếu.')
-          }
+          onConfirm={(text) => act(rejectMission(code, text), 'Đã từ chối phiếu.')}
         />
       )}
       {dialog === 'ask' && (
@@ -430,28 +448,21 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
           label="Thông tin cần bổ sung"
           confirm="Gửi yêu cầu"
           onClose={close}
-          onConfirm={(text) => act((draft, actor, code) => askMission(draft, actor, code, text), 'Đã gửi yêu cầu.')}
+          onConfirm={(text) => act(askMission(code, text), 'Đã gửi yêu cầu.')}
         />
       )}
       {dialog === 'assign' && (
         <HandOverDialog
-          people={recipients(userName)}
+          people={recipients(userName, data.staff)}
           onClose={close}
-          onConfirm={(recipient, note) =>
-            act(
-              (draft, actor, code) => handOver(draft, actor, code, recipient, note),
-              `Đã giao phiếu cho ${recipient}.`,
-            )
-          }
+          onConfirm={(recipient, note) => act(handOver(code, recipient, note), `Đã giao phiếu cho ${recipient}.`)}
         />
       )}
       {dialog === 'recall' && (
         <RecallDialog
           ticket={ticket}
           onClose={close}
-          onConfirm={(reason) =>
-            act((draft, actor, code) => recall(draft, actor, code, reason), 'Bạn đã thu hồi phiếu về xử lý.')
-          }
+          onConfirm={(reason) => act(recall(code, reason), 'Bạn đã thu hồi phiếu về xử lý.')}
         />
       )}
       {(dialog === 'proposeTime' || dialog === 'proposeScope') && (
@@ -460,9 +471,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
           ticket={ticket}
           area={missionArea(data, ticket)}
           onClose={close}
-          onConfirm={(proposal) =>
-            act((draft, actor, code) => proposeMission(draft, actor, code, proposal), 'Đã gửi đề xuất cho khách.')
-          }
+          onConfirm={(proposal) => act(proposeMission(code, proposal), 'Đã gửi đề xuất cho khách.')}
         />
       )}
       {dialog === 'resolve' && (
@@ -470,9 +479,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
           description="Khách xem kết quả rồi đóng phiếu, hoặc yêu cầu xử lý lại."
           initialLevel={hasFlown(ticket) ? 'Hoàn tất' : flownLogs(ticket).length ? 'Hoàn tất một phần' : 'Dừng xử lý'}
           onClose={close}
-          onConfirm={(text, level, reason) =>
-            act((draft, actor, code) => resolveMission(draft, actor, code, text, level, reason), 'Đã gửi kết quả.')
-          }
+          onConfirm={(text, level, reason) => act(resolveMission(code, text, level, reason), 'Đã gửi kết quả.')}
         />
       )}
       {dialog === 'cancel' && (
@@ -484,7 +491,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
           confirm="Hủy phiếu"
           danger
           onClose={close}
-          onConfirm={(text) => act((draft, actor, code) => cancelMission(draft, actor, code, text), 'Đã hủy phiếu.')}
+          onConfirm={(text) => act(cancelMission(code, text), 'Đã hủy phiếu.')}
         />
       )}
       {dialog === 'approveCancel' && (
@@ -493,9 +500,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
           description="Phiếu và các chuyến chưa bay sẽ bị hủy, không mở lại được."
           confirm="Duyệt hủy"
           onClose={close}
-          onConfirm={() =>
-            act((draft, actor, code) => decideMissionCancel(draft, actor, code, true, ''), 'Đã duyệt hủy phiếu.')
-          }
+          onConfirm={() => act(decideCancel(code, true, ''), 'Đã duyệt hủy phiếu.')}
         />
       )}
       {dialog === 'declineCancel' && (
@@ -505,9 +510,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
           label="Lý do không duyệt"
           confirm="Gửi phản hồi"
           onClose={close}
-          onConfirm={(text) =>
-            act((draft, actor, code) => decideMissionCancel(draft, actor, code, false, text), 'Đã gửi phản hồi.')
-          }
+          onConfirm={(text) => act(decideCancel(code, false, text), 'Đã gửi phản hồi.')}
         />
       )}
     </>

@@ -12,9 +12,12 @@ import type { AppNotification } from '@/features/requests/types'
 import { staffWeatherPath, weatherNote } from '@/features/weather/paths'
 import { useFleet } from '@/store/fleetContext'
 
+const remoteNote =
+  'Phiếu, cánh đồng, đội drone và pin lấy từ máy chủ. Lịch bay chưa nối; chính sách an toàn, rà soát DSS vẫn là dữ liệu mẫu.'
+
 export default function StaffWorkspaceLayout() {
   const { session } = useAuth()
-  const { data, userName, toast } = useRequests()
+  const { data, userName, toast, remote } = useRequests()
   const fleet = useFleet()
   const { pathname } = useLocation()
   const roles = session?.user.roles ?? []
@@ -46,7 +49,9 @@ export default function StaffWorkspaceLayout() {
         session?.mode === 'api' && pathname === staffWeatherPath
           ? weatherNote
           : session?.mode === 'api'
-            ? 'Đội drone và pin lấy từ máy chủ. Phiếu, lịch bay và chính sách an toàn vẫn dùng dữ liệu mẫu.'
+            ? remote
+              ? remoteNote
+              : 'Đội drone và pin lấy từ máy chủ. Phiếu, lịch bay và chính sách an toàn vẫn dùng dữ liệu mẫu.'
             : 'Phiếu, lịch bay, đội drone và chính sách an toàn là dữ liệu mẫu, chỉ lưu trên trình duyệt này.'
       }
     />

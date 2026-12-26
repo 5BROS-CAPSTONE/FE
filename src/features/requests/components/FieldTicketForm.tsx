@@ -18,7 +18,9 @@ import {
   titleMax,
   type FieldTicketErrors,
 } from '../fieldTicketRules'
+import { mergeFiles } from '../documentRules'
 import { fieldActionLabels } from '../labels'
+import { useRequests } from '../requestsContext'
 import type { FieldAction, FieldProposal, FieldRecord, FieldTicket, FieldTicketInput } from '../types'
 import { useSending } from '../useSending'
 
@@ -44,7 +46,7 @@ interface FieldTicketFormProps {
   /** Cánh đồng đang sử dụng của khách sở hữu phiếu. */
   fields: FieldRecord[]
   /** Trả câu lỗi, hoặc null khi đã lưu và chuyển trang. */
-  onSave: (input: FieldTicketInput, submit: boolean) => string | null | Promise<string | null>
+  onSave: (input: FieldTicketInput, submit: boolean, files: File[]) => string | null | Promise<string | null>
   onCancel: () => void
   title: string
   subtitle: string
@@ -65,12 +67,16 @@ export default function FieldTicketForm({
   sendNote,
   owner,
 }: FieldTicketFormProps) {
+  const { remote } = useRequests()
   const [input, setInput] = useState(initial)
+  const [files, setFiles] = useState<File[]>([])
   const [errors, setErrors] = useState<FieldTicketErrors>({})
   const [problem, setProblem] = useState('')
   const { sending, send } = useSending()
   const { action, proposal } = input
   const field = fields.find((item) => item.id === input.fieldId)
+  // Máy chủ giữ nguyên hành động và cánh đồng của phiếu từ lần lưu đầu tiên.
+  const locked = remote && !!ticket?.action
 
   /** Chỉ gỡ báo lỗi của ô vừa sửa, các ô còn thiếu vẫn giữ báo đỏ. */
   const clear = (keys: (keyof FieldTicketErrors)[]) => {
@@ -81,7 +87,7 @@ export default function FieldTicketForm({
     setInput((current) => ({ ...current, ...patch }))
     clear(
       'action' in patch || 'fieldId' in patch
-        ? ['title', 'action', 'field', 'name', 'area', 'reason', 'attachments']
+        ? ['title', 'action', 'field', 'name', 'address', 'area', 'reason', 'attachments']
         : ['title'],
     )
   }
@@ -89,6 +95,7 @@ export default function FieldTicketForm({
     setInput((current) => ({ ...current, proposal: { ...current.proposal, ...patch } }))
     clear([
       ...('name' in patch ? (['name'] as const) : []),
+      ...('address' in patch ? (['address'] as const) : []),
       ...('reason' in patch ? (['reason'] as const) : []),
       ...('areaMode' in patch || 'polygon' in patch || 'areaHa' in patch ? (['area', 'attachments'] as const) : []),
     ])
@@ -102,6 +109,8 @@ export default function FieldTicketForm({
 
   const save = (submit: boolean) => {
     const found = fieldTicketErrors(input, submit, field)
+    if (remote && submit && action === 'ADD_FIELD' && !proposal.address.trim())
+      found.address = 'Vui lòng nhập Địa chỉ cánh đồng'
     setErrors(found)
     if (Object.keys(found).length) {
       setProblem(
@@ -113,7 +122,7 @@ export default function FieldTicketForm({
       return
     }
     send(
-      () => onSave(input, submit),
+      () => onSave(input, submit, files),
       (failure) => setProblem(failure ?? ''),
     )
   }
@@ -157,7 +166,7 @@ export default function FieldTicketForm({
                 <ChoiceCards
                   name="ticket-action"
                   label="Hành động"
-                  options={actionOptions}
+                  options={locked ? actionOptions.filter((option) => option.value === ticket?.action) : actionOptions}
                   value={action}
                   onChange={(next) =>
                     // Đổi hành động thì cánh đồng và đề xuất cũ không còn đúng nữa.
@@ -180,7 +189,7 @@ export default function FieldTicketForm({
                     value={input.fieldId ?? ''}
                     error={errors.field}
                     placeholder="Chọn cánh đồng"
-                    options={fields.map((item) => ({
+                    options={(locked && field ? [field] : fields).map((item) => ({
                       value: item.id,
                       label: `${item.name} · ${item.areaHa.toFixed(1)} ha`,
                     }))}
@@ -247,10 +256,15 @@ export default function FieldTicketForm({
                           onChange={(event) => propose({ name: event.target.value })}
                         />
                       </Field>
-                      <Field label="Địa chỉ" htmlFor="ticket-address">
+                      <Field
+                        label="Địa chỉ"
+                        htmlFor="ticket-address"
+                        required={remote && action === 'ADD_FIELD'}
+                        error={errors.address}
+                      >
                         <input
                           id="ticket-address"
-                          className={inputClass()}
+                          className={inputClass(errors.address)}
                           maxLength={500}
                           value={proposal.address}
                           onChange={(event) => propose({ address: event.target.value })}
@@ -280,9 +294,14 @@ export default function FieldTicketForm({
                           setInput((current) => ({ ...current, attachments }))
                           clear(['attachments'])
                         }}
+                        onFiles={(added) => setFiles((current) => mergeFiles(current, added))}
                       />
                     )}
-                    <Field label="Ghi chú" htmlFor="ticket-note">
+                    <Field
+                      label="Ghi chú"
+                      htmlFor="ticket-note"
+                      hint={remote ? 'Gửi cho Manager cùng lúc gửi phiếu, không lưu trong bản nháp.' : undefined}
+                    >
                       <textarea
                         id="ticket-note"
                         className={inputClass()}

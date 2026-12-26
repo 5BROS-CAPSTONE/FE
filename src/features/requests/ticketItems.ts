@@ -1,5 +1,6 @@
 import { formatDay } from './dates'
-import { fieldActionLabels, missionTypeLabels } from './labels'
+import { fieldActionLabels } from './labels'
+import { missionTypeName } from './missionTypes'
 import { fieldStep, missionStep, type NextStep } from './nextStep'
 import { closedStatuses, ownFields, ownFieldTickets, ownMissionTickets } from './ticketRules'
 import type { FieldAction, MissionType, RequestsData, TicketStatus } from './types'
@@ -65,7 +66,7 @@ export function ticketItems(data: RequestsData, customerId: string): TicketItem[
       kind: 'mission',
       title: ticket.title,
       icon: terms.type ? missionIcons[terms.type] : 'assignment',
-      facts: [terms.type && missionTypeLabels[terms.type], nameOf(terms.fieldId), terms.date && formatDay(terms.date)]
+      facts: [missionTypeName(terms), nameOf(terms.fieldId), terms.date && formatDay(terms.date)]
         .filter((fact) => !!fact)
         .map(String),
       fieldName: nameOf(terms.fieldId),

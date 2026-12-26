@@ -5,6 +5,7 @@ import FieldMap, { type MapShape } from '@/features/requests/components/FieldMap
 import { FactRows, Facts } from '@/features/requests/components/TicketParts'
 import { proposedArea } from '@/features/requests/fieldTicketRules'
 import { fieldActionLabels } from '@/features/requests/labels'
+import TicketFiles from '@/features/requests/components/TicketFiles'
 import type { FieldRecord, FieldTicket } from '@/features/requests/types'
 
 /** Khách đề xuất gì, đặt cạnh cánh đồng hiện tại. */
@@ -56,15 +57,18 @@ export default function FieldProposalPanel({ ticket, field }: { ticket: FieldTic
                       ? 'Chưa có, chỉ nhập diện tích'
                       : proposal.kmlName
                         ? `File ${proposal.kmlName}`
-                        : 'Khách vẽ trên bản đồ',
+                        : ticket.remote
+                          ? `Có ranh giới, ${proposal.polygon.length} đỉnh`
+                          : 'Khách vẽ trên bản đồ',
                   ],
-                  ['Ghi chú', proposal.note],
+                  // Máy chủ gửi ghi chú của khách sang phần Trao đổi.
+                  ...((ticket.remote ? [] : [['Ghi chú', proposal.note]]) as [string, string][]),
                 ]}
               />
             </CompareCard>
           </div>
         )}
-        {!stopping && <Facts items={[['Giấy tờ đất', ticket.attachments?.join('\n') || 'Không có']]} />}
+        {!stopping && <Facts items={[['Giấy tờ đất', <TicketFiles key="files" ticket={ticket} />]]} />}
         {shapes.length > 0 && <FieldMap title="Vị trí cánh đồng và đề xuất của khách" shapes={shapes} />}
       </div>
     </Panel>

@@ -12,7 +12,7 @@ interface ProposeDialogProps {
   /** Đổi lịch, hoặc đổi diện tích và nội dung. */
   part: 'time' | 'scope'
   area: number
-  onConfirm: (proposal: MissionProposal) => string | null
+  onConfirm: (proposal: MissionProposal) => string | null | Promise<string | null>
   onClose: () => void
 }
 

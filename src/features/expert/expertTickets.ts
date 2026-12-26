@@ -1,5 +1,6 @@
 import { findTicket, isMine, record } from '@/features/manager/common'
-import { fieldActionLabels, missionTypeLabels } from '@/features/requests/labels'
+import { fieldActionLabels } from '@/features/requests/labels'
+import { missionTypeName } from '@/features/requests/missionTypes'
 import type { NextStep } from '@/features/requests/nextStep'
 import { closedStatuses, notifyStaff, requireText, RuleError, type Actor } from '@/features/requests/ticketRules'
 import type { FieldTicket, MissionTicket, RequestsData } from '@/features/requests/types'
@@ -19,15 +20,14 @@ const handOverTo = (ticket: Ticket, me: string) =>
 /** Expert chỉ thấy phiếu đang hoặc đã từng giao cho mình, kể cả khi Manager đã thu hồi. */
 export const expertTickets = (data: RequestsData, me: string): Ticket[] =>
   [...data.missionTickets, ...data.fieldTickets]
-    .filter((ticket) => ticket.handler === me || handOverTo(ticket, me))
+    // Máy chủ chỉ trả đúng các phiếu đó, còn lịch sử thì không tải cho mọi phiếu.
+    .filter((ticket) => ticket.remote || ticket.handler === me || handOverTo(ticket, me))
     .toSorted(
       (a, b) => Number(awaitsOpinion(b, me)) - Number(awaitsOpinion(a, me)) || b.updatedAt.localeCompare(a.updatedAt),
     )
 
 export const ticketTypeLabel = (ticket: Ticket) =>
-  'terms' in ticket
-    ? ticket.terms.type && missionTypeLabels[ticket.terms.type]
-    : ticket.action && fieldActionLabels[ticket.action]
+  'terms' in ticket ? missionTypeName(ticket.terms) : ticket.action && fieldActionLabels[ticket.action]
 
 /** Ai đang giữ phiếu, viết theo góc nhìn của Expert. */
 export const holderText = (ticket: Ticket, me: string) =>

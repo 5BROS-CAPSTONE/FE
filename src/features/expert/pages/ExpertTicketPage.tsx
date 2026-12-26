@@ -13,23 +13,17 @@ import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
 import { ticketStatusLabels } from '@/features/requests/labels'
+import TicketFiles from '@/features/requests/components/TicketFiles'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
-import { closedStatuses, problemOf } from '@/features/requests/ticketRules'
-import {
-  awaitsOpinion,
-  expertStep,
-  expertTickets,
-  holderText,
-  noteAsExpert,
-  returnToManager,
-  ticketTypeLabel,
-} from '../expertTickets'
+import { closedStatuses } from '@/features/requests/ticketRules'
+import { awaitsOpinion, expertStep, expertTickets, holderText, ticketTypeLabel } from '../expertTickets'
+import { noteAsExpert, returnToManager } from '../expertCommands'
 import { expertPaths } from '../paths'
 
 export default function ExpertTicketPage() {
   const { code } = useParams()
-  const { data, userName, run } = useRequests()
+  const { data, userName, act } = useRequests()
   const [tab, setTab] = useState<'info' | 'messages'>('info')
   const [answering, setAnswering] = useState(false)
   const ticket = expertTickets(data, userName).find((item) => item.code === code)
@@ -73,7 +67,7 @@ export default function ExpertTicketPage() {
                       <Facts
                         items={[
                           ['Phiên bản yêu cầu', ticket.version],
-                          ['Tài liệu đính kèm', ticket.attachments?.join('\n') || 'Không có'],
+                          ['Tài liệu đính kèm', <TicketFiles key="files" ticket={ticket} />],
                         ]}
                       />
                       {field && (
@@ -93,13 +87,7 @@ export default function ExpertTicketPage() {
                     readOnlyNote="Phiếu đã kết thúc nên chỉ xem lại trao đổi."
                     onSend={
                       !closedStatuses.includes(ticket.status)
-                        ? (text) =>
-                            problemOf(
-                              run(
-                                (draft, actor) => noteAsExpert(draft, actor, ticket.code, text),
-                                'Đã lưu ghi chú nội bộ.',
-                              ),
-                            )
+                        ? (text) => act(noteAsExpert(ticket.code, text), 'Đã lưu ghi chú nội bộ.')
                         : undefined
                     }
                   />
@@ -131,11 +119,7 @@ export default function ExpertTicketPage() {
           placeholder="Ví dụ: Nên giới hạn tốc độ và thu hẹp vùng phun gần khu dân cư"
           confirm="Gửi và trả phiếu"
           onClose={() => setAnswering(false)}
-          onConfirm={(text) =>
-            problemOf(
-              run((draft, actor) => returnToManager(draft, actor, ticket.code, text), 'Đã trả phiếu cho Manager.'),
-            )
-          }
+          onConfirm={(text) => act(returnToManager(ticket.code, text), 'Đã trả phiếu cho Manager.')}
         />
       )}
     </>

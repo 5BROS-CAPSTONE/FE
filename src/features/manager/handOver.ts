@@ -1,6 +1,6 @@
 import type { Actor } from '@/features/requests/ticketRules'
 import { notifyStaff, requireText, RuleError } from '@/features/requests/ticketRules'
-import type { FieldTicket, MissionTicket, RequestsData } from '@/features/requests/types'
+import type { FieldTicket, MissionTicket, RequestsData, StaffMember } from '@/features/requests/types'
 import { experts, managers } from '@/mocks/staff'
 import { findTicket, isMine, record } from './common'
 
@@ -10,16 +10,17 @@ export const canHandOver = (ticket: Ticket, me: string) =>
   isMine(ticket, me) && ['UNDER_REVIEW', 'IN_PROGRESS', 'RE_OPEN'].includes(ticket.status)
 
 /** Người có thể nhận phiếu: Manager khác hoặc Expert. */
-export const recipients = (me: string) => [
-  ...managers.filter((name) => name !== me).map((name) => ({ name, role: 'Manager' })),
-  ...experts.map((name) => ({ name, role: 'Expert' })),
-]
+export const recipients = (me: string, staff?: StaffMember[]) =>
+  staff?.map(({ name, role }) => ({ name, role: role === 'EXPERT' ? 'Expert' : 'Manager' })) ?? [
+    ...managers.filter((name) => name !== me).map((name) => ({ name, role: 'Manager' })),
+    ...experts.map((name) => ({ name, role: 'Expert' })),
+  ]
 
 /** Giao phiếu chỉ đổi người xử lý; Manager đã tiếp nhận vẫn chịu trách nhiệm. */
 export function handOver(data: RequestsData, actor: Actor, code: string, recipient: string, note: string) {
   const ticket = findTicket(data, code)
   if (!canHandOver(ticket, actor.name)) throw new RuleError('Phiếu đã đổi trạng thái hoặc đang do người khác xử lý.')
-  if (!recipients(actor.name).some((person) => person.name === recipient))
+  if (!recipients(actor.name, data.staff).some((person) => person.name === recipient))
     throw new RuleError('Vui lòng chọn Manager hoặc Expert')
   ticket.handler = recipient
   if (note.trim()) ticket.messages.push({ at: actor.now, actor: actor.name, text: note.trim(), internal: true })

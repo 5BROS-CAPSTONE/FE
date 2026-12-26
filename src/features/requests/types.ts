@@ -98,6 +98,12 @@ interface TicketBase {
   assignee: Assignee
   /** Nhân viên đang xử lý; null khi chưa ai mở phiếu. */
   handler: string | null
+  /** Vai trò người đang xử lý; chỉ có khi phiếu lấy từ máy chủ. */
+  handlerRole?: 'MANAGER' | 'EXPERT'
+  /** Phiếu lấy từ máy chủ, nơi phần kế hoạch và chuyến bay chưa có. */
+  remote?: true
+  /** File tải về được, chỉ có khi đã mở phiếu lấy từ máy chủ. */
+  documents?: { ticketId: string; id: string; name: string }[]
   /** Nhân viên lập phiếu thay khách. Bản nháp loại này không hiện cho khách. */
   createdBy?: string
   history: HistoryEntry[]
@@ -121,8 +127,33 @@ export interface FieldTicket extends TicketBase, FieldTicketInput {
 export type MissionType = 'SPRAY' | 'FERTILIZE' | 'SURVEY'
 export type Shift = 'MORNING' | 'AFTERNOON'
 
+export type ExtraKey =
+  'cropType' | 'cropStage' | 'material' | 'purpose' | 'expectedOutput' | 'sprayVolumeL' | 'fertilizerMassKg'
+
+/** Một loại nhiệm vụ khách chọn được. */
+export interface MissionTypeOption {
+  id: string
+  name: string
+  description: string
+  kind: MissionType
+  extraKeys: ExtraKey[]
+}
+
+/** Người nhận được phiếu khi giao xử lý. */
+export interface StaffMember {
+  id: string
+  name: string
+  role: 'MANAGER' | 'EXPERT'
+}
+
 export interface MissionTerms {
   type: MissionType | null
+  /** Loại do Admin khai báo trên máy chủ; `type` khi đó chỉ quyết định các ô cần điền. */
+  typeId?: string
+  typeName?: string
+  /** Các ô loại nhiệm vụ này bắt buộc thêm, và giá trị khách điền. */
+  extraKeys?: ExtraKey[]
+  extras?: Partial<Record<ExtraKey, string>>
   fieldId: string | null
   /** YYYY-MM-DD theo giờ Việt Nam. */
   date: string
@@ -355,6 +386,9 @@ export interface OverrideCase {
 }
 
 export interface RequestsData {
+  /** Chỉ có khi lấy từ máy chủ. */
+  staff?: StaffMember[]
+  missionTypes?: MissionTypeOption[]
   customers: Customer[]
   overrides: OverrideCase[]
   /** Luật an toàn, bộ ngưỡng và hành động khi bay có điều kiện. */

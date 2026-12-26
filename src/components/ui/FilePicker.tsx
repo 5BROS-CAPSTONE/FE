@@ -13,6 +13,8 @@ interface FilePickerProps {
   /** Tên các file đã chọn. */
   names: string[]
   onChange: (names: string[]) => void
+  /** Các file vừa nhận, cho màn cần gửi nội dung file lên máy chủ. */
+  onFiles?: (files: File[]) => void
   /** Câu lỗi khi không nhận file, null khi nhận được. */
   check: (file: File, names: string[]) => Promise<string | null>
 }
@@ -27,6 +29,7 @@ export default function FilePicker({
   error,
   names,
   onChange,
+  onFiles,
   check,
 }: FilePickerProps) {
   const [problems, setProblems] = useState<string[]>([])
@@ -36,14 +39,20 @@ export default function FilePicker({
     setChecking(true)
     const accepted = [...names]
     const refused: string[] = []
+    const taken: File[] = []
     for (const file of files) {
       const problem = await check(file, accepted).catch(() => `${file.name}: không đọc được file.`)
       if (problem) refused.push(problem)
-      else accepted.push(file.name)
+      else {
+        accepted.push(file.name)
+        taken.push(file)
+      }
     }
     setChecking(false)
     setProblems([...new Set(refused)])
-    if (accepted.length > names.length) onChange(accepted)
+    if (!taken.length) return
+    onFiles?.(taken)
+    onChange(accepted)
   }
 
   const shownError = problems.join(' ') || error

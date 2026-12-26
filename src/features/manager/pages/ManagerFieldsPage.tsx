@@ -29,7 +29,7 @@ const states = [
 ]
 
 export default function ManagerFieldsPage() {
-  const { data, userName } = useRequests()
+  const { data, userName, remote } = useRequests()
   const { can } = useAuth()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -145,7 +145,7 @@ export default function ManagerFieldsPage() {
                       >
                         {field.name}
                       </button>
-                      <small>{field.id}</small>
+                      {!remote && <small>{field.id}</small>}
                     </>
                   ),
                 },
@@ -223,9 +223,9 @@ export default function ManagerFieldsPage() {
 
 /** Phần của cánh đồng đang chọn mà bảng không đủ chỗ hiện. */
 function FieldSummary({ field }: { field: FieldRecord }) {
-  const { data } = useRequests()
+  const { data, remote } = useRequests()
   return (
-    <Panel title={field.name} aside={field.id}>
+    <Panel title={field.name} aside={remote ? undefined : field.id}>
       <div className="space-y-5 p-5">
         <FactRows
           items={[

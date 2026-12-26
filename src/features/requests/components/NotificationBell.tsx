@@ -12,7 +12,7 @@ interface NotificationBellProps {
 }
 
 export default function NotificationBell({ notifications, pathOf }: NotificationBellProps) {
-  const { run } = useRequests()
+  const { markRead } = useRequests()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -36,9 +36,7 @@ export default function NotificationBell({ notifications, pathOf }: Notification
   }, [open])
 
   const openItem = (item: AppNotification) => {
-    run((draft) => {
-      for (const saved of draft.notifications) if (saved.id === item.id) saved.read = true
-    })
+    if (!item.read) markRead(item.id)
     setOpen(false)
     navigate(pathOf(item))
   }

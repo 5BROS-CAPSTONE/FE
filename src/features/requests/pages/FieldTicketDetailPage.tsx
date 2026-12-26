@@ -8,33 +8,29 @@ import { formatArea } from '@/features/operations/geometry'
 import DocumentPicker from '../components/DocumentPicker'
 import FieldMap, { type MapShape } from '../components/FieldMap'
 import { ConfirmDialog, Conversation, Facts, ReasonDialog, TicketBadge } from '../components/TicketParts'
+import TicketFiles from '../components/TicketFiles'
 import { TicketStatusCard } from '../components/TicketProgress'
 import TicketSidePanel from '../components/TicketSidePanel'
 import { formatMoment } from '../dates'
-import {
-  canCommentFieldTicket,
-  closeFieldTicket,
-  commentFieldTicket,
-  confirmFieldChange,
-  proposedArea,
-  reopenFieldTicket,
-  supplementFieldTicket,
-} from '../fieldTicketRules'
+import { mergeFiles } from '../documentRules'
+import { canCommentFieldTicket, proposedArea } from '../fieldTicketRules'
 import { fieldActionLabels } from '../labels'
 import { fieldStep } from '../nextStep'
 import { requestPaths } from '../paths'
 import { useRequests } from '../requestsContext'
-import { closedStatuses, ownFields, ownFieldTickets, problemOf } from '../ticketRules'
+import { closeField, commentField, confirmField, reopenField, supplementField } from '../ticketCommands'
+import { closedStatuses, ownFields, ownFieldTickets } from '../ticketRules'
 import TicketNotFound from './TicketNotFound'
 
 type Dialog = 'supplement' | 'confirm' | 'close' | 'reopen' | null
 
 export default function FieldTicketDetailPage() {
   const { code } = useParams()
-  const { data, customerId, run } = useRequests()
+  const { data, customerId, act } = useRequests()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [files, setFiles] = useState<string[]>([])
+  const [picked, setPicked] = useState<File[]>([])
   const ticket = ownFieldTickets(data, customerId).find((item) => item.code === code)
   if (!ticket) return <TicketNotFound backTo={requestPaths.fieldTickets} />
   if (ticket.status === 'DRAFT') return <Navigate to={requestPaths.editFieldTicket(ticket.code)} replace />
@@ -100,7 +96,7 @@ export default function FieldTicketDetailPage() {
           )}
           {ticket.result && (
             <Panel title="Kết quả xử lý">
-              <p className="p-5 text-body-md">{ticket.result}</p>
+              <p className="whitespace-pre-line p-5 text-body-md">{ticket.result}</p>
             </Panel>
           )}
           <Panel
@@ -151,7 +147,7 @@ export default function FieldTicketDetailPage() {
                 />
               )}
               {stopping && <Facts items={[['Lý do ngưng', proposal.reason]]} />}
-              {!stopping && <Facts items={[['Giấy tờ đất', ticket.attachments?.join('\n') || 'Không có']]} />}
+              {!stopping && <Facts items={[['Giấy tờ đất', <TicketFiles key="files" ticket={ticket} />]]} />}
               {!stopping && proposal.note && <Facts items={[['Ghi chú của bạn', proposal.note]]} />}
             </div>
           </Panel>
@@ -162,10 +158,7 @@ export default function FieldTicketDetailPage() {
                 readOnlyNote="Phiếu đã kết thúc nên chỉ xem lại trao đổi."
                 onSend={
                   canCommentFieldTicket(ticket)
-                    ? (text) =>
-                        problemOf(
-                          run((data, actor) => commentFieldTicket(data, actor, ticket.code, text), 'Đã gửi trao đổi.'),
-                        )
+                    ? (text) => act(commentField(ticket.code, text), 'Đã gửi trao đổi.')
                     : undefined
                 }
               />
@@ -189,11 +182,7 @@ export default function FieldTicketDetailPage() {
           label="Nội dung bổ sung"
           confirm="Gửi bổ sung"
           onClose={close}
-          onConfirm={(text) =>
-            problemOf(
-              run((data, actor) => supplementFieldTicket(data, actor, ticket.code, text, files), 'Đã gửi bổ sung.'),
-            )
-          }
+          onConfirm={(text) => act(supplementField(ticket.code, text, files, picked), 'Đã gửi bổ sung.')}
         >
           {!stopping && (
             <DocumentPicker
@@ -203,6 +192,7 @@ export default function FieldTicketDetailPage() {
               names={files}
               sent={ticket.attachments}
               onChange={setFiles}
+              onFiles={(added) => setPicked((current) => mergeFiles(current, added))}
             />
           )}
         </ReasonDialog>
@@ -213,9 +203,7 @@ export default function FieldTicketDetailPage() {
           description="Manager sẽ tiếp tục xử lý theo nội dung vừa thống nhất."
           confirm="Xác nhận thay đổi"
           onClose={close}
-          onConfirm={() =>
-            problemOf(run((data, actor) => confirmFieldChange(data, actor, ticket.code), 'Đã xác nhận thay đổi.'))
-          }
+          onConfirm={() => act(confirmField(ticket.code), 'Đã xác nhận thay đổi.')}
         />
       )}
       {dialog === 'close' && (
@@ -224,9 +212,7 @@ export default function FieldTicketDetailPage() {
           description="Phiếu đã đóng không mở lại được. Nếu kết quả chưa đúng, hãy chọn Yêu cầu xử lý lại."
           confirm="Đồng ý và đóng phiếu"
           onClose={close}
-          onConfirm={() =>
-            problemOf(run((data, actor) => closeFieldTicket(data, actor, ticket.code), 'Đã đóng phiếu.'))
-          }
+          onConfirm={() => act(closeField(ticket.code), 'Đã đóng phiếu.')}
         />
       )}
       {dialog === 'reopen' && (
@@ -236,11 +222,7 @@ export default function FieldTicketDetailPage() {
           label="Lý do yêu cầu xử lý lại"
           confirm="Gửi yêu cầu"
           onClose={close}
-          onConfirm={(text) =>
-            problemOf(
-              run((data, actor) => reopenFieldTicket(data, actor, ticket.code, text), 'Đã gửi yêu cầu xử lý lại.'),
-            )
-          }
+          onConfirm={(text) => act(reopenField(ticket.code, text), 'Đã gửi yêu cầu xử lý lại.')}
         />
       )}
     </>

@@ -3,7 +3,16 @@ import type { Actor } from '@/features/requests/ticketRules'
 import { closedStatuses, notifyStaff, requireText, RuleError } from '@/features/requests/ticketRules'
 import type { MissionTicket, RequestsData, Shift } from '@/features/requests/types'
 import { managers } from '@/mocks/staff'
-import { isMine, notifyCustomer, record, requireTicket, resultLevels, resultReason, type ResultLevel } from './common'
+import {
+  canReview,
+  isMine,
+  notifyCustomer,
+  record,
+  requireTicket,
+  resultLevels,
+  resultReason,
+  type ResultLevel,
+} from './common'
 import { canHandOver } from './handOver'
 
 const find = (data: RequestsData, code: string) => requireTicket(data.missionTickets, code)
@@ -14,10 +23,12 @@ export const hasFlown = (ticket: MissionTicket) => ticket.logs.some((log) => log
 
 /** Phiếu từng có chuyến, không còn chuyến nào đang chờ: gửi khách được, kể cả khi phải dừng sớm. */
 export const canSendResult = (ticket: MissionTicket) =>
-  hasFlown(ticket)
+  // Chuyến bay chưa có trên phiếu lấy từ máy chủ; máy chủ tự chặn khi còn chuyến chưa bay xong.
+  !!ticket.remote ||
+  (hasFlown(ticket)
     ? !ticket.logs.some((log) => log.handover?.at === null)
     : ticket.logs.length > 0 &&
-      ticket.logs.every((log) => (log.status === 'ABORTED' || log.status === 'CANCELLED') && log.handover?.at !== null)
+      ticket.logs.every((log) => (log.status === 'ABORTED' || log.status === 'CANCELLED') && log.handover?.at !== null))
 
 /** Những việc Manager được làm trên phiếu lúc này. Màn hình và luật cùng dùng một nguồn. */
 export function managerMissionActions(ticket: MissionTicket, me: string) {
@@ -25,15 +36,17 @@ export function managerMissionActions(ticket: MissionTicket, me: string) {
   const mine = isMine(ticket, me)
   const cancelPending = ticket.cancelRequest?.status === 'PENDING'
   const free = mine && !cancelPending
-  const heldByManager = ticket.assignee === 'manager' && managers.includes(ticket.handler ?? '')
+  const heldByManager =
+    ticket.assignee === 'manager' &&
+    (ticket.remote ? ticket.handlerRole === 'MANAGER' : managers.includes(ticket.handler ?? ''))
   const inProgress = free && status === 'IN_PROGRESS'
   return {
-    review: status === 'SUBMITTED',
+    review: canReview(ticket, me),
     accept: free && status === 'UNDER_REVIEW',
     reject: free && status === 'UNDER_REVIEW',
     ask: free && (status === 'UNDER_REVIEW' || status === 'IN_PROGRESS'),
     assign: canHandOver(ticket, me),
-    plan: inProgress,
+    plan: inProgress && !ticket.remote,
     propose: inProgress,
     resolve: inProgress,
     restart: free && status === 'RE_OPEN',
@@ -161,7 +174,7 @@ export function resolveMission(
     throw new RuleError('Còn chuyến bay chưa thực hiện. Hãy chờ bay xong hoặc hủy chuyến đó trước.')
   if (ticket.logs.some((log) => log.handover?.at === null))
     throw new RuleError('Operator chưa giao kết quả chuyến bay. Hãy chờ họ giao rồi mới gửi khách.')
-  if (level === resultLevels[0] && !hasFlown(ticket))
+  if (level === resultLevels[0] && !hasFlown(ticket) && !ticket.remote)
     throw new RuleError('Phiếu chưa có chuyến bay hoàn thành nên không chọn Hoàn tất được.')
   const why = resultReason(level, reason)
   ticket.results.push({

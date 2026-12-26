@@ -1,9 +1,11 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import FieldTicketForm from '../components/FieldTicketForm'
-import { emptyProposal, proposalFromField, saveFieldDraft, submitFieldTicket } from '../fieldTicketRules'
+import { emptyProposal, proposalFromField } from '../fieldTicketRules'
 import { fieldActionLabels } from '../labels'
 import { requestPaths } from '../paths'
 import { useRequests } from '../requestsContext'
+import { saveFieldTicket } from '../ticketCommands'
 import { ownFields, ownFieldTickets } from '../ticketRules'
 import type { FieldAction, FieldRecord, FieldTicketInput } from '../types'
 import TicketNotFound from './TicketNotFound'
@@ -32,8 +34,10 @@ function initialInput(action: string | null, field: FieldRecord | undefined): Fi
 export default function FieldTicketFormPage() {
   const { code } = useParams()
   const [params] = useSearchParams()
-  const { data, customerId, run } = useRequests()
+  const { data, customerId, act } = useRequests()
+  const [requestId] = useState(() => crypto.randomUUID())
   const navigate = useNavigate()
+  const kept = (useLocation().state as { note?: string } | null)?.note
   const ticket = ownFieldTickets(data, customerId).find((item) => item.code === code)
   if (code && ticket?.status !== 'DRAFT') return <TicketNotFound backTo={requestPaths.fieldTickets} />
   const fields = ownFields(data, customerId).filter((field) => field.active)
@@ -42,7 +46,7 @@ export default function FieldTicketFormPage() {
         title: ticket.title,
         action: ticket.action,
         fieldId: ticket.fieldId,
-        proposal: ticket.proposal,
+        proposal: kept ? { ...ticket.proposal, note: kept } : ticket.proposal,
         attachments: ticket.attachments ?? [],
       }
     : initialInput(
@@ -59,16 +63,17 @@ export default function FieldTicketFormPage() {
       subtitle="Mỗi phiếu chỉ một hành động trên một cánh đồng. Cần nhiều thao tác thì gửi nhiều phiếu."
       sendNote="Đội vận hành sẽ xác minh trước khi cập nhật cánh đồng của bạn."
       onCancel={() => navigate(requestPaths.fieldTickets)}
-      onSave={(input, submit) => {
-        const result = run(
-          (data, actor) => (submit ? submitFieldTicket : saveFieldDraft)(data, actor, ticket?.code ?? null, input),
+      onSave={(input, submit, files) =>
+        act(
+          saveFieldTicket(ticket?.code ?? null, input, submit, { files, requestId }),
           submit ? 'Đã gửi phiếu cho Mission Manager.' : 'Đã lưu nháp.',
+          (code) => {
+            if (submit) navigate(requestPaths.fieldTicket(code))
+            // Ghi chú chỉ gửi đi cùng phiếu, nên mang theo khi mở lại bản nháp vừa lưu.
+            else navigate(requestPaths.editFieldTicket(code), { replace: true, state: { note: input.proposal.note } })
+          },
         )
-        if (!result.ok) return result.error
-        if (submit) navigate(requestPaths.fieldTicket(result.value))
-        else navigate(requestPaths.editFieldTicket(result.value), { replace: true })
-        return null
-      }}
+      }
     />
   )
 }

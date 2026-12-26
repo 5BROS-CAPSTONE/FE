@@ -22,6 +22,10 @@ export const findTicket = (data: RequestsData, code: string): Ticket =>
 
 export const isMine = (ticket: Ticket, me: string) => ticket.assignee === 'manager' && ticket.handler === me
 
+/** Khách bổ sung xong thì phiếu về đúng Manager đã hỏi, người khác không mở thay được. */
+export const canReview = (ticket: Ticket, me: string) =>
+  ticket.status === 'SUBMITTED' && (!ticket.remote || !ticket.handler || ticket.handler === me)
+
 export function record(ticket: Ticket, actor: Actor, label: string, internal = false) {
   ticket.history.push({
     at: actor.now,

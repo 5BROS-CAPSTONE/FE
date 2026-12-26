@@ -7,7 +7,7 @@ import ActionDialog from './ActionDialog'
 
 interface RecallDialogProps {
   ticket: FieldTicket | MissionTicket
-  onConfirm: (reason: string) => string | null
+  onConfirm: (reason: string) => string | null | Promise<string | null>
   onClose: () => void
 }
 
