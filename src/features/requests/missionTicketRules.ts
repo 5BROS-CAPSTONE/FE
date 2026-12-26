@@ -1,7 +1,9 @@
-import { earliestMissionDate, formatDay } from './dates'
+import { formatDay, pastSlotProblem } from './dates'
+import { addDocuments } from './documentRules'
 import { nextCode, notifyStaff, ownFields, requireOwn, requireStatus, requireText, RuleError } from './ticketRules'
 import type { Actor } from './ticketRules'
-import type { MissionInput, MissionTerms, MissionTicket, RequestsData, TicketStatus } from './types'
+import { amountKeys, extraLabels } from './missionTypes'
+import type { ExtraKey, MissionInput, MissionTerms, MissionTicket, RequestsData, TicketStatus } from './types'
 
 export const emptyTerms = (): MissionTerms => ({
   type: null,
@@ -16,7 +18,7 @@ export const emptyTerms = (): MissionTerms => ({
   summary: '',
 })
 
-export type MissionErrors = Partial<Record<'title' | keyof MissionTerms, string>>
+export type MissionErrors = Partial<Record<'title' | keyof MissionTerms | ExtraKey, string>>
 
 const positive = (value: string) => Number(value.replace(',', '.')) > 0
 
@@ -27,9 +29,8 @@ export function missionErrors({ title, terms }: MissionInput, submit: boolean, n
   if (!terms.type) errors.type = 'Vui lòng chọn Loại nhiệm vụ'
   if (!submit) return errors
   if (!terms.fieldId) errors.fieldId = 'Vui lòng chọn Cánh đồng'
-  const earliest = earliestMissionDate(now)
-  if (!terms.date) errors.date = 'Vui lòng chọn Ngày mong muốn'
-  else if (terms.date < earliest) errors.date = `Ngày sớm nhất là ${formatDay(earliest)}. Đặt trước ít nhất 2 ngày.`
+  const past = terms.date ? pastSlotProblem(terms.date, terms.shift, now) : 'Vui lòng chọn Ngày mong muốn'
+  if (past) errors.date = past
   if (!terms.shift) errors.shift = 'Vui lòng chọn Khung giờ'
   if (terms.type && !terms.purpose.trim()) errors.purpose = 'Vui lòng nhập Mục đích'
   if (terms.type === 'SPRAY' || terms.type === 'FERTILIZE') {
@@ -40,6 +41,13 @@ export function missionErrors({ title, terms }: MissionInput, submit: boolean, n
   if (terms.type === 'FERTILIZE' && !positive(terms.fertilizerMassKg))
     errors.fertilizerMassKg = 'Khối lượng phân phải lớn hơn 0 kg'
   if (terms.type === 'SURVEY' && !terms.output.trim()) errors.output = 'Vui lòng nhập Kết quả mong muốn'
+  for (const key of terms.extraKeys ?? []) {
+    const value = terms.extras?.[key] ?? ''
+    if (amountKeys.includes(key) ? !positive(value) : !value.trim())
+      errors[key] = amountKeys.includes(key)
+        ? `${extraLabels[key]} phải lớn hơn 0`
+        : `Vui lòng nhập ${extraLabels[key]}`
+  }
   if (!terms.summary.trim()) errors.summary = 'Vui lòng nhập Nội dung yêu cầu'
   return errors
 }
@@ -75,7 +83,11 @@ const own = (data: RequestsData, actor: Actor, code: string) => requireOwn(data.
 
 export function saveMissionDraft(data: RequestsData, actor: Actor, code: string | null, input: MissionInput) {
   checkInput(data, input, actor, false)
-  const content = { title: input.title.trim(), terms: cleanTerms(input.terms) }
+  const content = {
+    title: input.title.trim(),
+    terms: cleanTerms(input.terms),
+    attachments: [...(input.attachments ?? [])],
+  }
   if (code) {
     const ticket = own(data, actor, code)
     requireStatus(ticket.status, ['DRAFT'])
@@ -146,11 +158,18 @@ export function missionActions(ticket: MissionTicket) {
   }
 }
 
-export function supplementMissionTicket(data: RequestsData, actor: Actor, code: string, text: string) {
+export function supplementMissionTicket(
+  data: RequestsData,
+  actor: Actor,
+  code: string,
+  text: string,
+  files: string[] = [],
+) {
   const ticket = own(data, actor, code)
   requireNoPendingCancel(ticket)
   if (!missionActions(ticket).supplement) throw new RuleError('Phiếu này không chờ bạn bổ sung thông tin.')
   ticket.messages.push({ at: actor.now, actor: actor.name, text: requireText(text, 'Vui lòng nhập nội dung bổ sung') })
+  addDocuments(ticket, files)
   ticket.status = ticket.accepted ? 'IN_PROGRESS' : 'SUBMITTED'
   ticket.assignee = 'manager'
   ticket.handler = ticket.manager
@@ -204,9 +223,8 @@ export function requestChangeRevision(
   const content = revision.content.trim()
   if (!revision.date && !revision.shift && !content)
     throw new RuleError('Hãy cho biết ngày, khung giờ hoặc nội dung bạn muốn đổi')
-  const earliest = earliestMissionDate(new Date(actor.now))
-  if (revision.date && revision.date < earliest)
-    throw new RuleError(`Ngày sớm nhất là ${formatDay(earliest)}. Đặt trước ít nhất 2 ngày.`)
+  const past = revision.date && pastSlotProblem(revision.date, revision.shift, new Date(actor.now))
+  if (past) throw new RuleError(past)
   const reason = requireText(revision.reason, 'Vui lòng nhập lý do cần điều chỉnh')
   const wishes = [
     revision.date && `Ngày: ${formatDay(revision.date)}`,

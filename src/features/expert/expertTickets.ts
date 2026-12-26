@@ -1,79 +1,93 @@
-import { isMine, record, requireTicket } from '@/features/manager/common'
-import { commentMission } from '@/features/manager/missionRules'
+import { findTicket, isMine, record } from '@/features/manager/common'
+import { fieldActionLabels } from '@/features/requests/labels'
+import { missionTypeName } from '@/features/requests/missionTypes'
 import type { NextStep } from '@/features/requests/nextStep'
 import { closedStatuses, notifyStaff, requireText, RuleError, type Actor } from '@/features/requests/ticketRules'
-import type { MissionTicket, RequestsData } from '@/features/requests/types'
+import type { FieldTicket, MissionTicket, RequestsData } from '@/features/requests/types'
 import { expertPaths } from './paths'
 
-const returnedLabel = 'Expert gửi ý kiến và trả Manager'
+type Ticket = FieldTicket | MissionTicket
+
+const returnedLabel = 'Expert trả phiếu về Manager'
 
 /** Đang chờ chính người này cho ý kiến. */
-export const awaitsOpinion = (ticket: MissionTicket, me: string) =>
+export const awaitsOpinion = (ticket: Ticket, me: string) =>
   isMine(ticket, me) && !closedStatuses.includes(ticket.status)
 
-const hasAnswered = (ticket: MissionTicket, me: string) =>
-  ticket.history.some((entry) => entry.actor === me && entry.label === returnedLabel)
+const handOverTo = (ticket: Ticket, me: string) =>
+  ticket.history.findLast((entry) => entry.label === `Giao phiếu cho ${me}`)
 
-/** Expert chỉ thấy phiếu đang giao cho mình và phiếu mình đã cho ý kiến. */
-export const expertTickets = (data: RequestsData, me: string) =>
-  data.missionTickets
-    .filter((ticket) => ticket.handler === me || hasAnswered(ticket, me))
+/** Expert chỉ thấy phiếu đang hoặc đã từng giao cho mình, kể cả khi Manager đã thu hồi. */
+export const expertTickets = (data: RequestsData, me: string): Ticket[] =>
+  [...data.missionTickets, ...data.fieldTickets]
+    // Máy chủ chỉ trả đúng các phiếu đó, còn lịch sử thì không tải cho mọi phiếu.
+    .filter((ticket) => ticket.remote || ticket.handler === me || handOverTo(ticket, me))
     .toSorted(
       (a, b) => Number(awaitsOpinion(b, me)) - Number(awaitsOpinion(a, me)) || b.updatedAt.localeCompare(a.updatedAt),
     )
 
+export const ticketTypeLabel = (ticket: Ticket) =>
+  'terms' in ticket ? missionTypeName(ticket.terms) : ticket.action && fieldActionLabels[ticket.action]
+
 /** Ai đang giữ phiếu, viết theo góc nhìn của Expert. */
-export const holderText = (ticket: MissionTicket, me: string) =>
+export const holderText = (ticket: Ticket, me: string) =>
   ticket.assignee === 'customer' ? 'Khách hàng' : ticket.handler === me ? 'Bạn' : (ticket.handler ?? 'Chưa có')
 
-/** Người vừa giao phiếu; ý kiến trả về đúng người đó. */
-const handedBy = (ticket: MissionTicket, me: string) =>
-  ticket.history.findLast((entry) => entry.label === `Giao phiếu cho ${me}`)?.actor ?? ticket.manager
-
-/** Ghi chú Manager gửi kèm lúc giao. */
-export const handOverNote = (ticket: MissionTicket, me: string) => {
-  const sender = handedBy(ticket, me)
-  return ticket.messages.findLast((message) => message.internal && message.actor === sender)
-}
-
-export function expertStep(ticket: MissionTicket, me: string): NextStep {
+export function expertStep(ticket: Ticket, me: string): NextStep {
   const to = expertPaths.ticket(ticket.code)
-  if (awaitsOpinion(ticket, me))
+  if (awaitsOpinion(ticket, me)) {
+    const handed = handOverTo(ticket, me)
+    // Ghi chú Manager gửi kèm được lưu cùng lúc với lần giao.
+    const note = ticket.messages.find((message) => message.internal && message.at === handed?.at)
     return {
       needsYou: true,
       badge: 'Chờ ý kiến',
-      title: `${handedBy(ticket, me) ?? 'Manager'} cần ý kiến của bạn`,
-      detail: handOverNote(ticket, me)?.text ?? 'Xem yêu cầu rồi gửi ý kiến chuyên môn cho Manager.',
+      title: `${handed?.actor ?? ticket.manager ?? 'Manager'} cần ý kiến của bạn`,
+      detail: note?.text ?? 'Xem yêu cầu rồi gửi ý kiến chuyên môn cho Manager.',
       cta: 'Cho ý kiến',
       to,
     }
+  }
+  // Lần giao gần nhất bị thu hồi trước khi trả lời thì không tính ý kiến của lần giao cũ.
+  const last = ticket.history.findLast(
+    (entry) => entry === handOverTo(ticket, me) || (entry.actor === me && entry.label === returnedLabel),
+  )
+  const answered = last?.label === returnedLabel
   return {
     needsYou: false,
-    title: closedStatuses.includes(ticket.status) ? 'Phiếu đã kết thúc' : 'Đã gửi ý kiến cho Manager',
-    detail: 'Bạn xem lại được, không cần làm gì thêm.',
+    title: closedStatuses.includes(ticket.status)
+      ? 'Phiếu đã kết thúc'
+      : answered
+        ? 'Đã gửi ý kiến cho Manager'
+        : 'Phiếu không còn giao cho bạn',
+    detail: 'Bạn có thể xem phiếu, không cần làm gì thêm.',
     to,
   }
 }
 
-function requireAwaiting(data: RequestsData, actor: Actor, code: string) {
-  const ticket = requireTicket(data.missionTickets, code)
-  if (!awaitsOpinion(ticket, actor.name)) throw new RuleError('Phiếu này không còn chờ ý kiến của bạn.')
-  return ticket
-}
-
+/** Phiếu luôn về Manager đang chịu trách nhiệm, không phải người vừa chuyển tiếp. */
 export function returnToManager(data: RequestsData, actor: Actor, code: string, opinion: string) {
-  const ticket = requireAwaiting(data, actor, code)
+  const ticket = findTicket(data, code)
+  if (!awaitsOpinion(ticket, actor.name)) throw new RuleError('Phiếu này không còn chờ ý kiến của bạn.')
   const text = requireText(opinion, 'Vui lòng nhập ý kiến chuyên môn')
-  const manager = handedBy(ticket, actor.name)
+  const manager = ticket.manager ?? handOverTo(ticket, actor.name)?.actor
   if (!manager) throw new RuleError('Phiếu chưa có Manager phụ trách để trả về.')
   ticket.messages.push({ at: actor.now, actor: actor.name, text, internal: true })
   ticket.handler = manager
-  record(ticket, actor, returnedLabel)
-  notifyStaff(data, ticket, actor, `${actor.name} đã gửi ý kiến chuyên môn.`, manager)
+  record(ticket, actor, returnedLabel, true)
+  notifyStaff(data, ticket, actor, 'Expert đã trả phiếu để bạn xử lý.', manager)
 }
 
 /** Expert chỉ trao đổi nội bộ, không nhắn cho khách. */
 export function noteAsExpert(data: RequestsData, actor: Actor, code: string, text: string) {
-  requireAwaiting(data, actor, code)
-  commentMission(data, actor, code, text, true)
+  const ticket = expertTickets(data, actor.name).find((item) => item.code === code)
+  if (!ticket) throw new RuleError('Phiếu này không được giao cho bạn.')
+  if (closedStatuses.includes(ticket.status)) throw new RuleError('Phiếu đã kết thúc nên không gửi trao đổi được.')
+  ticket.messages.push({
+    at: actor.now,
+    actor: actor.name,
+    text: requireText(text, 'Vui lòng nhập nội dung trao đổi'),
+    internal: true,
+  })
+  ticket.updatedAt = actor.now
 }

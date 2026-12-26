@@ -1,5 +1,6 @@
 import { formatDay } from '@/features/requests/dates'
-import { fieldActionLabels, missionTypeLabels, ticketStatuses } from '@/features/requests/labels'
+import { fieldActionLabels, ticketStatuses } from '@/features/requests/labels'
+import { missionTypeName } from '@/features/requests/missionTypes'
 import { fieldIcons, missionIcons, type TicketItem, type TicketKind } from '@/features/requests/ticketItems'
 import { closedStatuses } from '@/features/requests/ticketRules'
 import type { FieldAction, FieldTicket, MissionTicket, RequestsData, TicketStatus } from '@/features/requests/types'
@@ -61,7 +62,7 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
     day: formatDay(ticket.terms.date),
     fieldId: ticket.terms.fieldId,
     action: null,
-    typeLabel: ticket.terms.type ? missionTypeLabels[ticket.terms.type] : '',
+    typeLabel: missionTypeName(ticket.terms),
     page: staffPaths.missionTicket(ticket.code),
   }))
   const fields = staffFieldTickets(data).map((ticket): StaffItem => ({

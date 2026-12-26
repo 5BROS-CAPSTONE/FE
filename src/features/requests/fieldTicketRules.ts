@@ -1,4 +1,5 @@
 import { measurePolygon, validatePolygon } from '@/features/operations/geometry'
+import { addDocuments } from './documentRules'
 import {
   closedStatuses,
   nextCode,
@@ -42,10 +43,21 @@ export function proposedArea(proposal: FieldProposal) {
   return proposal.areaHa.trim() && Number.isFinite(area) && area > 0 ? area : null
 }
 
-export type FieldTicketErrors = Partial<Record<'title' | 'action' | 'field' | 'name' | 'area' | 'reason', string>>
+export type FieldTicketErrors = Partial<
+  Record<'title' | 'action' | 'field' | 'name' | 'address' | 'area' | 'reason' | 'attachments', string>
+>
+
+/** Cần giấy tờ đất khi thêm cánh đồng, hoặc khi sửa mà đổi ranh giới hay diện tích. Cùng luật với BE. */
+export function needsLandDocument({ action, proposal }: FieldTicketInput, field?: FieldRecord) {
+  if (action === 'ADD_FIELD') return true
+  if (action !== 'EDIT_FIELD' || !field) return false
+  if (proposal.areaMode !== 'AREA')
+    return proposal.polygon.length > 0 && JSON.stringify(proposal.polygon) !== JSON.stringify(field.polygon)
+  return field.polygon.length > 0 || proposedArea(proposal) !== field.areaHa
+}
 
 /** Lưu nháp chỉ cần tên phiếu và hành động; gửi phiếu thì kiểm tra đủ. */
-export function fieldTicketErrors(input: FieldTicketInput, submit: boolean): FieldTicketErrors {
+export function fieldTicketErrors(input: FieldTicketInput, submit: boolean, field?: FieldRecord): FieldTicketErrors {
   const { proposal, action } = input
   const errors: FieldTicketErrors = {}
   if (!input.title.trim()) errors.title = 'Vui lòng nhập Tên phiếu'
@@ -64,14 +76,16 @@ export function fieldTicketErrors(input: FieldTicketInput, submit: boolean): Fie
     if (problem) errors.area = problem
   }
   if (!errors.area && proposedArea(proposal) === null) errors.area = 'Cần nhập diện tích hoặc ranh giới cánh đồng'
+  if (input.attachments?.length === 0 && needsLandDocument(input, field))
+    errors.attachments = 'Vui lòng đính kèm giấy tờ đất'
   return errors
 }
 
 function checkInput(data: RequestsData, input: FieldTicketInput, customerId: string, submit: boolean) {
-  const [error] = Object.values(fieldTicketErrors(input, submit))
+  const field = ownFields(data, customerId).find((item) => item.id === input.fieldId)
+  const [error] = Object.values(fieldTicketErrors(input, submit, field))
   if (error) throw new RuleError(error)
   if (!input.fieldId) return
-  const field = ownFields(data, customerId).find((item) => item.id === input.fieldId)
   if (!field?.active) throw new RuleError('Chỉ chọn được cánh đồng đang sử dụng của bạn.')
 }
 
@@ -90,6 +104,8 @@ export function saveFieldDraft(data: RequestsData, actor: Actor, code: string | 
     action: input.action,
     fieldId: input.action === 'ADD_FIELD' ? null : input.fieldId,
     proposal: input.proposal,
+    // Phiếu ngưng không kèm giấy tờ đất.
+    ...(input.attachments && { attachments: input.action === 'DEACTIVATE_FIELD' ? [] : input.attachments }),
   })
   if (code) {
     const ticket = own(data, actor, code)
@@ -136,11 +152,18 @@ export function submitFieldTicket(data: RequestsData, actor: Actor, code: string
 }
 
 /** Trả lời yêu cầu bổ sung trước khi Manager tiếp nhận. */
-export function supplementFieldTicket(data: RequestsData, actor: Actor, code: string, text: string) {
+export function supplementFieldTicket(
+  data: RequestsData,
+  actor: Actor,
+  code: string,
+  text: string,
+  files: string[] = [],
+) {
   const ticket = own(data, actor, code)
   requireStatus(ticket.status, ['NEEDS_INFO'])
   if (ticket.needPhase !== 'pre') throw new RuleError('Phiếu này đang chờ xác nhận thay đổi, không phải bổ sung.')
   ticket.messages.push({ at: actor.now, actor: actor.name, text: requireText(text, 'Vui lòng nhập nội dung bổ sung') })
+  addDocuments(ticket, files)
   ticket.status = 'SUBMITTED'
   ticket.assignee = null
   ticket.needPhase = null

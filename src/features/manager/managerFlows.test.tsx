@@ -47,8 +47,8 @@ describe('khách và Manager dùng chung phiếu', () => {
     expect(screen.getByRole('heading', { name: 'Lập kế hoạch bay' })).toBeTruthy()
 
     user = open('/staff/quan-ly-phieu/S8-020')
-    await click(user, 'Giao người khác')
-    await user.selectOptions(screen.getByLabelText(/Người nhận/), 'Nguyễn Minh')
+    await click(user, 'Giao người xử lý phiếu')
+    await user.selectOptions(screen.getByLabelText(/Người xử lý phiếu/), 'Nguyễn Minh')
     await user.type(screen.getByLabelText(/Ghi chú bàn giao/), 'Khách khó tính')
     await confirm(user, 'Giao phiếu')
     expect(screen.queryByRole('button', { name: 'Hủy phiếu' })).toBeNull()
@@ -57,6 +57,26 @@ describe('khách và Manager dùng chung phiếu', () => {
 
     open('/customer/quan-ly-phieu/S8-020', 'CUSTOMER')
     expect(document.body.textContent).not.toContain('Khách khó tính')
+    expect(document.body.textContent).not.toContain('Giao phiếu cho')
+  })
+
+  it('Manager giao phiếu rồi thu hồi về mình', async () => {
+    const user = open('/staff/quan-ly-phieu/S8-029')
+    await click(user, 'Giao người xử lý phiếu')
+    await user.selectOptions(screen.getByLabelText(/Người xử lý phiếu/), 'Lê Hoàng Anh')
+    await confirm(user, 'Giao phiếu')
+    expect(document.body.textContent).toContain('không cần người nhận đồng ý')
+    await click(user, 'Thu hồi về tôi')
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('Người xử lý hiện tại')).toBeTruthy()
+    expect(dialog.getByText('Lê Hoàng Anh')).toBeTruthy()
+    await confirm(user, 'Thu hồi')
+    expect(dialog.getByRole('alert').textContent).toContain('Nhập lý do thu hồi')
+    await user.type(dialog.getByLabelText(/Lý do thu hồi/), 'Tôi xử lý tiếp')
+    await confirm(user, 'Thu hồi')
+    expect(screen.queryByRole('button', { name: 'Thu hồi về tôi' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Giao người xử lý phiếu' })).toBeTruthy()
+    expect(document.body.textContent).toContain('Thu hồi giao xử lý từ Lê Hoàng Anh')
   })
 
   it('phiếu lập thay ở dạng nháp thì khách chưa thấy, gửi rồi mới thấy', async () => {
@@ -70,12 +90,12 @@ describe('khách và Manager dùng chung phiếu', () => {
     await user.type(title, 'Ngưng theo cuộc gọi')
     await user.type(screen.getByLabelText(/Lý do ngưng/), 'Đã bán đất')
     await click(user, 'Lưu nháp')
-    const saved = localStorage.getItem('smartdronehub-requests-v4:demo')!
+    const saved = localStorage.getItem('smartdronehub-requests-v5:demo')!
 
     open('/customer/phieu-canh-dong', 'CUSTOMER')
     expect(document.body.textContent).not.toContain('Ngưng theo cuộc gọi')
 
-    localStorage.setItem('smartdronehub-requests-v4:demo', saved)
+    localStorage.setItem('smartdronehub-requests-v5:demo', saved)
     const again = open('/staff/phieu-canh-dong')
     await again.click(screen.getByRole('link', { name: /Ngưng theo cuộc gọi/ }))
     await click(again, /^Gửi phiếu/)

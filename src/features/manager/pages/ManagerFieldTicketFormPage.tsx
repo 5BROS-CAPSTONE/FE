@@ -17,10 +17,12 @@ const blank: FieldTicketInput = { title: '', action: null, fieldId: null, propos
 /** Manager lập phiếu thay khách: chọn khách trước, phần còn lại giống form của khách. */
 export default function ManagerFieldTicketFormPage() {
   const { code } = useParams()
-  const { data, userName, run } = useRequests()
+  const { data, userName, remote, run } = useRequests()
   const navigate = useNavigate()
   const ticket = staffFieldTickets(data).find((item) => item.code === code)
   const [customerId, setCustomerId] = useState(ticket?.customerId ?? '')
+  if (remote)
+    return <TicketNotFound backTo={staffPaths.fieldTickets} text="Lập phiếu thay khách chưa nối với máy chủ" />
   if (code && (!ticket || !managerFieldActions(ticket, userName).edit))
     return <TicketNotFound backTo={staffPaths.fieldTickets} text="Không có bản nháp này" />
   return (

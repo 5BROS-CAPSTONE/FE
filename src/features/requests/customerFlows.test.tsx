@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { demoAccounts } from '@/auth/demoAccounts'
 import { customerRoute } from '@/portals/customer/routes'
 import { installLocalStorage, installMatchMedia, renderWorkspace } from '@/test/dom'
-import { earliestMissionDate } from './dates'
+import { vnDate } from './dates'
 
 vi.mock('@/motion/PageTransition', () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -124,7 +124,7 @@ describe('phiếu nhiệm vụ', () => {
     await user.selectOptions(screen.getByLabelText(/^Cánh đồng/), 'CD-001')
     await user.clear(screen.getByLabelText(/Tên phiếu/))
     await user.type(screen.getByLabelText(/Tên phiếu/), 'Bón thúc đợt 2')
-    fireEvent.change(screen.getByLabelText(/Ngày mong muốn/), { target: { value: earliestMissionDate() } })
+    fireEvent.change(screen.getByLabelText(/Ngày mong muốn/), { target: { value: vnDate(new Date(), 1) } })
     await user.click(screen.getByRole('radio', { name: /Ca sáng/ }))
     await user.type(screen.getByLabelText(/Cây trồng/), 'Lúa')
     await user.type(screen.getByLabelText(/Mục đích/), 'Bón thúc')
@@ -202,7 +202,7 @@ it('menu dưới đáy sáng đúng mục đang xem', () => {
   expect(nav.getByRole('link', { name: /Tổng quan/ }).getAttribute('aria-current')).toBeNull()
 })
 
-it('khách dùng chung khung thanh bên và có đủ năm mục', () => {
+it('khách dùng chung khung thanh bên và có đủ sáu mục', () => {
   open('/customer/khu-vuc-canh-tac')
   const sidebar = within(document.getElementById('workspace-navigation') as HTMLElement)
   const links = sidebar.getAllByRole('link', { hidden: true }).slice(1)
@@ -211,6 +211,7 @@ it('khách dùng chung khung thanh bên và có đủ năm mục', () => {
     '/customer/quan-ly-phieu',
     '/customer/phieu-canh-dong',
     '/customer/khu-vuc-canh-tac',
+    '/customer/thoi-tiet',
     '/customer/ho-so',
   ])
   expect(links.filter((link) => link.getAttribute('aria-current') === 'page')).toHaveLength(1)

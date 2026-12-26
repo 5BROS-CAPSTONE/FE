@@ -24,6 +24,7 @@ import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests, type RequestsStore } from '@/features/requests/requestsContext'
 import { termRows } from '@/features/requests/termRows'
 import { problemOf } from '@/features/requests/ticketRules'
+import { useSending } from '@/features/requests/useSending'
 import type { FlightLog, MissionTicket } from '@/features/requests/types'
 import ConditionalForm from '../components/ConditionalForm'
 import IncidentDialog from '../components/IncidentDialog'
@@ -72,6 +73,7 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
   const now = useNow()
   const [dialog, setDialog] = useState<'takeoff' | 'hold' | 'return' | 'incident' | 'land' | null>(null)
   const drone = useFlightDrone(log.droneId)
+  const { sending, send } = useSending()
   const close = () => setDialog(null)
   const act: Act = (action, success) => problemOf(run(action, success))
   const stage = stageOf(ticket, log, now)
@@ -152,10 +154,15 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
               {stage === 4 && (
                 <Button
                   icon="send"
+                  disabled={sending}
                   onClick={() =>
-                    act(
-                      (draft, actor) => handOverResult(draft, actor, ticket.code, log.number),
-                      'Đã giao kết quả cho Manager.',
+                    send(
+                      () =>
+                        act(
+                          (draft, actor) => handOverResult(draft, actor, ticket.code, log.number),
+                          'Đã giao kết quả cho Manager.',
+                        ),
+                      () => {},
                     )
                   }
                 >

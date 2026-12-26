@@ -9,6 +9,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { formatDay, formatMoment, vnDate } from '@/features/requests/dates'
 import { missionTypeLabels, ticketStatusLabels, ticketStatusTones, ticketStatuses } from '@/features/requests/labels'
+import { missionTypeName } from '@/features/requests/missionTypes'
 import { useRequests } from '@/features/requests/requestsContext'
 import type { MissionType } from '@/features/requests/types'
 import { operators } from '@/mocks/staff'
@@ -208,7 +209,7 @@ export default function ReportPage() {
                       },
                       {
                         label: 'Loại',
-                        cell: (ticket) => (ticket.terms.type ? missionTypeLabels[ticket.terms.type] : '—'),
+                        cell: (ticket) => missionTypeName(ticket.terms) || '—',
                       },
                       { label: 'Cánh đồng', cell: (ticket) => fieldName(data, ticket.terms.fieldId) || '—' },
                       {

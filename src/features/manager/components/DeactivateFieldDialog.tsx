@@ -4,10 +4,10 @@ import Notice from '@/components/ui/Notice'
 import { formatDay } from '@/features/requests/dates'
 import { ticketStatusLabels } from '@/features/requests/labels'
 import { useRequests } from '@/features/requests/requestsContext'
-import { problemOf } from '@/features/requests/ticketRules'
 import type { FieldRecord } from '@/features/requests/types'
 import { customerName } from '../common'
-import { basisTickets, deactivateField, flyingOver, plannedOver } from '../fieldRules'
+import { basisTickets, flyingOver, plannedOver } from '../fieldRules'
+import { deactivateField } from '../managerCommands'
 import ActionDialog from './ActionDialog'
 import BasisPicker from './BasisPicker'
 
@@ -19,7 +19,7 @@ interface DeactivateFieldDialogProps {
 }
 
 export default function DeactivateFieldDialog({ field, ticketCode, onClose }: DeactivateFieldDialogProps) {
-  const { data, userName, run } = useRequests()
+  const { data, userName, act } = useRequests()
   const [basis, setBasis] = useState({ ticketCode: ticketCode ?? '', reason: '' })
   const flying = flyingOver(data, field.id)
   const planned = plannedOver(data, field.id)
@@ -31,9 +31,7 @@ export default function DeactivateFieldDialog({ field, ticketCode, onClose }: De
       danger
       disabled={!!flying || !(basis.ticketCode || basis.reason.trim())}
       onClose={onClose}
-      onConfirm={() =>
-        problemOf(run((draft, actor) => deactivateField(draft, actor, field.id, basis), `Đã ngưng ${field.name}.`))
-      }
+      onConfirm={() => act(deactivateField(field.id, basis), `Đã ngưng ${field.name}.`)}
     >
       {flying && (
         <Notice tone="error" className="">

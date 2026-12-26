@@ -6,7 +6,8 @@ import type { RequestsData } from '@/features/requests/types'
 import { seedRequests } from '@/mocks/requests'
 import { deactivateField, managerFieldActions, resolveFieldTicket, restartFieldTicket, saveField } from './fieldRules'
 import { managerMissionStep } from './managerSteps'
-import { assignMission, commentMission } from './missionRules'
+import { handOver } from './handOver'
+import { commentMission } from './missionRules'
 import { canDecideConditional, draftFor, isStale, startProblem } from './planning'
 import { missionSummary } from './reports'
 
@@ -106,7 +107,7 @@ describe('thông báo cho Manager', () => {
     const data = seed()
     commentMission(data, actor, 'S8-025', 'Khách khó tính', true)
     expect(mission(data, 'S8-025').messages.at(-1)!.internal).toBe(true)
-    assignMission(data, actor, 'S8-025', 'Nguyễn Minh', '')
+    handOver(data, actor, 'S8-025', 'Nguyễn Minh', '')
     expect(staffNotifications(data, 'Nguyễn Minh')[0].code).toBe('S8-025')
   })
 })

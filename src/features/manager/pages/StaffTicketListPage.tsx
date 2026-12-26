@@ -30,7 +30,7 @@ const status: Column<StaffItem> = {
   cell: (item) => <TicketBadge status={item.status} step={item.step} />,
 }
 const customer: Column<StaffItem> = { label: 'Khách hàng', cell: (item) => item.customer }
-const holder: Column<StaffItem> = { label: 'Người xử lý', cell: (item) => item.holder }
+const holder: Column<StaffItem> = { label: 'Người xử lý hiện tại', cell: (item) => item.holder }
 const updated: Column<StaffItem> = { label: 'Cập nhật', cell: (item) => formatMoment(item.updatedAt) }
 const action: Column<StaffItem> = {
   label: 'Thao tác',
@@ -67,7 +67,7 @@ const columns: Record<TicketKind, Column<StaffItem>[]> = {
 
 /** Hàng đợi và danh sách phiếu của Manager. Bộ lọc nằm trên địa chỉ nên bấm quay lại vẫn còn. */
 export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
-  const { data, userName } = useRequests()
+  const { data, userName, remote } = useRequests()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const isField = kind === 'field'
@@ -113,7 +113,9 @@ export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
             : 'Yêu cầu bay của khách, từ lúc gửi tới khi có kết quả.'
         }
         actions={
-          isField && (
+          // Máy chủ chưa có thao tác lập phiếu thay khách.
+          isField &&
+          !remote && (
             <Button icon="add" onClick={() => navigate(staffPaths.newFieldTicket)}>
               Tạo phiếu thay khách
             </Button>

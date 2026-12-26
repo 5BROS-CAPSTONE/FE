@@ -6,10 +6,10 @@ import {
   submitFieldTicket,
 } from '@/features/requests/fieldTicketRules'
 import type { Actor } from '@/features/requests/ticketRules'
-import { closedStatuses, nextCode, notifyStaff, requireText, RuleError } from '@/features/requests/ticketRules'
+import { closedStatuses, nextCode, requireText, RuleError } from '@/features/requests/ticketRules'
 import type { FieldProposal, FieldRecord, FieldTicket, FieldTicketInput, RequestsData } from '@/features/requests/types'
-import { managers } from '@/mocks/staff'
-import { isMine, notifyCustomer, record, requireTicket } from './common'
+import { canReview, isMine, notifyCustomer, record, requireTicket, resultReason } from './common'
+import { canHandOver } from './handOver'
 import { allLogs, markForReview } from './planning'
 
 const find = (data: RequestsData, code: string) => requireTicket(data.fieldTickets, code)
@@ -22,7 +22,7 @@ export function managerFieldActions(ticket: FieldTicket, me: string) {
   const inProgress = mine && status === 'IN_PROGRESS'
   return {
     edit: status === 'DRAFT' && ticket.createdBy === me,
-    review: status === 'SUBMITTED',
+    review: canReview(ticket, me),
     accept: mine && status === 'UNDER_REVIEW',
     reject: mine && status === 'UNDER_REVIEW',
     askInfo: mine && status === 'UNDER_REVIEW',
@@ -31,9 +31,10 @@ export function managerFieldActions(ticket: FieldTicket, me: string) {
     resolve: inProgress && !!ticket.done,
     /** Còn sửa lại được phần vừa làm cho tới khi gửi kết quả. */
     correct: inProgress && !!ticket.done && ticket.action !== 'DEACTIVATE_FIELD',
-    askConfirm: inProgress,
-    handOver: inProgress,
-    cancel: inProgress,
+    // Máy chủ không cho đổi đề xuất hay hủy phiếu khi cánh đồng đã được cập nhật.
+    askConfirm: inProgress && !(ticket.remote && ticket.done),
+    handOver: canHandOver(ticket, me),
+    cancel: inProgress && !(ticket.remote && ticket.done),
     restart: mine && status === 'RE_OPEN',
     comment: status !== 'DRAFT' && !closedStatuses.includes(status),
   }
@@ -101,30 +102,24 @@ export function askFieldConfirm(data: RequestsData, actor: Actor, code: string, 
   sendToCustomer(data, ticket, actor, 'post', text)
 }
 
-export const resultLevels = ['Hoàn tất', 'Hoàn tất một phần', 'Dừng xử lý'] as const
-
-export function resolveFieldTicket(data: RequestsData, actor: Actor, code: string, level: string, text: string) {
+export function resolveFieldTicket(
+  data: RequestsData,
+  actor: Actor,
+  code: string,
+  level: string,
+  text: string,
+  reason = '',
+) {
   const ticket = find(data, code)
   allow(ticket, actor, 'resolve')
-  ticket.result = `${level}. ${requireText(text, 'Vui lòng nhập nội dung kết quả')}`
+  const content = `${level}. ${requireText(text, 'Vui lòng nhập nội dung kết quả')}`
+  const why = resultReason(level, reason)
+  ticket.result = why ? `${content}\nLý do: ${why}` : content
   ticket.resultVersion += 1
   ticket.status = 'RESOLVED'
   ticket.assignee = 'customer'
   record(ticket, actor, `Manager xác nhận kết quả (phiên bản ${ticket.resultVersion})`)
   notifyCustomer(data, ticket, actor.now, 'Phiếu cánh đồng đã có kết quả, chờ bạn xác nhận.')
-}
-
-export const fieldRecipients = (me: string) => managers.filter((name) => name !== me)
-
-/** Bàn giao chỉ đổi người xử lý; Manager đã tiếp nhận vẫn giữ nguyên. */
-export function handOverFieldTicket(data: RequestsData, actor: Actor, code: string, recipient: string, note: string) {
-  const ticket = find(data, code)
-  allow(ticket, actor, 'handOver')
-  if (!fieldRecipients(actor.name).includes(recipient)) throw new RuleError('Vui lòng chọn người nhận')
-  ticket.handler = recipient
-  if (note.trim()) ticket.messages.push({ at: actor.now, actor: actor.name, text: note.trim(), internal: true })
-  record(ticket, actor, `Bàn giao cho ${recipient}`)
-  notifyStaff(data, ticket, actor, `${actor.name} bàn giao phiếu này cho bạn.`, recipient)
 }
 
 export function cancelFieldTicket(data: RequestsData, actor: Actor, code: string, reason: string) {
@@ -212,7 +207,12 @@ export const plannedOver = (data: RequestsData, fieldId: string) =>
 /** Phiếu dùng làm căn cứ được: của đúng khách, đang xử lý, do chính người này giữ. */
 export const basisTickets = (data: RequestsData, customerId: string, me: string) =>
   data.fieldTickets.filter(
-    (ticket) => ticket.customerId === customerId && ticket.status === 'IN_PROGRESS' && isMine(ticket, me),
+    (ticket) =>
+      ticket.customerId === customerId &&
+      ticket.status === 'IN_PROGRESS' &&
+      isMine(ticket, me) &&
+      // Trên máy chủ, đề xuất của khách được áp dụng ngay tại phiếu; sau đó mới sửa thêm theo phiếu.
+      (!ticket.remote || !!ticket.done),
   )
 
 /** Các chuyến bay trên cánh đồng, dùng khi cánh đồng thay đổi. */
