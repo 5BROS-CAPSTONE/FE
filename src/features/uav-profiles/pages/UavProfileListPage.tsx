@@ -36,7 +36,7 @@ export default function UavProfileListPage() {
     `${profile.manufacturer} ${profile.model}`.toLowerCase().includes(search.trim().toLowerCase()),
   )
   const rows = matching.filter((profile) => !state || profile.status === state)
-  const using = (profile: UavProfile) => activeDrones(fleet, profile.id).length
+  const using = (profile: UavProfile) => profile.activeDroneCount ?? activeDrones(fleet, profile.id).length
   return (
     <>
       <PageHeading

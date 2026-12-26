@@ -28,6 +28,13 @@ const errorMessages: Record<string, string> = {
   REFRESH_TOKEN_INVALID: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
   SELF_LOCK_NOT_ALLOWED: 'Bạn không thể tự khóa tài khoản đang đăng nhập.',
   CURRENT_PASSWORD_INCORRECT: 'Mật khẩu hiện tại không đúng.',
+  DRONE_BATTERIES_INCOMPLETE: 'Drone chưa đủ pin đang hoạt động và đúng dòng UAV Profile.',
+  DRONE_SERIAL_EXISTS: 'Serial drone đã tồn tại.',
+  BATTERY_SERIAL_EXISTS: 'Mã pin đã tồn tại.',
+  BATTERY_PROFILE_MISMATCH: 'Pin không thuộc dòng UAV Profile của drone.',
+  UAV_PROFILE_IN_USE: 'Còn drone đang dùng UAV Profile này.',
+  UAV_PROFILE_EXISTS: 'Hãng và model đã có trong danh sách.',
+  MAINTENANCE_OPEN: 'Drone đang có phiếu bảo trì mở.',
   VERSION_CONFLICT: 'Dữ liệu vừa được người khác sửa. Hãy tải lại rồi thử lại.',
   MAINTENANCE_MESSAGE_REQUIRED: 'Nhập nội dung thông báo bảo trì.',
   MISSION_TYPE_CODE_EXISTS: 'Mã loại nhiệm vụ này đã có. Hãy đặt mã khác.',
@@ -70,21 +77,32 @@ async function send<T>(path: string, token: string | undefined, options: Request
   try {
     const response = await fetch(`${baseUrl}${path}`, {
       ...options,
-      signal: options.signal ?? controller.signal,
+      signal: options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal,
       credentials: 'omit',
       headers: {
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
     })
     if (!response.ok) {
-      const problem = (await response.json().catch(() => ({}))) as { code?: string; detail?: string }
+      const problem = (await response.json().catch(() => ({}))) as {
+        code?: string
+        detail?: string
+        errors?: { row?: number; serial?: string; code?: string }[]
+      }
+      const rows = Array.isArray(problem?.errors)
+        ? problem.errors
+            .filter((item) => item?.row != null)
+            .map((item) => 'Dòng ' + item.row + ' (' + (item.serial ?? '') + '): ' + item.code)
+            .join('. ')
+        : ''
       throw new ApiError(
-        errorMessages[problem.code ?? ''] ??
+        rows ||
+          errorMessages[problem?.code ?? ''] ||
           (response.status === 401
             ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-            : problem.detail || 'Không thể thực hiện yêu cầu. Vui lòng thử lại.'),
+            : problem?.detail || 'Không thể thực hiện yêu cầu. Vui lòng thử lại.'),
         response.status,
       )
     }

@@ -121,6 +121,7 @@ export default function DroneListPage() {
               {
                 label: 'Nhiệm vụ đang giữ chỗ',
                 cell: (drone) => {
+                  if (drone.reservations) return drone.reservations.map((r) => r.ticketCode).join(', ') || '—'
                   const flights = held(drone.id)
                   if (!flights.length) return '—'
                   const { ticket, log } = flights[0]

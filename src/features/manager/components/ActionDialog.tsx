@@ -48,11 +48,13 @@ export default function ActionDialog({
       icon={icon}
       wide={form}
       keepOpen={form}
-      onClose={onClose}
+      onClose={() => {
+        if (!sending) onClose()
+      }}
       footer={
         <>
           {extra}
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={sending} onClick={onClose}>
             {cancel}
           </Button>
           <Button

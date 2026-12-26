@@ -47,7 +47,7 @@ export default function DroneDetailPage() {
 function DroneDetail({ drone }: { drone: Drone }) {
   const navigate = useNavigate()
   const { can, session } = useAuth()
-  const { fleet, flying, getProfile, held } = useFleetWork()
+  const { fleet, flying, getProfile, held, remote } = useFleetWork()
   const { get, set } = useListParams()
   const [action, setAction] = useState<DroneAction | null>(null)
   const tab: Tab = tabs.find((item) => item === get('muc')) ?? 'chung'
@@ -170,8 +170,21 @@ function DroneDetail({ drone }: { drone: Drone }) {
                 <p className="p-5 text-body-sm text-on-surface-variant">Drone chưa gắn pin nào.</p>
               )}
             </Panel>
-            <Panel title="Nhiệm vụ đang giữ chỗ" aside={`${flights.length} nhiệm vụ`}>
-              {flights.length ? (
+            <Panel title="Nhiệm vụ đang giữ chỗ" aside={`${drone.reservations?.length ?? flights.length} nhiệm vụ`}>
+              {remote ? (
+                <ul className="p-5">
+                  {drone.reservations?.length ? (
+                    drone.reservations.map((r) => (
+                      <li key={r.recordId}>
+                        {r.ticketCode} · Lần {r.attemptNo} · {formatMoment(r.startsAt)} – {formatMoment(r.endsAt)} ·{' '}
+                        {r.status}
+                      </li>
+                    ))
+                  ) : (
+                    <li>Chưa có nhiệm vụ giữ chỗ.</li>
+                  )}
+                </ul>
+              ) : flights.length ? (
                 <DataTable
                   label="Nhiệm vụ đang giữ chỗ"
                   rows={flights}

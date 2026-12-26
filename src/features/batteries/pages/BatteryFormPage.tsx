@@ -1,3 +1,4 @@
+import { addBattery, updateBattery } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -7,7 +8,7 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { addBattery, currentSoh, editBatteryProblem, updateBattery } from '@/features/fleet/fleetRules'
+import { batteryErrors, currentSoh, editBatteryProblem } from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -28,6 +29,14 @@ export default function BatteryFormPage() {
         text={problem || 'Không có pin này'}
       />
     )
+  if (!battery && !fleet.profiles.some((p) => p.status === 'active'))
+    return (
+      <TicketNotFound
+        backTo={fleetPaths.profiles}
+        title="Chưa thể thêm pin"
+        text="Cần có UAV Profile đang hoạt động trước khi thêm pin."
+      />
+    )
   return <BatteryForm key={code ?? 'new'} battery={battery} />
 }
 
@@ -45,6 +54,8 @@ function BatteryForm({ battery }: { battery?: Battery }) {
     sohDate: vnDate(new Date()),
   }))
   const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const errors = submitted ? batteryErrors(fleet, form, vnDate(new Date()), battery) : {}
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }))
   const drone = battery?.droneId ? getDrone(battery.droneId) : undefined
   const capacityChanged = !!battery && Number(form.capacityAh.replace(',', '.')) !== battery.capacityAh
@@ -52,7 +63,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
   const save = () =>
     battery
       ? act(
-          (draft, actor) => updateBattery(draft, actor, battery.code, form),
+          updateBattery(battery.code, form),
           'Đã lưu thay đổi của pin.',
           (draft, actor, affects) => {
             if (affects && drone)
@@ -60,11 +71,8 @@ function BatteryForm({ battery }: { battery?: Battery }) {
           },
           () => navigate(fleetPaths.battery(form.code.trim().toUpperCase())),
         )
-      : act(
-          (draft, actor) => addBattery(draft, actor, form),
-          'Đã thêm pin, đang ở trạng thái Chưa gán.',
-          undefined,
-          (code) => navigate(fleetPaths.battery(code)),
+      : act(addBattery(form), 'Đã thêm pin, đang ở trạng thái Chưa gán.', undefined, (code) =>
+          navigate(fleetPaths.battery(code)),
         )
   return (
     <>
@@ -85,15 +93,24 @@ function BatteryForm({ battery }: { battery?: Battery }) {
       <form
         className="ticket-layout"
         noValidate
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          setError(save() ?? '')
+          setSubmitted(true)
+          setError('')
+          if (Object.keys(batteryErrors(fleet, form, vnDate(new Date()), battery)).length) return
+          setError((await save()) ?? '')
         }}
       >
         <Panel title="Thông tin pin">
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <div className={battery ? undefined : 'sm:col-span-2'}>
-              <Field label="Mã pin (serial)" htmlFor="battery-code" required hint="Không được trùng">
+              <Field
+                label="Mã pin (serial)"
+                htmlFor="battery-code"
+                error={errors.code}
+                required
+                hint="Không được trùng"
+              >
                 <input
                   id="battery-code"
                   className={inputClass()}
@@ -107,6 +124,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             <Field
               label="Dòng drone"
               htmlFor="battery-profile"
+              error={errors.profileId}
               required
               hint={
                 drone ? `Không đổi được khi pin đang gắn vào drone ${drone.name}, vị trí ${battery?.slot}` : undefined
@@ -114,6 +132,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             >
               <Select
                 id="battery-profile"
+                error={errors.profileId}
                 value={form.profileId}
                 disabled={!!drone}
                 onChange={(profileId) =>
@@ -128,6 +147,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             <Field
               label="Dung lượng danh định"
               htmlFor="battery-capacity"
+              error={errors.capacityAh}
               required
               hint={
                 battery
@@ -137,6 +157,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             >
               <NumberInput
                 id="battery-capacity"
+                error={errors.capacityAh}
                 unit="Ah"
                 value={form.capacityAh}
                 onChange={(capacityAh) => set({ capacityAh })}
@@ -144,10 +165,22 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             </Field>
             {!battery && (
               <>
-                <Field label="SoH ban đầu" htmlFor="battery-soh" required hint="Gợi ý 100%, Kỹ thuật viên xác nhận">
-                  <NumberInput id="battery-soh" unit="%" value={form.soh} onChange={(soh) => set({ soh })} />
+                <Field
+                  label="SoH ban đầu"
+                  htmlFor="battery-soh"
+                  error={errors.soh}
+                  required
+                  hint="Gợi ý 100%, Kỹ thuật viên xác nhận"
+                >
+                  <NumberInput
+                    id="battery-soh"
+                    error={errors.soh}
+                    unit="%"
+                    value={form.soh}
+                    onChange={(soh) => set({ soh })}
+                  />
                 </Field>
-                <Field label="Ngày đo SoH ban đầu" htmlFor="battery-soh-date" required>
+                <Field label="Ngày đo SoH ban đầu" htmlFor="battery-soh-date" error={errors.sohDate} required>
                   <input
                     id="battery-soh-date"
                     type="date"
@@ -161,7 +194,7 @@ function BatteryForm({ battery }: { battery?: Battery }) {
             )}
             {capacityChanged && drone && (
               <div className="sm:col-span-2">
-                <FlightImpact flights={plannedFlights(requests, [drone.id])} />
+                <FlightImpact target={'/drones/' + drone.id} flights={plannedFlights(requests, [drone.id])} />
               </div>
             )}
           </div>

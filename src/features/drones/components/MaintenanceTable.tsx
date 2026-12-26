@@ -35,12 +35,7 @@ export default function MaintenanceTable({ tickets, editable, droneName, resetKe
         { label: 'Trạng thái', cell: (ticket) => <MaintenanceBadge ticket={ticket} /> },
         {
           label: 'Nội dung bảo trì',
-          cell: (ticket) => (
-            <>
-              <Link to={fleetPaths.maintenance(ticket.droneId, ticket.id)}>{ticket.content}</Link>
-              <small>{ticket.id}</small>
-            </>
-          ),
+          cell: (ticket) => <Link to={fleetPaths.maintenance(ticket.droneId, ticket.id)}>{ticket.content}</Link>,
         },
         ...droneColumn,
         {
@@ -62,7 +57,7 @@ export default function MaintenanceTable({ tickets, editable, droneName, resetKe
               )}
               <Button
                 variant="outline"
-                aria-label={`Xem phiếu ${ticket.id}`}
+                aria-label={`Xem phiếu ${ticket.content}`}
                 onClick={() => navigate(fleetPaths.maintenance(ticket.droneId, ticket.id))}
               >
                 Xem phiếu

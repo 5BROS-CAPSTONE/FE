@@ -52,12 +52,16 @@ function batteryOf(data: FleetData, code: string) {
 }
 
 export const batteryStatus = (battery: Battery) =>
-  battery.retiredAt ? 'retired' : battery.droneId ? 'attached' : 'unassigned'
+  battery.retired || battery.retiredAt ? 'retired' : battery.droneId ? 'attached' : 'unassigned'
 
 export const attachedTo = (data: Pick<FleetData, 'batteries'>, droneId: string) =>
   data.batteries.filter((battery) => battery.droneId === droneId).toSorted((a, b) => (a.slot ?? 0) - (b.slot ?? 0))
 
-export const activeDrones = (data: Pick<FleetData, 'drones'>, profileId: string) =>
+export const activeDrones = (
+  data: Pick<FleetData, 'drones'> & Partial<Pick<FleetData, 'profiles'>>,
+  profileId: string,
+) =>
+  data.profiles?.find((profile) => profile.id === profileId)?.using ??
   data.drones.filter((drone) => drone.profileId === profileId && drone.status !== 'retired')
 
 export const openTicket = (data: Pick<FleetData, 'maintenance'>, droneId: string) =>
@@ -74,11 +78,12 @@ export const freeSlots = (data: FleetData, drone: Drone) => {
 }
 
 export const batteryCount = (data: FleetData, drone: Drone) =>
-  `${attachedTo(data, drone.id).length}/${profileOf(data, drone.profileId).batteriesPerDrone}`
+  `${drone.installedCount ?? attachedTo(data, drone.id).length}/${profileOf(data, drone.profileId).batteriesPerDrone}`
 
 export const currentSoh = (battery: Battery) => battery.soh[0]
 
-export const isSohExpired = (battery: Battery, now: Date) => currentSoh(battery).date < vnDate(now, -sohMaxAgeDays)
+export const isSohExpired = (battery: Battery, now: Date) =>
+  battery.expired ?? currentSoh(battery).date < vnDate(now, -sohMaxAgeDays)
 
 export const profileLabel = (profile: Pick<UavProfile, 'model' | 'version'>) => `${profile.model} – v${profile.version}`
 
@@ -86,16 +91,23 @@ export const profileLabel = (profile: Pick<UavProfile, 'model' | 'version'>) => 
 
 const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text))
 
+function pastDayProblem(date: string, today: string, label: string) {
+  if (!isDay(date)) return `Vui lòng nhập ${label}`
+  return date > today ? `${label} không được ở tương lai` : ''
+}
+
 function requirePastDay(date: string, actor: FleetActor, label: string) {
-  if (!isDay(date)) throw new RuleError(`Vui lòng nhập ${label}`)
-  if (date > vnDate(new Date(actor.now))) throw new RuleError(`${label} không được ở tương lai`)
+  const problem = pastDayProblem(date, vnDate(new Date(actor.now)), label)
+  if (problem) throw new RuleError(problem)
   return date
 }
 
+function sohValueProblem(value: number) {
+  return value >= 0 && value <= 100 ? '' : 'SoH phải từ 0 đến 100'
+}
+
 export function sohProblem(value: number, date: string, today: string) {
-  if (!(value >= 0 && value <= 100)) return 'SoH phải từ 0 đến 100'
-  if (!isDay(date)) return 'Ngày đo không hợp lệ'
-  return date > today ? 'Ngày đo không được ở tương lai' : ''
+  return sohValueProblem(value) || pastDayProblem(date, today, 'Ngày đo')
 }
 
 function requireLanded(drone: Drone, actor: FleetActor, action: string) {
@@ -251,24 +263,45 @@ export interface BatteryInput {
 
 const toNumber = (text: string) => (text.trim() ? Number(text.replace(',', '.')) : NaN)
 
-function requireBatteryInput(data: FleetData, input: BatteryInput, current?: Battery) {
-  const code = requireText(input.code, 'Vui lòng nhập mã pin').toUpperCase()
-  if (!/^[A-Z0-9._-]*\d[A-Z0-9._-]*$/.test(code))
-    throw new RuleError('Mã pin chỉ gồm chữ không dấu, số, dấu gạch và phải có ít nhất một số')
-  if (data.batteries.some((item) => item !== current && item.code.toUpperCase() === code))
-    throw new RuleError('Mã pin đã tồn tại')
+type BatteryFormInput = BatteryInput & { soh: string; sohDate: string }
+export function batteryErrors(
+  data: FleetData,
+  input: BatteryInput | BatteryFormInput,
+  today: string,
+  current?: Battery,
+) {
+  const errors: Partial<Record<keyof BatteryFormInput, string>> = {}
+  const code = input.code.trim().toUpperCase()
+  if (!code) errors.code = 'Vui lòng nhập mã pin'
+  else if (!/^[A-Z0-9._-]*\d[A-Z0-9._-]*$/.test(code))
+    errors.code = 'Mã pin chỉ gồm chữ không dấu, số, dấu gạch và phải có ít nhất một số'
+  else if (data.batteries.some((item) => item !== current && item.code.toUpperCase() === code))
+    errors.code = 'Mã pin đã tồn tại'
   const capacityAh = toNumber(input.capacityAh)
-  if (!(capacityAh > 0)) throw new RuleError('Dung lượng danh định phải lớn hơn 0')
+  if (!Number.isFinite(capacityAh) || capacityAh <= 0) errors.capacityAh = 'Dung lượng danh định phải lớn hơn 0'
+  else if (!/^\d{1,12}([.,]\d{1,6})?$/.test(input.capacityAh.trim()))
+    errors.capacityAh = 'Nhập tối đa 12 chữ số phần nguyên và 6 chữ số thập phân'
   if (input.profileId !== current?.profileId && profileOf(data, input.profileId).status !== 'active')
-    throw new RuleError('Dòng drone đã ngưng sử dụng')
-  return { code, profileId: input.profileId, capacityAh }
+    errors.profileId = 'Dòng drone đã ngưng sử dụng'
+  if (!current && 'soh' in input) {
+    const valueError = sohValueProblem(toNumber(input.soh))
+    if (valueError) errors.soh = valueError
+    const dateError = pastDayProblem(input.sohDate, today, 'Ngày đo')
+    if (dateError) errors.sohDate = dateError
+  }
+  return errors
 }
 
-export function addBattery(data: FleetData, actor: FleetActor, input: BatteryInput & { soh: string; sohDate: string }) {
-  const values = requireBatteryInput(data, input)
+function requireBatteryInput(data: FleetData, input: BatteryInput, actor: FleetActor, current?: Battery) {
+  const errors = batteryErrors(data, input, vnDate(new Date(actor.now)), current)
+  const first = Object.values(errors)[0]
+  if (first) throw new RuleError(first)
+  return { code: input.code.trim().toUpperCase(), profileId: input.profileId, capacityAh: toNumber(input.capacityAh) }
+}
+
+export function addBattery(data: FleetData, actor: FleetActor, input: BatteryFormInput) {
+  const values = requireBatteryInput(data, input, actor)
   const value = toNumber(input.soh)
-  const problem = sohProblem(value, input.sohDate, vnDate(new Date(actor.now)))
-  if (problem) throw new RuleError(problem)
   data.batteries.push({
     ...values,
     droneId: null,
@@ -288,7 +321,7 @@ const mountedDrone = (data: FleetData, battery: Battery) =>
 
 /** Vì sao chưa sửa được pin; rỗng là sửa được. */
 export function editBatteryProblem(data: FleetData, battery: Battery, flying: string[]) {
-  if (battery.retiredAt) return 'Pin đã ngưng sử dụng nên chỉ xem được.'
+  if (battery.retired || battery.retiredAt) return 'Pin đã ngưng sử dụng nên chỉ xem được.'
   const drone = mountedDrone(data, battery)
   return drone && flying.includes(drone.id)
     ? `Pin đang gắn trên ${drone.name} đang bay. Chỉ sửa được khi drone không bay.`
@@ -300,7 +333,7 @@ export function updateBattery(data: FleetData, actor: FleetActor, code: string, 
   const battery = batteryOf(data, code)
   const problem = editBatteryProblem(data, battery, actor.flying)
   if (problem) throw new RuleError(problem)
-  const values = requireBatteryInput(data, input, battery)
+  const values = requireBatteryInput(data, input, actor, battery)
   if (battery.droneId && values.profileId !== battery.profileId)
     throw new RuleError('Không đổi được dòng drone khi pin đang gắn.')
   const affects = !!battery.droneId && values.capacityAh !== battery.capacityAh
@@ -309,7 +342,7 @@ export function updateBattery(data: FleetData, actor: FleetActor, code: string, 
 }
 
 export function retireBatteryProblem(data: FleetData, battery: Battery) {
-  if (battery.retiredAt) return 'Pin đã ngưng sử dụng.'
+  if (battery.retired || battery.retiredAt) return 'Pin đã ngưng sử dụng.'
   const drone = mountedDrone(data, battery)
   return drone ? `Pin đang gắn vào ${drone.name}. Tháo hoặc thay pin trước khi ngưng.` : ''
 }
@@ -403,7 +436,7 @@ export function sohRowErrors(data: FleetData, rows: SohRow[], today: string): So
     const battery = data.batteries.find((item) => item.code.toLowerCase() === row.serial.toLowerCase())
     const reason = !battery
       ? 'Mã pin không tồn tại'
-      : battery.retiredAt
+      : battery.retired || battery.retiredAt
         ? 'Pin đã ngưng sử dụng'
         : rows.findIndex((item) => item.serial.toLowerCase() === row.serial.toLowerCase() && item.date === row.date) <
             index
@@ -435,6 +468,13 @@ export function maintenanceProblem(data: FleetData, drone: Drone, flying: string
   return openTicket(data, drone.id) ? `${drone.name} đang có phiếu bảo trì chưa đóng.` : ''
 }
 
+export function maintenanceErrors(content: string, startDate: string, today: string) {
+  return {
+    content: content.trim() ? '' : 'Vui lòng nhập nội dung bảo trì',
+    startDate: pastDayProblem(startDate, today, 'Ngày bắt đầu'),
+  }
+}
+
 export function startMaintenance(
   data: FleetData,
   actor: FleetActor,
@@ -444,8 +484,10 @@ export function startMaintenance(
   const drone = droneOf(data, droneId)
   const problem = maintenanceProblem(data, drone, actor.flying)
   if (problem) throw new RuleError(problem)
-  const content = requireText(input.content, 'Vui lòng nhập nội dung bảo trì')
-  const startDate = requirePastDay(input.startDate, actor, 'Ngày bắt đầu')
+  const errors = maintenanceErrors(input.content, input.startDate, vnDate(new Date(actor.now)))
+  if (errors.content || errors.startDate) throw new RuleError(errors.content || errors.startDate)
+  const content = input.content.trim()
+  const startDate = input.startDate
   const id = nextCode(
     data.maintenance.map((ticket) => ticket.id),
     'BT-',

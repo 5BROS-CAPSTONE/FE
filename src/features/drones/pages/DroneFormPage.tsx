@@ -1,3 +1,4 @@
+import { createDrone, updateDrone } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -8,7 +9,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { attachedTo, batteryCount, createDrone, profileLabel, updateDrone } from '@/features/fleet/fleetRules'
+import { attachedTo, batteryCount, profileLabel } from '@/features/fleet/fleetRules'
 import { plannedFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -19,7 +20,7 @@ import type { Drone } from '@/types'
 
 export default function DroneFormPage() {
   const { id } = useParams()
-  const { getDrone } = useFleetWork()
+  const { getDrone, fleet } = useFleetWork()
   const drone = id ? getDrone(id) : undefined
   if (id && (!drone || drone.status === 'retired'))
     return (
@@ -27,6 +28,14 @@ export default function DroneFormPage() {
         backTo={fleetPaths.drones}
         title={drone ? 'Drone đã ngưng sử dụng' : 'Không tìm thấy drone'}
         text={drone ? `${drone.name} chỉ còn xem được, không sửa được` : 'Không có drone này'}
+      />
+    )
+  if (!drone && !fleet.profiles.some((p) => p.status === 'active'))
+    return (
+      <TicketNotFound
+        backTo={fleetPaths.profiles}
+        title="Chưa thể thêm drone"
+        text="Hãy tạo UAV Profile trước khi thêm drone."
       />
     )
   return <DroneForm key={id ?? 'new'} drone={drone} />
@@ -74,22 +83,16 @@ function DroneForm({ drone }: { drone?: Drone }) {
 
   const persist = () =>
     drone
-      ? act(
-          (draft, actor) => updateDrone(draft, actor, drone.id, form),
-          `Đã lưu thay đổi của ${form.name.trim()}.`,
-          undefined,
-          () => navigate(fleetPaths.drone(drone.id)),
+      ? act(updateDrone(drone.id, form), `Đã lưu thay đổi của ${form.name.trim()}.`, undefined, () =>
+          navigate(fleetPaths.drone(drone.id)),
         )
-      : act(
-          (draft, actor) => createDrone(draft, actor, form),
-          `Đã thêm ${form.name.trim()}. Gắn pin rồi mở lại để bay.`,
-          undefined,
-          (id) => navigate(fleetPaths.drone(id, 'pin')),
+      : act(createDrone(form), `Đã thêm ${form.name.trim()}. Gắn pin rồi mở lại để bay.`, undefined, (id) =>
+          navigate(fleetPaths.drone(id, 'pin')),
         )
-  const save = () => {
+  const save = async () => {
     setSubmitted(true)
     if (Object.values(errors).some(Boolean)) return
-    if (!drone) setProblem(persist() ?? '')
+    if (!drone) setProblem((await persist()) ?? '')
     else if (changes.length) setConfirming(true)
     else setProblem('Chưa có thay đổi nào để lưu.')
   }
@@ -224,7 +227,7 @@ function DroneForm({ drone }: { drone?: Drone }) {
           </div>
           {profileChanged && (
             <>
-              <FlightImpact flights={plannedFlights(requests, [drone.id])} showEmpty />
+              <FlightImpact target={'/drones/' + drone.id} flights={plannedFlights(requests, [drone.id])} showEmpty />
               <Notice className="">Drone giữ trạng thái Không khả dụng · Chưa gắn pin.</Notice>
             </>
           )}

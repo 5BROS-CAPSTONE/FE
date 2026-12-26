@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRoutes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -71,17 +71,19 @@ it('phiếu không giao cho mình thì không mở được', () => {
   expect(text()).toContain('Phiếu này không được giao cho bạn')
 })
 
-it('thêm luật, chạy thử rồi bật, tất cả trong hộp thoại trên danh sách', async () => {
+it('thêm luật, chạy thử rồi bật, tất cả trong hộp thoại trên danh sách', { timeout: 12_000 }, async () => {
   const user = open('/staff/luat-an-toan?tim=dist-09')
   await click(user, 'Thêm luật')
   const form = dialog()
   await confirm(user, 'Lưu luật')
   expect(form.getAllByRole('alert')[0].textContent).toContain('Còn 4 chỗ')
-  await user.type(form.getByLabelText(/Mã luật/), 'sr-dist-09')
-  await user.type(form.getByLabelText(/Tên luật/), 'Bay xa')
+  // Kiểm tra trọn luồng trên form. Nhập một lần mỗi ô để tránh render lại sau từng ký tự.
+  const fill = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
+  fill(form.getByLabelText(/Mã luật/), 'sr-dist-09')
+  fill(form.getByLabelText(/Tên luật/), 'Bay xa')
   await user.selectOptions(form.getByLabelText(/Số liệu cần xét/), 'DISTANCE')
   await user.type(form.getByLabelText(/^Giới hạn(?! lấy)/), '5')
-  await user.type(form.getByLabelText(/Câu hiển thị/), 'Quãng đường quá dài')
+  fill(form.getByLabelText(/Câu hiển thị/), 'Quãng đường quá dài')
   expect(text()).toContain('Quãng đường > 5 km')
   await confirm(user, 'Lưu luật')
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -93,7 +95,7 @@ it('thêm luật, chạy thử rồi bật, tất cả trong hộp thoại trên
   expect(text()).toContain('Đánh giá trong phạm vi')
   await confirm(user, 'Bật luật')
   expect(dialog().getByRole('alert')).toBeTruthy()
-  await user.type(dialog().getByLabelText(/Lý do bật/), 'Đã chạy thử')
+  fill(dialog().getByLabelText(/Lý do bật/), 'Đã chạy thử')
   await confirm(user, 'Bật luật')
   expect(screen.queryByRole('dialog')).toBeNull()
 

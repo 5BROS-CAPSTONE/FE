@@ -26,7 +26,9 @@ export default function TechnicianHomePage() {
   const items = technicianItems(fleet, now)
   const count = (status: DroneStatus) => drones.filter((drone) => drone.status === status).length
   const listed = (status: DroneStatus) => `${fleetPaths.drones}?tinhTrang=${status}`
-  const old = fleet.batteries.filter((battery) => !battery.retiredAt && isSohExpired(battery, now)).length
+  const old = fleet.batteries.filter(
+    (battery) => !battery.retired && !battery.retiredAt && isSohExpired(battery, now),
+  ).length
   const flights = drones
     .flatMap((drone) => held(drone.id).map((flight) => ({ ...flight, drone })))
     .toSorted((a, b) => `${a.log.date} ${a.log.start}`.localeCompare(`${b.log.date} ${b.log.start}`))
@@ -94,7 +96,7 @@ export default function TechnicianHomePage() {
                     <span className="min-w-0">
                       <strong className="block font-semibold">{ticket.content}</strong>
                       <small className="text-body-sm text-on-surface-variant">
-                        {nameOf(ticket.droneId)} · {ticket.id} · {formatDay(ticket.startDate)}
+                        {nameOf(ticket.droneId)} · {formatDay(ticket.startDate)}
                       </small>
                     </span>
                     <MaintenanceBadge ticket={ticket} />

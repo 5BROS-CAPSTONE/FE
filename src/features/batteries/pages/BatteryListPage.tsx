@@ -25,7 +25,7 @@ export default function BatteryListPage() {
   const [dialog, setDialog] = useState<{ kind: 'retire' | 'edit'; battery: Battery } | null>(null)
   const [state, profileId, search] = [get('tinhTrang'), get('dong'), get('tim')]
   const keyword = search.trim().toLowerCase()
-  const needsReading = (battery: Battery) => !battery.retiredAt && isSohExpired(battery, new Date())
+  const needsReading = (battery: Battery) => !battery.retired && !battery.retiredAt && isSohExpired(battery, new Date())
   const matching = fleet.batteries.filter(
     (battery) =>
       (!profileId || battery.profileId === profileId) &&
@@ -112,14 +112,16 @@ export default function BatteryListPage() {
                     name={battery.code}
                     view={fleetPaths.battery(battery.code)}
                     onEdit={
-                      battery.retiredAt
+                      batteryStatus(battery) === 'retired'
                         ? undefined
                         : () =>
                             editBatteryProblem(fleet, battery, flying)
                               ? setDialog({ kind: 'edit', battery })
                               : navigate(fleetPaths.editBattery(battery.code))
                     }
-                    onRetire={battery.retiredAt ? undefined : () => setDialog({ kind: 'retire', battery })}
+                    onRetire={
+                      batteryStatus(battery) === 'retired' ? undefined : () => setDialog({ kind: 'retire', battery })
+                    }
                   />
                 ),
               },
