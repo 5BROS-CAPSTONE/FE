@@ -1,3 +1,4 @@
+import { useFieldImpact } from '../useFieldImpact'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
@@ -67,6 +68,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
   const step = managerFieldStep(ticket, userName)
   const field = data.fields.find((item) => item.id === ticket.fieldId)
   const stopping = ticket.action === 'DEACTIVATE_FIELD'
+  const impact = useFieldImpact(remote && stopping && dialog === 'perform' ? (ticket.fieldId ?? undefined) : undefined)
   const close = () => setDialog(null)
   const { code } = ticket
   const [problem, setProblem] = useState('')
@@ -212,7 +214,11 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
                     variant="outline"
                     icon="how_to_reg"
                     className="w-full"
-                    onClick={() => setDialog('askConfirm')}
+                    onClick={() =>
+                      remote && ticket.action !== 'DEACTIVATE_FIELD'
+                        ? navigate(staffPaths.editFieldTicket(code) + '?deXuat=1')
+                        : setDialog('askConfirm')
+                    }
                   >
                     Gửi khách xác nhận
                   </Button>
@@ -306,10 +312,13 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
               ? 'Cánh đồng sẽ ngưng sử dụng và không bật lại được.'
               : 'Hệ thống áp dụng đúng đề xuất của khách. Sau đó bạn vẫn sửa lại được trước khi gửi kết quả.'
           }
+          disabled={impact.blocked}
           confirm="Thực hiện"
           onClose={close}
           onConfirm={() => act(performField(code), 'Đã cập nhật cánh đồng. Hãy gửi kết quả cho khách.')}
-        />
+        >
+          {impact.warning}
+        </ConfirmDialog>
       )}
       {dialog === 'deactivate' && field && (
         <DeactivateFieldDialog field={field} ticketCode={ticket.code} onClose={close} />

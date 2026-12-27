@@ -1,4 +1,5 @@
 import {
+  fieldBody,
   missionBody,
   boundaryOf,
   numberOf,
@@ -9,10 +10,9 @@ import {
   write,
 } from '@/features/requests/ticketClient'
 import type { TicketClient, TicketCommand } from '@/features/requests/ticketClient'
-import type { CustomerField } from '@/features/requests/ticketApi'
 import type { Actor } from '@/features/requests/ticketRules'
 import { RuleError } from '@/features/requests/ticketRules'
-import type { RequestsData } from '@/features/requests/types'
+import type { FieldTicketInput, RequestsData } from '@/features/requests/types'
 import { resultLevels, type ResultLevel } from './common'
 import * as fields from './fieldRules'
 import * as handing from './handOver'
@@ -105,14 +105,16 @@ export const proposeMission = (code: string, proposal: missions.MissionProposal)
 })
 
 /** Nội dung cần khách xác nhận nằm ở lý do; đề xuất cánh đồng của khách giữ nguyên. */
-export const askFieldConfirm = (code: string, text: string): TicketCommand<void> => ({
+export const askFieldConfirm = (code: string, text: string, input?: FieldTicketInput): TicketCommand<void> => ({
   demo: (draft, actor) => fields.askFieldConfirm(draft, actor, code, text),
   send: (client) => {
     const field = recordOf(client, code).detail?.field
     if (!field?.action) throw new RuleError('Không đọc được nội dung phiếu. Hãy tải lại trang.')
     return ticketAction(client, code, 'PROPOSE_CHANGE', {
       reason: text.trim(),
-      field: { action: field.action, targetFieldId: field.targetFieldId },
+      field: input
+        ? fieldBody(input, client.snapshot.fields.find((item) => item.field.id === input.fieldId)?.field)
+        : { action: field.action, targetFieldId: field.targetFieldId },
     })
   },
 })
@@ -158,7 +160,8 @@ async function updateField(client: TicketClient, id: string, input: fields.Field
   const byArea = proposal.areaMode === 'AREA'
   const area = numberOf(proposal.areaHa)
   const areaChanged = byArea && (!!field.boundary || area !== shown?.areaHa)
-  const saved = await write<CustomerField['field']>(
+  const changed = !byArea && JSON.stringify(proposal.polygon) !== JSON.stringify(shown?.polygon)
+  await write(
     client,
     `/fields/${id}`,
     {
@@ -170,21 +173,13 @@ async function updateField(client: TicketClient, id: string, input: fields.Field
       referenceLatitude: byArea ? point(input.latitude) : field.referenceLatitude,
       referenceLongitude: byArea ? point(input.longitude) : field.referenceLongitude,
       reason,
+      ...(changed && { boundary: boundaryOf(proposal.polygon) }),
       ...(areaChanged && { declaredArea: area, areaUnit: 'HA', useDeclaredArea: true }),
     },
     'PUT',
   )
-  const boundary = byArea ? null : boundaryOf(proposal.polygon)
-  if (boundary && JSON.stringify(proposal.polygon) !== JSON.stringify(shown?.polygon))
-    await write(
-      client,
-      `/fields/${id}/boundary`,
-      { version: saved.version, boundary, boundarySource: sourceOf(proposal.areaMode), reason },
-      'PUT',
-    )
 }
 
-const sourceOf = (mode: string) => (mode === 'KML' ? 'KML' : 'MANUAL_COORDINATES')
 const point = (value: string) => (value.trim() ? numberOf(value) : null)
 
 export const saveField = (
@@ -206,7 +201,7 @@ export const saveField = (
         name: proposal.name.trim(),
         description: input.description.trim() || null,
         ...(boundary
-          ? { boundary, boundarySource: sourceOf(proposal.areaMode) }
+          ? { boundary, boundarySource: 'MANUAL_COORDINATES' }
           : {
               declaredArea: numberOf(proposal.areaHa),
               areaUnit: 'HA',

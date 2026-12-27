@@ -189,7 +189,14 @@ export interface TicketRecord {
 
 export type Viewer = 'CUSTOMER' | 'MANAGER' | 'EXPERT'
 
+export interface CustomerOption {
+  id: string
+  name: string
+  phoneSuffix: string | null
+}
+
 export interface TicketSnapshot {
+  owners?: CustomerOption[]
   records: TicketRecord[]
   fields: CustomerField[]
   missionTypes: AvailableMissionType[]
@@ -227,7 +234,7 @@ export async function loadTickets(
     )
     return [first, ...rest].flatMap((page) => page.items)
   }
-  const [summaries, fields, missionTypes, staff, notices] = await Promise.all([
+  const [summaries, fields, missionTypes, staff, notices, owners] = await Promise.all([
     all<TicketSummary>('/tickets'),
     !readFields ? [] : all<CustomerField>(viewer === 'CUSTOMER' ? '/me/fields' : '/fields'),
     get<AvailableMissionType[]>('/mission-types/available'),
@@ -235,6 +242,12 @@ export async function loadTickets(
     get<Page<TicketNotice>>(
       `${viewer === 'CUSTOMER' ? '/me/notifications' : '/internal-notifications'}?size=${pageSize}`,
     ).then((page) => page.items),
+    viewer === 'MANAGER'
+      ? get<CustomerOption[]>('/tickets/customers').catch((error: unknown) => {
+          if (signal?.aborted) throw error
+          return undefined
+        })
+      : undefined,
   ])
   // Danh sách cần lịch sử để biết: Expert đã trả lời chưa, cánh đồng theo phiếu đã làm xong chưa.
   const needsHistory = (item: TicketSummary) =>
@@ -266,5 +279,5 @@ export async function loadTickets(
       }
     }),
   )
-  return { records, fields, missionTypes, staff, notices }
+  return { records, fields, missionTypes, staff, notices, owners }
 }
