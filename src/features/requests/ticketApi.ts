@@ -213,6 +213,8 @@ export async function loadTickets(
   token: string,
   viewer: Viewer,
   me: string,
+  /** Admin có thể bỏ quyền xem cánh đồng của Manager; khi đó các trang phiếu vẫn phải mở được. */
+  readFields: boolean,
   code: string | null,
   signal?: AbortSignal,
 ): Promise<TicketSnapshot> {
@@ -227,7 +229,7 @@ export async function loadTickets(
   }
   const [summaries, fields, missionTypes, staff, notices] = await Promise.all([
     all<TicketSummary>('/tickets'),
-    viewer === 'EXPERT' ? [] : all<CustomerField>(viewer === 'CUSTOMER' ? '/me/fields' : '/fields'),
+    !readFields ? [] : all<CustomerField>(viewer === 'CUSTOMER' ? '/me/fields' : '/fields'),
     get<AvailableMissionType[]>('/mission-types/available'),
     viewer === 'MANAGER' ? get<TicketSnapshot['staff']>('/tickets/assignees') : [],
     get<Page<TicketNotice>>(

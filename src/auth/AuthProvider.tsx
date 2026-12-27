@@ -45,7 +45,11 @@ function readSession(portal: Portal): AuthSession | null {
       (isFuture(saved.expiresAt) || canRenew(saved)) &&
       canUsePortal(saved.user, saved.portal)
     )
-      return { ...saved, permissions: filterPermissions(saved.permissions) }
+      return {
+        ...saved,
+        permissions:
+          saved.mode === 'demo' ? demoPermissionsFor(saved.user.roles) : filterPermissions(saved.permissions),
+      }
   } catch {
     /* Discard invalid or inaccessible session storage. */
   }

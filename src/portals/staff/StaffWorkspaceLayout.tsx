@@ -16,7 +16,7 @@ const remoteNote =
   'Phiếu, cánh đồng, đội drone và pin lấy từ máy chủ. Lịch bay chưa nối; chính sách an toàn, rà soát DSS vẫn là dữ liệu mẫu.'
 
 export default function StaffWorkspaceLayout() {
-  const { session } = useAuth()
+  const { session, can } = useAuth()
   const { data, userName, toast, remote } = useRequests()
   const fleet = useFleet()
   const { pathname } = useLocation()
@@ -26,7 +26,7 @@ export default function StaffWorkspaceLayout() {
   const technician = roles.includes('TECHNICIAN')
   const notifications = [
     ...staffNotifications(data, userName),
-    ...(technician ? technicianNotifications(fleet.data, new Date()) : []),
+    ...(technician ? technicianNotifications(fleet.data, new Date(), can) : []),
   ]
   const pathOf = (item: AppNotification) => {
     if (item.to) return item.to
