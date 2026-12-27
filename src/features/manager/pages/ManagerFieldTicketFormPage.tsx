@@ -1,6 +1,8 @@
+import { saveFieldTicket } from '@/features/requests/ticketCommands'
+import { askFieldConfirm } from '../managerCommands'
+import CustomerPicker from '../components/CustomerPicker'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Field, Select } from '@/components/ui/FormFields'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Panel from '@/components/ui/Panel'
 import FieldTicketForm from '@/features/requests/components/FieldTicketForm'
 import { emptyProposal } from '@/features/requests/fieldTicketRules'
@@ -8,7 +10,7 @@ import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import { ownFields } from '@/features/requests/ticketRules'
 import type { FieldTicketInput } from '@/features/requests/types'
-import { customerContact, staffFieldTickets } from '../common'
+import { staffFieldTickets } from '../common'
 import { managerFieldActions, saveTicketForCustomer } from '../fieldRules'
 import { staffPaths } from '../paths'
 
@@ -17,29 +19,62 @@ const blank: FieldTicketInput = { title: '', action: null, fieldId: null, propos
 /** Manager lập phiếu thay khách: chọn khách trước, phần còn lại giống form của khách. */
 export default function ManagerFieldTicketFormPage() {
   const { code } = useParams()
-  const { data, userName, remote, run } = useRequests()
+  const { data, userName, remote, run, act } = useRequests()
   const navigate = useNavigate()
   const ticket = staffFieldTickets(data).find((item) => item.code === code)
   const [customerId, setCustomerId] = useState(ticket?.customerId ?? '')
-  if (remote)
-    return <TicketNotFound backTo={staffPaths.fieldTickets} text="Lập phiếu thay khách chưa nối với máy chủ" />
-  if (code && (!ticket || !managerFieldActions(ticket, userName).edit))
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID())
+  const [params] = useSearchParams()
+  const proposing = remote && params.has('deXuat')
+  if (code && (!ticket || !managerFieldActions(ticket, userName)[proposing ? 'askConfirm' : 'edit']))
     return <TicketNotFound backTo={staffPaths.fieldTickets} text="Không có bản nháp này" />
   return (
     <FieldTicketForm
       key={`${code ?? ''}-${customerId}`}
       ticket={ticket}
+      changeRequest={proposing}
       initial={
         ticket
-          ? { title: ticket.title, action: ticket.action, fieldId: ticket.fieldId, proposal: ticket.proposal }
+          ? {
+              title: ticket.title,
+              action: ticket.action,
+              fieldId: ticket.fieldId,
+              proposal: ticket.proposal,
+              attachments: ticket.attachments ?? [],
+            }
           : blank
       }
       fields={ownFields(data, customerId).filter((field) => field.active)}
-      title={ticket ? 'Sửa bản nháp' : 'Tạo phiếu thay khách'}
-      subtitle="Dùng khi khách yêu cầu qua điện thoại hoặc gặp trực tiếp. Phiếu thuộc về khách và khách theo dõi được."
-      sendNote="Gửi xong, phiếu vào hàng đợi như phiếu khách tự gửi. Bản nháp thì khách chưa thấy."
+      title={proposing ? 'Đề xuất thay đổi cánh đồng' : ticket ? 'Sửa bản nháp' : 'Tạo phiếu thay khách'}
+      subtitle={
+        proposing
+          ? 'Sửa thông tin cần thay đổi, vẽ lại ranh giới hoặc nhập diện tích, rồi ghi lý do để khách kiểm tra.'
+          : 'Dùng khi khách yêu cầu qua điện thoại hoặc gặp trực tiếp. Phiếu thuộc về khách và khách theo dõi được.'
+      }
+      sendNote={
+        proposing
+          ? 'Chỉ thực hiện sau khi khách xác nhận.'
+          : 'Gửi xong, phiếu vào hàng đợi như phiếu khách tự gửi. Bản nháp thì khách chưa thấy.'
+      }
       onCancel={() => navigate(staffPaths.fieldTickets)}
-      onSave={(input, submit) => {
+      onSave={(input, submit, files) => {
+        if (
+          !customerId ||
+          (remote && !ticket && !data.customers.some((customer) => customer.id === customerId && customer.selectable))
+        )
+          return 'Hãy chọn khách hàng'
+        if (proposing && ticket)
+          return act(askFieldConfirm(ticket.code, input.proposal.note, input), 'Đã gửi khách xác nhận.', () =>
+            navigate(staffPaths.fieldTicket(ticket.code)),
+          )
+        if (remote)
+          return act(
+            saveFieldTicket(ticket?.code ?? null, input, submit, { files, requestId }, customerId),
+            submit ? 'Đã gửi phiếu thay khách.' : 'Đã lưu nháp.',
+            (code) =>
+              navigate(submit ? staffPaths.fieldTicket(code) : staffPaths.editFieldTicket(code), { replace: !submit }),
+          )
+
         const result = run(
           (draft, actor) => saveTicketForCustomer(draft, actor, customerId, ticket?.code ?? null, input, submit),
           submit ? 'Đã gửi phiếu thay khách.' : 'Đã lưu nháp.',
@@ -53,23 +88,15 @@ export default function ManagerFieldTicketFormPage() {
       owner={
         <Panel title="Khách hàng">
           <div className="p-5">
-            <Field
-              label="Lập phiếu thay cho"
-              htmlFor="ticket-owner"
-              required
-              hint={
-                ticket ? 'Không đổi khách của phiếu đã lưu.' : 'Đổi khách thì phần đã nhập bên dưới làm lại từ đầu.'
-              }
-            >
-              <Select
-                id="ticket-owner"
-                value={customerId}
-                placeholder="Chọn khách hàng"
-                disabled={!!ticket}
-                options={data.customers.map(({ id }) => ({ value: id, label: `${customerContact(data, id)} · ${id}` }))}
-                onChange={setCustomerId}
-              />
-            </Field>
+            <CustomerPicker
+              id="ticket-owner"
+              value={customerId}
+              disabled={!!ticket}
+              onChange={(id) => {
+                setCustomerId(id)
+                setRequestId(crypto.randomUUID())
+              }}
+            />
           </div>
         </Panel>
       }

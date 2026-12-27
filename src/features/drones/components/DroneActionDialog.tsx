@@ -69,22 +69,29 @@ export default function DroneActionDialog({ drone, action, onClose }: DroneActio
 function UnavailableDialog({ drone, onClose }: Omit<DroneActionDialogProps, 'action'>) {
   const { requests, act } = useFleetWork()
   const [reason, setReason] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const detail = reason.trim()
+  const error = submitted && !detail ? 'Vui lòng nhập lý do' : undefined
   return (
     <ActionDialog
       title={`Chuyển ${drone.name} sang Không khả dụng`}
       description="Dùng khi drone tạm hỏng hoặc chờ linh kiện. Đưa đi bảo trì thì chọn Bắt đầu bảo trì để có phiếu theo dõi."
       confirm="Chuyển sang Không khả dụng"
+      validate={() => {
+        setSubmitted(true)
+        return !!detail
+      }}
       onClose={onClose}
       onConfirm={() =>
-        act(markUnavailable(drone.id, reason), `${drone.name} đã chuyển sang Không khả dụng.`, (draft, actor) =>
-          releaseFlights(draft, actor, drone.id, `${drone.name} không khả dụng: ${reason.trim()}.`),
+        act(markUnavailable(drone.id, detail), `${drone.name} đã chuyển sang Không khả dụng.`, (draft, actor) =>
+          releaseFlights(draft, actor, drone.id, `${drone.name} không khả dụng: ${detail}.`),
         )
       }
     >
-      <Field label="Lý do" htmlFor="unavailable-reason" required hint="Bắt buộc nhập lý do">
+      <Field label="Lý do" htmlFor="unavailable-reason" required hint="Bắt buộc nhập lý do" error={error}>
         <textarea
           id="unavailable-reason"
-          className={inputClass()}
+          className={inputClass(error)}
           maxLength={500}
           placeholder="Ví dụ: Gãy cánh quạt số 3, chờ thay"
           value={reason}
