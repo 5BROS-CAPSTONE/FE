@@ -51,12 +51,12 @@ export function notifyCustomer(data: RequestsData, ticket: Ticket, now: string, 
 }
 
 export const customerName = (data: RequestsData, id: string) =>
-  data.customers.find((customer) => customer.id === id)?.name ?? id
+  data.customers.find((customer) => customer.id === id)?.name ?? 'Chưa có tên khách'
 
 /** Tên kèm số điện thoại, để Manager gọi lại ngay từ phiếu. */
 export function customerContact(data: RequestsData, id: string) {
   const customer = data.customers.find((item) => item.id === id)
-  return customer ? [customer.name, customer.phone].filter(Boolean).join(' · ') : id
+  return customer ? [customer.name, customer.phone].filter(Boolean).join(' · ') : 'Chưa có tên khách'
 }
 
 export const fieldName = (data: RequestsData, id: string | null) =>

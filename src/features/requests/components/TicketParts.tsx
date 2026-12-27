@@ -200,12 +200,16 @@ export function ReasonDialog({
 }
 
 export function ConfirmDialog({
+  disabled = false,
+  children,
   title,
   description,
   confirm,
   onConfirm,
   onClose,
 }: {
+  disabled?: boolean
+  children?: ReactNode
   title: string
   description: string
   confirm: string
@@ -226,7 +230,7 @@ export function ConfirmDialog({
             Quay lại
           </Button>
           <Button
-            disabled={sending}
+            disabled={disabled || sending}
             onClick={() => send(onConfirm, (problem) => (problem ? setError(problem) : onClose()))}
           >
             {sending ? 'Đang gửi…' : confirm}
@@ -234,6 +238,7 @@ export function ConfirmDialog({
         </>
       }
     >
+      {children}
       {error && (
         <p role="alert" className="text-sm text-error">
           {error}

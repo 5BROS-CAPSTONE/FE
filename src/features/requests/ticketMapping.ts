@@ -384,13 +384,23 @@ function proposalOf({ summary, detail }: TicketRecord): FieldProposal {
   const polygon = polygonOf(field?.boundary ?? (field?.areaM2 ? null : kept?.boundary))
   return {
     ...emptyProposal(),
-    name: field?.name ?? summary.fieldName ?? '',
+    name: field?.name ?? kept?.name ?? summary.fieldName ?? '',
     address: field?.address ?? kept?.address ?? '',
     polygon,
     areaMode: !polygon.length && areaM2 ? 'AREA' : 'DRAW',
     areaHa: !polygon.length && areaM2 ? String(hectares(areaM2)) : '',
     reason: field?.deactivationReason ?? '',
   }
+}
+
+function pendingFieldProposal(record: TicketRecord) {
+  const revision = record.detail?.revisions.find((item) => item.status === 'WAITING_CUSTOMER')
+  const field = revision?.field
+  if (!field || !record.detail) return undefined
+  return proposalOf({
+    ...record,
+    detail: { ...record.detail, field: { ...field, createdFieldId: null, areaM2: field.declaredAreaM2 } },
+  })
 }
 
 function fieldTicketOf(record: TicketRecord, me: Me): FieldTicket {
@@ -407,6 +417,8 @@ function fieldTicketOf(record: TicketRecord, me: Me): FieldTicket {
     action: action && fieldActions[action],
     fieldId: detail?.field?.targetFieldId ?? detail?.field?.createdFieldId ?? summary.fieldId,
     proposal: proposalOf(record),
+    ...(status === 'DRAFT' && me.viewer === 'MANAGER' && { createdBy: me.name }),
+    ...(post && { pendingProposal: pendingFieldProposal(record) }),
     needPhase: status === 'NEEDS_INFO' ? (post ? 'post' : 'pre') : null,
     needs: summary.customerTaskReason ?? '',
     decisionReason: status === 'REJECTED' || status === 'CANCELLED' ? (summary.resolutionReason ?? '') : '',
@@ -512,9 +524,19 @@ export function ticketData(snapshot: TicketSnapshot, me: Me): TicketData {
   const fields = ticketFields(records, snapshot.fields.map(fieldRecordOf))
   const customers = new Map(fields.map((field) => [field.customerId, unnamed]))
   for (const { summary } of records) customers.set(summary.customerId, summary.customerName ?? unnamed)
+  const contacts = new Map(snapshot.owners?.map((person) => [person.id, person]))
+  for (const person of contacts.values()) customers.set(person.id, person.name)
   const seen = new Set<string>()
   return {
-    customers: [...customers].map(([id, name]) => ({ id, name })),
+    customers: [...customers].map(([id, name]) => {
+      const suffix = contacts.get(id)?.phoneSuffix
+      return {
+        id,
+        name,
+        ...(suffix && { phone: '•••• ' + suffix }),
+        selectable: me.viewer !== 'MANAGER' || contacts.has(id),
+      }
+    }),
     fields,
     missionTypes,
     fieldTickets: records

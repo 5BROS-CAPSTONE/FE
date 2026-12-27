@@ -2,6 +2,7 @@ import { apiRequest } from '@/auth/api'
 import type { Permission } from '@/auth/model'
 import type { Battery, Drone, MaintenanceTicket, ProfileSpecs, UavProfile } from '@/types'
 import type { FleetData } from './fleetRules'
+import { droneStatusLabels, unavailableLabels } from './labels'
 
 type Page<T> = { items: T[]; totalPages: number }
 type Specifications = {
@@ -66,8 +67,8 @@ interface Lifecycle {
   history: {
     previousStatus: string | null
     newStatus: string
-    reasonDetail: string
-    reasonCode: string
+    reasonDetail: string | null
+    reasonCode: string | null
     changedAt: string
     changedByName?: string | null
   }[]
@@ -262,6 +263,18 @@ function ticketView(t: MaintenanceDto): MaintenanceTicket {
     batteries: t.endedOn ? t.installedBatteryCountAtClose + '/' + t.requiredBatteryCountAtClose : '',
   }
 }
+const statusReasons = new Map([
+  ['NO_BATTERIES', 'Chưa đủ pin'],
+  ['REOPENED', 'Mở lại drone'],
+  ['RETIRED', droneStatusLabels.retired],
+  ['MAINTENANCE', 'Đang bảo trì'],
+  ['MAINTENANCE_COMPLETED', 'Hoàn thành bảo trì'],
+  ['OTHER', unavailableLabels.OTHER],
+])
+const droneFields = new Map([
+  ['name', 'Tên drone'],
+  ['uavProfile', 'UAV Profile'],
+])
 function droneView(d: DroneDto, life?: Lifecycle): Drone {
   const reason = d.unavailableReasonCode
   return {
@@ -272,9 +285,7 @@ function droneView(d: DroneDto, life?: Lifecycle): Drone {
     status: statusOf(d.status),
     unavailableKind:
       reason === 'MAINTENANCE' ? 'MAINTENANCE' : reason === 'NO_BATTERIES' ? 'NO_BATTERY' : reason ? 'OTHER' : null,
-    unavailableReason:
-      d.unavailableReasonDetail ||
-      (reason === 'NO_BATTERIES' ? 'Chưa đủ pin' : reason === 'MAINTENANCE' ? 'Đang bảo trì' : null),
+    unavailableReason: d.unavailableReasonDetail?.trim() || statusReasons.get(reason ?? '') || null,
     addedAt: d.createdAt,
     reservations: d.reservations ?? [],
     installedCount: d.batteryInstallation?.batteryIds.length,
@@ -283,10 +294,10 @@ function droneView(d: DroneDto, life?: Lifecycle): Drone {
       by: h.changedByName || '—',
       from: !h.previousStatus || h.previousStatus === 'CREATED' ? 'new' : statusOf(h.previousStatus),
       to: statusOf(h.newStatus),
-      reason: h.reasonDetail || h.reasonCode,
+      reason: h.reasonDetail?.trim() || statusReasons.get(h.reasonCode ?? '') || '—',
     })),
     changes: (life?.informationChanges ?? []).map((c) => ({
-      field: c.field,
+      field: droneFields.get(c.field) ?? 'Thông tin khác',
       from: c.previousValue,
       to: c.newValue,
       by: c.changedByName || '—',

@@ -52,6 +52,7 @@ interface FieldTicketFormProps {
   subtitle: string
   sendNote: string
   /** Phần chọn khách, chỉ có khi nhân viên lập phiếu thay. */
+  changeRequest?: boolean
   owner?: ReactNode
 }
 
@@ -65,6 +66,7 @@ export default function FieldTicketForm({
   title,
   subtitle,
   sendNote,
+  changeRequest = false,
   owner,
 }: FieldTicketFormProps) {
   const { remote } = useRequests()
@@ -76,6 +78,7 @@ export default function FieldTicketForm({
   const { action, proposal } = input
   const field = fields.find((item) => item.id === input.fieldId)
   // Máy chủ giữ nguyên hành động và cánh đồng của phiếu từ lần lưu đầu tiên.
+  const responseMode = changeRequest || ticket?.status === 'NEEDS_INFO'
   const locked = remote && !!ticket?.action
 
   /** Chỉ gỡ báo lỗi của ô vừa sửa, các ô còn thiếu vẫn giữ báo đỏ. */
@@ -111,6 +114,14 @@ export default function FieldTicketForm({
     const found = fieldTicketErrors(input, submit, field)
     if (remote && submit && action === 'ADD_FIELD' && !proposal.address.trim())
       found.address = 'Vui lòng nhập Địa chỉ cánh đồng'
+    if (changeRequest) {
+      delete found.attachments
+      if (!submit) return
+    }
+    if (responseMode && action !== 'DEACTIVATE_FIELD' && !proposal.note.trim()) {
+      setProblem('Nhập nội dung phản hồi trước khi gửi.')
+      return
+    }
     setErrors(found)
     if (Object.keys(found).length) {
       setProblem(
@@ -213,6 +224,7 @@ export default function FieldTicketForm({
               >
                 <input
                   id="ticket-title"
+                  readOnly={changeRequest}
                   className={inputClass(errors.title)}
                   maxLength={titleMax}
                   placeholder="Ví dụ: Thêm ruộng lúa bờ kênh"
@@ -278,7 +290,7 @@ export default function FieldTicketForm({
                       onChange={propose}
                       onError={(area) => setErrors({ area })}
                     />
-                    {input.attachments && (
+                    {!changeRequest && input.attachments && (
                       <DocumentPicker
                         id="ticket-documents"
                         label="Giấy tờ đất"
@@ -298,9 +310,13 @@ export default function FieldTicketForm({
                       />
                     )}
                     <Field
-                      label="Ghi chú"
+                      label={changeRequest ? 'Lý do đề xuất' : responseMode ? 'Nội dung bổ sung' : 'Ghi chú'}
                       htmlFor="ticket-note"
-                      hint={remote ? 'Gửi cho Manager cùng lúc gửi phiếu, không lưu trong bản nháp.' : undefined}
+                      hint={
+                        remote && !responseMode
+                          ? 'Gửi cho Manager cùng lúc gửi phiếu, không lưu trong bản nháp.'
+                          : undefined
+                      }
                     >
                       <textarea
                         id="ticket-note"
@@ -321,11 +337,19 @@ export default function FieldTicketForm({
             <div className="space-y-3 p-5">
               <p className="mb-4 text-sm text-on-surface-variant">{sendNote}</p>
               <Button type="submit" icon="send" className="w-full" disabled={sending}>
-                {sending ? 'Đang gửi…' : 'Gửi phiếu'}
+                {sending
+                  ? 'Đang gửi…'
+                  : changeRequest
+                    ? 'Gửi khách xác nhận'
+                    : responseMode
+                      ? 'Gửi bổ sung'
+                      : 'Gửi phiếu'}
               </Button>
-              <Button variant="outline" icon="save" className="w-full" disabled={sending} onClick={() => save(false)}>
-                Lưu nháp
-              </Button>
+              {!responseMode && (
+                <Button variant="outline" icon="save" className="w-full" disabled={sending} onClick={() => save(false)}>
+                  Lưu nháp
+                </Button>
+              )}
               <Button variant="secondary" className="w-full" onClick={onCancel}>
                 Hủy
               </Button>

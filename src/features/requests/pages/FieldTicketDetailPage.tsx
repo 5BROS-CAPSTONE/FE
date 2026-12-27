@@ -22,11 +22,11 @@ import { closeField, commentField, confirmField, reopenField, supplementField } 
 import { closedStatuses, ownFields, ownFieldTickets } from '../ticketRules'
 import TicketNotFound from './TicketNotFound'
 
-type Dialog = 'supplement' | 'confirm' | 'close' | 'reopen' | null
+type Dialog = 'supplement' | 'rejectChange' | 'confirm' | 'close' | 'reopen' | null
 
 export default function FieldTicketDetailPage() {
   const { code } = useParams()
-  const { data, customerId, act } = useRequests()
+  const { data, customerId, act, remote } = useRequests()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [files, setFiles] = useState<string[]>([])
@@ -35,7 +35,7 @@ export default function FieldTicketDetailPage() {
   if (!ticket) return <TicketNotFound backTo={requestPaths.fieldTickets} />
   if (ticket.status === 'DRAFT') return <Navigate to={requestPaths.editFieldTicket(ticket.code)} replace />
 
-  const { proposal } = ticket
+  const proposal = ticket.pendingProposal ?? ticket.proposal
   const field = ownFields(data, customerId).find((item) => item.id === ticket.fieldId)
   const area = proposedArea(proposal)
   const proposedAreaText = area === null ? '' : `${formatArea(area)} ha`
@@ -43,7 +43,14 @@ export default function FieldTicketDetailPage() {
   const shapes: MapShape[] = [
     ...(field ? [{ id: field.id, label: field.name, polygon: field.polygon, pin: field.pin }] : []),
     ...(proposal.polygon.length
-      ? [{ id: 'proposal', label: 'Đề xuất của bạn', polygon: proposal.polygon, tone: 'proposal' as const }]
+      ? [
+          {
+            id: 'proposal',
+            label: ticket.pendingProposal ? 'Manager đề xuất' : 'Đề xuất của bạn',
+            polygon: proposal.polygon,
+            tone: 'proposal' as const,
+          },
+        ]
       : []),
   ]
   const step = fieldStep(ticket)
@@ -62,13 +69,31 @@ export default function FieldTicketDetailPage() {
         <div className="min-w-0 space-y-5">
           <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
             {ticket.status === 'NEEDS_INFO' && ticket.needPhase === 'pre' ? (
-              <Button icon="send" onClick={() => setDialog('supplement')}>
+              <Button
+                icon="send"
+                onClick={() =>
+                  remote && !ticket.accepted && ticket.action !== 'DEACTIVATE_FIELD'
+                    ? navigate(requestPaths.editFieldTicket(ticket.code))
+                    : setDialog('supplement')
+                }
+              >
                 Gửi bổ sung
               </Button>
             ) : ticket.status === 'NEEDS_INFO' ? (
-              <Button icon="check_circle" onClick={() => setDialog('confirm')}>
-                Xác nhận thay đổi
-              </Button>
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  disabled={remote && !ticket.pendingProposal}
+                  icon="check_circle"
+                  onClick={() => setDialog('confirm')}
+                >
+                  Xác nhận thay đổi
+                </Button>
+                {remote && (
+                  <Button variant="outline" onClick={() => setDialog('rejectChange')}>
+                    Yêu cầu chỉnh lại
+                  </Button>
+                )}
+              </div>
             ) : ticket.status === 'RESOLVED' ? (
               <div className="flex flex-wrap gap-3">
                 <Button icon="check_circle" onClick={() => setDialog('close')}>
@@ -94,6 +119,20 @@ export default function FieldTicketDetailPage() {
               {ticket.decisionReason || 'Không có ghi chú.'}
             </Notice>
           )}
+          {ticket.pendingProposal && (
+            <Panel title="Nội dung ban đầu của bạn">
+              <div className="p-5">
+                <Facts
+                  items={[
+                    ['Tên', ticket.proposal.name],
+                    ['Địa chỉ', ticket.proposal.address],
+                    ['Diện tích', String(proposedArea(ticket.proposal) ?? '—') + ' ha'],
+                    ['Lý do', ticket.proposal.reason],
+                  ]}
+                />
+              </div>
+            </Panel>
+          )}
           {ticket.result && (
             <Panel title="Kết quả xử lý">
               <p className="whitespace-pre-line p-5 text-body-md">{ticket.result}</p>
@@ -111,7 +150,7 @@ export default function FieldTicketDetailPage() {
                       <tr>
                         <th scope="col">Thông tin</th>
                         <th scope="col">Hiện tại</th>
-                        <th scope="col">Bạn đề xuất</th>
+                        <th scope="col">{ticket.pendingProposal ? 'Manager đề xuất' : 'Bạn đề xuất'}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -197,14 +236,36 @@ export default function FieldTicketDetailPage() {
           )}
         </ReasonDialog>
       )}
+      {dialog === 'rejectChange' && (
+        <ReasonDialog
+          title="Yêu cầu chỉnh lại"
+          description={ticket.needs}
+          label="Nội dung và lý do cần chỉnh"
+          confirm="Gửi yêu cầu"
+          onClose={close}
+          onConfirm={(text) => act(confirmField(ticket.code, text), 'Đã yêu cầu chỉnh lại.')}
+        />
+      )}
       {dialog === 'confirm' && (
         <ConfirmDialog
           title="Xác nhận thay đổi?"
           description="Manager sẽ tiếp tục xử lý theo nội dung vừa thống nhất."
           confirm="Xác nhận thay đổi"
           onClose={close}
-          onConfirm={() => act(confirmField(ticket.code), 'Đã xác nhận thay đổi.')}
-        />
+          onConfirm={() => act(confirmField(ticket.code, undefined, picked, files), 'Đã xác nhận thay đổi.')}
+        >
+          {remote && !stopping && (
+            <DocumentPicker
+              id="change-files"
+              label="Giấy tờ đất bổ sung"
+              note="Cần giấy tờ khi thay đổi ranh giới hoặc diện tích nếu phiếu chưa có giấy tờ."
+              names={files}
+              sent={ticket.attachments}
+              onChange={setFiles}
+              onFiles={(added) => setPicked((current) => mergeFiles(current, added))}
+            />
+          )}
+        </ConfirmDialog>
       )}
       {dialog === 'close' && (
         <ConfirmDialog

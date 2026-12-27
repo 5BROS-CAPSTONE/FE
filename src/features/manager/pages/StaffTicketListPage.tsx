@@ -113,9 +113,8 @@ export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
             : 'Yêu cầu bay của khách, từ lúc gửi tới khi có kết quả.'
         }
         actions={
-          // Máy chủ chưa có thao tác lập phiếu thay khách.
           isField &&
-          !remote && (
+          (!remote || data.customers.some((item) => item.selectable)) && (
             <Button icon="add" onClick={() => navigate(staffPaths.newFieldTicket)}>
               Tạo phiếu thay khách
             </Button>

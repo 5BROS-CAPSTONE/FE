@@ -16,6 +16,8 @@ interface ActionDialogProps {
   extra?: ReactNode
   danger?: boolean
   disabled?: boolean
+  /** Khi trả false, biểu mẫu tự hiển thị lỗi tại trường. */
+  validate?: () => boolean
   children?: ReactNode
   /** Trả câu lỗi để giữ hộp thoại, null khi xong. */
   onConfirm: () => string | null | Promise<string | null>
@@ -33,6 +35,7 @@ export default function ActionDialog({
   extra,
   danger,
   disabled,
+  validate,
   children,
   onConfirm,
   onClose,
@@ -60,14 +63,18 @@ export default function ActionDialog({
           <Button
             variant={danger ? 'danger' : 'primary'}
             disabled={disabled || sending}
-            onClick={() =>
+            onClick={() => {
+              if (validate && !validate()) {
+                setError('')
+                return
+              }
               send(onConfirm, (problem) => {
                 if (!problem) return onClose()
                 setError(problem)
                 // Hộp dài có thể đang cuộn ở dưới, đưa câu lỗi trên đầu vào tầm nhìn.
                 top.current?.parentElement?.scrollTo?.({ top: 0 })
               })
-            }
+            }}
           >
             {sending ? 'Đang gửi…' : confirm}
           </Button>

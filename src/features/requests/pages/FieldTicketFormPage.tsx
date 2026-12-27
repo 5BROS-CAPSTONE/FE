@@ -39,7 +39,8 @@ export default function FieldTicketFormPage() {
   const navigate = useNavigate()
   const kept = (useLocation().state as { note?: string } | null)?.note
   const ticket = ownFieldTickets(data, customerId).find((item) => item.code === code)
-  if (code && ticket?.status !== 'DRAFT') return <TicketNotFound backTo={requestPaths.fieldTickets} />
+  const supplement = ticket?.status === 'NEEDS_INFO' && ticket.needPhase === 'pre'
+  if (code && ticket?.status !== 'DRAFT' && !supplement) return <TicketNotFound backTo={requestPaths.fieldTickets} />
   const fields = ownFields(data, customerId).filter((field) => field.active)
   const initial: FieldTicketInput = ticket
     ? {
@@ -59,14 +60,21 @@ export default function FieldTicketFormPage() {
       ticket={ticket}
       initial={initial}
       fields={fields}
-      title={ticket ? 'Sửa bản nháp' : 'Tạo phiếu cánh đồng'}
-      subtitle="Mỗi phiếu chỉ một hành động trên một cánh đồng. Cần nhiều thao tác thì gửi nhiều phiếu."
+      title={supplement ? 'Bổ sung phiếu cánh đồng' : ticket ? 'Sửa bản nháp' : 'Tạo phiếu cánh đồng'}
+      subtitle={supplement ? ticket.needs : 'Mỗi phiếu chỉ một hành động trên một cánh đồng.'}
       sendNote="Đội vận hành sẽ xác minh trước khi cập nhật cánh đồng của bạn."
       onCancel={() => navigate(requestPaths.fieldTickets)}
       onSave={(input, submit, files) =>
         act(
-          saveFieldTicket(ticket?.code ?? null, input, submit, { files, requestId }),
-          submit ? 'Đã gửi phiếu cho Mission Manager.' : 'Đã lưu nháp.',
+          saveFieldTicket(
+            ticket?.code ?? null,
+            input,
+            submit,
+            { files, requestId },
+            undefined,
+            supplement ? input.proposal.note.trim() : undefined,
+          ),
+          supplement ? 'Đã gửi bổ sung.' : submit ? 'Đã gửi phiếu cho Mission Manager.' : 'Đã lưu nháp.',
           (code) => {
             if (submit) navigate(requestPaths.fieldTicket(code))
             // Ghi chú chỉ gửi đi cùng phiếu, nên mang theo khi mở lại bản nháp vừa lưu.

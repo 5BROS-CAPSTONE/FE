@@ -95,7 +95,7 @@ export default function ManagerFieldsPage() {
             label="Lọc theo khách hàng"
             value={customer}
             placeholder="Mọi khách hàng"
-            options={data.customers.map(({ id, name }) => ({ value: id, label: name }))}
+            options={data.customers.map(({ id }) => ({ value: id, label: customerContact(data, id) }))}
             onChange={(khach) => filter({ khach })}
           />
         </div>
@@ -149,7 +149,7 @@ export default function ManagerFieldsPage() {
                     </>
                   ),
                 },
-                { label: 'Khách', cell: (field) => customerName(data, field.customerId) },
+                { label: 'Khách', cell: (field) => customerContact(data, field.customerId) },
                 { label: 'Diện tích', cell: (field) => `${field.areaHa.toFixed(1)} ha` },
                 { label: 'Địa chỉ', cell: (field) => field.address || '—' },
                 {

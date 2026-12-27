@@ -41,6 +41,7 @@ export interface MissionResult extends Message {
 }
 
 export interface Customer {
+  selectable?: boolean
   id: string
   name: string
   phone?: string
@@ -113,6 +114,7 @@ interface TicketBase {
 }
 
 export interface FieldTicket extends TicketBase, FieldTicketInput {
+  pendingProposal?: FieldProposal
   /** pre: cần bổ sung trước khi tiếp nhận; post: cần xác nhận thay đổi sau khi tiếp nhận. */
   needPhase: 'pre' | 'post' | null
   needs: string

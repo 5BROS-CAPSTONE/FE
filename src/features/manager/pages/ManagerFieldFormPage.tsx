@@ -1,7 +1,8 @@
+import CustomerPicker from '../components/CustomerPicker'
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
-import { Field, Select } from '@/components/ui/FormFields'
+import { Field } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
@@ -15,7 +16,6 @@ import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import type { FieldProposal, FieldRecord, FieldTicket } from '@/features/requests/types'
 import { useSending } from '@/features/requests/useSending'
-import { customerContact } from '../common'
 import BasisPicker from '../components/BasisPicker'
 import {
   basisTickets,
@@ -155,30 +155,12 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
         <div className="min-w-0 space-y-5">
           <Panel title="1. Thông tin cánh đồng">
             <div className="space-y-5 p-5">
-              <Field
-                label="Khách sở hữu"
-                htmlFor="field-owner"
-                required
-                hint={
-                  field
-                    ? 'Không đổi chủ của cánh đồng đã có.'
-                    : remote
-                      ? 'Chỉ hiện khách đã có cánh đồng hoặc đã gửi phiếu.'
-                      : undefined
-                }
-              >
-                <Select
-                  id="field-owner"
-                  value={input.customerId}
-                  placeholder="Chọn khách hàng"
-                  disabled={!!field || !!ticket}
-                  options={data.customers.map(({ id }) => ({
-                    value: id,
-                    label: remote ? customerContact(data, id) : `${customerContact(data, id)} · ${id}`,
-                  }))}
-                  onChange={(customerId) => change({ customerId })}
-                />
-              </Field>
+              <CustomerPicker
+                id="field-owner"
+                value={input.customerId}
+                disabled={!!field || !!ticket}
+                onChange={(customerId) => change({ customerId })}
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Tên cánh đồng" htmlFor="field-name" required>
                   <input

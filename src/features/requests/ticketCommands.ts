@@ -32,10 +32,16 @@ async function saveDraft(
   title: string,
   content: object,
   requestId: string,
+  owner?: string,
 ) {
   const known = code ? recordOf(client, code) : null
   const draft =
-    known?.summary ?? (await write<TicketSummary>(client, '/tickets', { kind, title: title.trim(), requestId }))
+    known?.summary ??
+    (await write<TicketSummary>(client, owner ? `/tickets/customers/${owner}/field-drafts` : '/tickets', {
+      kind,
+      title: title.trim(),
+      requestId,
+    }))
   const saved = await write<TicketSummary>(
     client,
     `/tickets/${draft.id}/draft`,
@@ -76,8 +82,23 @@ export const saveFieldTicket = (
   input: FieldTicketInput,
   sending: boolean,
   { files, requestId }: Sending,
+  owner?: string,
+  supplement?: string,
 ): TicketCommand<string> => ({
-  demo: (draft, actor) => (sending ? fields.submitFieldTicket : fields.saveFieldDraft)(draft, actor, code, input),
+  demo: (draft, actor) => {
+    if (owner || supplement) {
+      if (sending) {
+        const target = draft.fields.find(
+          (item) => item.id === input.fieldId && item.customerId === (owner ?? actor.customerId),
+        )
+        const errors = fields.fieldTicketErrors(input, true, target)
+        const message = Object.values(errors)[0]
+        if (message) throw new RuleError(message)
+      }
+      return code ?? ''
+    }
+    return (sending ? fields.submitFieldTicket : fields.saveFieldDraft)(draft, actor, code, input)
+  },
   send: async (client) => {
     if (sending && input.action === 'ADD_FIELD' && !input.proposal.address.trim())
       throw new RuleError('Vui lòng nhập Địa chỉ cánh đồng')
@@ -89,15 +110,31 @@ export const saveFieldTicket = (
       input.title,
       { field: body },
       requestId,
+      owner,
     )
     // Phiếu ngưng cánh đồng không kèm giấy tờ.
-    if (input.action !== 'DEACTIVATE_FIELD') await syncFiles(client, saved, sent, input.attachments ?? [], files, true)
+    if (input.action !== 'DEACTIVATE_FIELD')
+      await syncFiles(client, saved, sent, input.attachments ?? [], files, !supplement)
     if (!sending) return saved.code
+    if (supplement) {
+      await write(client, `/tickets/${saved.id}/actions`, {
+        version: saved.version,
+        action: 'PROVIDE_INFORMATION',
+        content: supplement,
+      })
+      return saved.code
+    }
     await submit(client, saved, requestId)
-    // BE không có ô ghi chú riêng, nên ghi chú đi theo phiếu như một trao đổi. Phiếu đã gửi xong rồi,
-    // ghi chú lỗi thì không báo cả phiếu là lỗi.
     const note = input.proposal.note.trim()
-    if (note) await write(client, `/tickets/${saved.id}/comments`, { content: note }).catch(() => undefined)
+    if (note) {
+      try {
+        await write(client, `/tickets/${saved.id}/comments`, { content: note })
+      } catch {
+        throw new RuleError(
+          `Phiếu ${saved.code} đã gửi nhưng ghi chú chưa được lưu. Mở phiếu để gửi lại ghi chú trong Trao đổi.`,
+        )
+      }
+    }
     return saved.code
   },
 })
@@ -152,11 +189,24 @@ export const requestCancel = (code: string, reason: string): TicketCommand<void>
   },
 })
 
-export const confirmField = (code: string): TicketCommand<void> => ({
+export const confirmField = (
+  code: string,
+  feedback?: string,
+  files: File[] = [],
+  names: string[] = [],
+): TicketCommand<void> => ({
   demo: (draft, actor) => fields.confirmFieldChange(draft, actor, code),
-  send: (client) => {
+  send: async (client) => {
     const waiting = recordOf(client, code).detail?.revisions.find((item) => item.status === 'WAITING_CUSTOMER')
     if (!waiting) throw new RuleError('Đề xuất này không còn hiệu lực. Hãy tải lại trang.')
+    if (feedback)
+      return ticketAction(client, code, 'REQUEST_CHANGES', {
+        revisionNo: waiting.number,
+        content: feedback,
+        reason: feedback,
+      })
+    const { summary, files: sent = [] } = recordOf(client, code)
+    await syncFiles(client, summary, sent, names, files, false)
     return ticketAction(client, code, 'ACCEPT_CHANGE', { revisionNo: waiting.number })
   },
 })
