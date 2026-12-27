@@ -31,6 +31,7 @@ export const rolePermissions: Record<BackendRole, Permission[]> = {
     'mission-type:read',
     'operating-config:read',
     'audit:read-operations',
+    'weather:read',
   ],
   EXPERT: [
     'uav-profile:read',
@@ -41,8 +42,9 @@ export const rolePermissions: Record<BackendRole, Permission[]> = {
     'mission-type:update-capabilities',
     'operating-config:read',
     'operating-config:update',
+    'weather:read',
   ],
-  OPERATOR: ['operating-config:read'],
+  OPERATOR: ['operating-config:read', 'weather:read'],
   // Nhóm chốt 24/12/2026: Expert và Kỹ thuật viên cùng quản lý UAV Profile; drone và pin chỉ Kỹ thuật viên; Admin chỉ xem.
   TECHNICIAN: [
     'uav-profile:read',

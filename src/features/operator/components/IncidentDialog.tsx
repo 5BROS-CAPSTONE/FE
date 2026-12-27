@@ -13,7 +13,7 @@ const notes = [
 ] as const
 
 interface IncidentDialogProps {
-  onSave: (input: IncidentInput) => string | null
+  onSave: (input: IncidentInput) => string | null | Promise<string | null>
   onClose: () => void
 }
 

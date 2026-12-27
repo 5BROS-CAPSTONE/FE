@@ -6,6 +6,7 @@ import Notice from '@/components/ui/Notice'
 import Segmented from '@/components/ui/Segmented'
 import { formatArea } from '@/features/operations/geometry'
 import type { FlightLog, MissionType } from '@/features/requests/types'
+import { useSending } from '@/features/requests/useSending'
 import { toInputTime, type ResultInput } from '../flightRules'
 import type { FlightDrone } from '../preflight'
 
@@ -20,7 +21,7 @@ interface ResultFormProps {
   areaHa: number
   drone: FlightDrone
   places: { value: string; label: string }[]
-  onSave: (input: ResultInput) => string | null
+  onSave: (input: ResultInput) => string | null | Promise<string | null>
 }
 
 export default function ResultForm({ log, type, areaHa, drone, places, onSave }: ResultFormProps) {
@@ -38,6 +39,7 @@ export default function ResultForm({ log, type, areaHa, drone, places, onSave }:
     batteryAt: toInputTime(new Date()),
   }))
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   const change = (patch: Partial<ResultInput>) => {
     setInput((value) => ({ ...value, ...patch }))
     setError('')
@@ -60,7 +62,10 @@ export default function ResultForm({ log, type, areaHa, drone, places, onSave }:
       className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault()
-        setError(onSave(input) ?? '')
+        send(
+          () => onSave(input),
+          (problem) => setError(problem ?? ''),
+        )
       }}
     >
       <Field label="Kết quả chuyến bay" htmlFor="outcome" required>
@@ -149,8 +154,8 @@ export default function ResultForm({ log, type, areaHa, drone, places, onSave }:
           {error}
         </Notice>
       )}
-      <Button type="submit" icon="save">
-        Lưu kết quả
+      <Button type="submit" icon="save" disabled={sending}>
+        {sending ? 'Đang gửi…' : 'Lưu kết quả'}
       </Button>
     </form>
   )

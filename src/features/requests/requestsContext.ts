@@ -1,9 +1,14 @@
 import { createContext, useContext } from 'react'
+import type { TicketCommand } from './ticketClient'
 import type { Actor } from './ticketRules'
 import type { RequestsData } from './types'
 
 export interface RequestsStore {
   data: RequestsData
+  /** true khi phiếu và cánh đồng lấy từ máy chủ. */
+  remote: boolean
+  /** Chưa hiện được nội dung trang: đang tải, hoặc tải lỗi kèm nút thử lại. */
+  gate?: { problem: string; retry: () => void }
   /** Rỗng khi người dùng là nhân viên. */
   customerId: string
   userName: string
@@ -16,6 +21,16 @@ export interface RequestsStore {
     action: (data: RequestsData, actor: Actor) => T,
     success?: string,
   ) => { ok: true; value: T } | { ok: false; error: string }
+  /**
+   * Chạy một thao tác trên phiếu hoặc cánh đồng, ở bản demo lẫn khi nối máy chủ.
+   * Trả câu lỗi, hoặc null khi xong; `onDone` chạy sau khi đã lưu.
+   */
+  act: <T>(
+    command: TicketCommand<T>,
+    success: string,
+    onDone?: (value: T) => void,
+  ) => string | null | Promise<string | null>
+  markRead: (id: string) => void
 }
 
 export const RequestsContext = createContext<RequestsStore | null>(null)

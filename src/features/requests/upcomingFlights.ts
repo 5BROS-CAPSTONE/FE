@@ -1,6 +1,7 @@
 import type { BadgeTone } from '@/components/ui/Badge'
 import { vnDate } from './dates'
-import { missionTypeLabels, shiftLabels } from './labels'
+import { shiftLabels } from './labels'
+import { missionTypeName } from './missionTypes'
 import { closedStatuses, ownFields, ownMissionTickets } from './ticketRules'
 import type { MissionTicket, RequestsData } from './types'
 
@@ -40,7 +41,7 @@ export function upcomingFlights(data: RequestsData, customerId: string, now = ne
     )
     .map((ticket) => ({
       code: ticket.code,
-      title: ticket.terms.type ? missionTypeLabels[ticket.terms.type] : ticket.title,
+      title: missionTypeName(ticket.terms) || ticket.title,
       date: ticket.terms.date,
       shift: ticket.terms.shift ? shiftLabels[ticket.terms.shift] : '',
       fieldName: fields.find((field) => field.id === ticket.terms.fieldId)?.name ?? '',

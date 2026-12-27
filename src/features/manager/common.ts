@@ -1,5 +1,5 @@
 import type { Actor } from '@/features/requests/ticketRules'
-import { RuleError } from '@/features/requests/ticketRules'
+import { RuleError, requireText } from '@/features/requests/ticketRules'
 import type { FieldTicket, MissionTicket, RequestsData } from '@/features/requests/types'
 
 type Ticket = FieldTicket | MissionTicket
@@ -17,10 +17,23 @@ export function requireTicket<T extends Ticket>(tickets: T[], code: string): T {
   return ticket
 }
 
+export const findTicket = (data: RequestsData, code: string): Ticket =>
+  requireTicket<Ticket>([...data.missionTickets, ...data.fieldTickets], code)
+
 export const isMine = (ticket: Ticket, me: string) => ticket.assignee === 'manager' && ticket.handler === me
 
-export function record(ticket: Ticket, actor: Actor, label: string) {
-  ticket.history.push({ at: actor.now, actor: actor.name, label, status: ticket.status })
+/** Khách bổ sung xong thì phiếu về đúng Manager đã hỏi, người khác không mở thay được. */
+export const canReview = (ticket: Ticket, me: string) =>
+  ticket.status === 'SUBMITTED' && (!ticket.remote || !ticket.handler || ticket.handler === me)
+
+export function record(ticket: Ticket, actor: Actor, label: string, internal = false) {
+  ticket.history.push({
+    at: actor.now,
+    actor: actor.name,
+    label,
+    status: ticket.status,
+    ...(internal && { internal }),
+  })
   ticket.updatedAt = actor.now
 }
 
@@ -48,3 +61,10 @@ export function customerContact(data: RequestsData, id: string) {
 
 export const fieldName = (data: RequestsData, id: string | null) =>
   data.fields.find((field) => field.id === id)?.name ?? ''
+
+export const resultLevels = ['Hoàn tất', 'Hoàn tất một phần', 'Dừng xử lý'] as const
+export type ResultLevel = (typeof resultLevels)[number]
+
+/** Phiếu chưa xong hết thì phải nói lý do cho khách. */
+export const resultReason = (level: string, reason: string) =>
+  level === resultLevels[0] ? '' : requireText(reason, 'Vui lòng nhập lý do chưa hoàn tất')

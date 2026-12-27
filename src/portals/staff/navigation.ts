@@ -48,7 +48,7 @@ export const staffNavigation: NavItem[] = [
     ],
   },
   { to: '/staff/pin', label: 'Pin', icon: 'battery_charging_full', roles: ['TECHNICIAN'] },
-  { to: '/staff/du-lieu-moi-truong', label: 'Dữ liệu môi trường', icon: 'thermostat', roles: ['EXPERT'] },
+  { to: '/staff/du-lieu-moi-truong', label: 'Thời tiết', icon: 'partly_cloudy_day', permission: 'weather:read' },
   {
     label: 'Báo cáo',
     icon: 'bar_chart',

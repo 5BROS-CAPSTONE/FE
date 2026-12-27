@@ -3,9 +3,12 @@ const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api
 
 export class ApiError extends Error {
   status: number
-  constructor(message: string, status: number) {
+  /** Mã lỗi của máy chủ, khi có. */
+  code?: string
+  constructor(message: string, status: number, code?: string) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 
@@ -40,6 +43,14 @@ const errorMessages: Record<string, string> = {
   MISSION_TYPE_CODE_EXISTS: 'Mã loại nhiệm vụ này đã có. Hãy đặt mã khác.',
   MISSION_TYPE_NOT_FOUND: 'Không tìm thấy loại nhiệm vụ. Hãy tải lại trang.',
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
+  CANCELLATION_PENDING: 'Khách đang xin hủy phiếu này. Cần quyết định yêu cầu hủy trước.',
+  FLIGHT_IN_PROGRESS: 'Còn chuyến đang bay. Hãy chờ chuyến kết thúc rồi hủy phiếu.',
+  MISSION_DATE_IN_PAST: 'Ngày hoặc khung giờ này đã qua. Hãy chọn ngày hoặc khung giờ khác.',
+  TICKET_NOT_RESPONSIBLE: 'Chỉ Manager đã tiếp nhận được thu hồi về mình.',
+  INVALID_TIME_SLOT: 'Chọn một ngày và một khung giờ: 06:00–11:00 hoặc 13:00–18:00.',
+  WEATHER_UNAVAILABLE: 'Dịch vụ thời tiết đang không trả lời. Hãy thử lại sau ít phút.',
+  FIELD_LOCATION_MISSING: 'Cánh đồng này chưa có vị trí trên bản đồ nên chưa xem được thời tiết.',
+  INVALID_WEATHER_RANGE: 'Khoảng ngày không hợp lệ. Hãy chọn lại.',
   EMAIL_ALREADY_EXISTS: 'Email này đã được cấp cho một tài khoản khác.',
   USER_NOT_FOUND: 'Không tìm thấy tài khoản. Có thể ai đó vừa xoá hoặc đổi email.',
   LAST_ADMIN_REQUIRED: 'Hệ thống phải còn ít nhất một Quản trị viên đang hoạt động.',
@@ -48,10 +59,36 @@ const errorMessages: Record<string, string> = {
   ACTIVATION_TOKEN_EXPIRED: 'Link đã hết hạn. Hãy nhờ quản trị viên gửi link mới.',
   CUSTOMER_PASSWORD_BY_LINK: 'Khách hàng tự đặt mật khẩu qua link. Hãy tạo link mới cho khách.',
   NOT_A_CUSTOMER: 'Tài khoản này không phải khách hàng.',
+  TICKET_NOT_FOUND: 'Không tìm thấy phiếu này, hoặc bạn không được xem.',
+  TICKET_STATE_CONFLICT: 'Phiếu đã đổi trạng thái nên không làm được thao tác này nữa.',
+  TICKET_ACCESS_DENIED: 'Phiếu này không chờ bạn xử lý.',
+  TICKET_NOT_ASSIGNED: 'Phiếu này đang do người khác xử lý.',
+  TICKET_NOT_OWNED: 'Chỉ khách hàng sở hữu phiếu mới làm được thao tác này.',
+  INVALID_TICKET_REQUIREMENTS: 'Nội dung phiếu còn thiếu hoặc chưa hợp lệ. Hãy kiểm tra lại các ô đã nhập.',
+  REQUEST_ID_USED: 'Yêu cầu này đã được gửi. Hãy tải lại trang rồi thử lại.',
+  LAND_DOCUMENT_REQUIRED: 'Vui lòng đính kèm giấy tờ đất.',
+  PDF_TOO_LARGE: 'File PDF vượt dung lượng cho phép.',
+  INVALID_DOCUMENT_FILE: 'File không hợp lệ. Chỉ nhận PDF, JPG hoặc PNG, tối đa 10 file mỗi phiếu.',
+  TICKET_ATTACHMENT_NOT_FOUND: 'Không tìm thấy file này. Hãy tải lại trang.',
+  ATTACHMENT_STORAGE_UNAVAILABLE: 'Nơi lưu file đang không trả lời. Hãy thử lại sau ít phút.',
+  FLIGHT_NOT_FINISHED: 'Còn chuyến bay chưa kết thúc. Hãy chờ bay xong hoặc hủy chuyến đó trước.',
+  FIELD_NOT_FOUND: 'Không tìm thấy cánh đồng này.',
+  FIELD_INACTIVE: 'Cánh đồng này đã ngưng sử dụng.',
+  AREA_REQUIRED: 'Cần nhập diện tích hoặc ranh giới cánh đồng.',
+  REASON_OR_TICKET_REQUIRED: 'Hãy nhập lý do thay đổi.',
+  CUSTOMER_NOT_FOUND: 'Không tìm thấy khách hàng này.',
+  NOTIFICATION_NOT_FOUND: 'Không tìm thấy thông báo này.',
   CUSTOMER_ROLE_LOCKED: 'Không đổi được giữa vai trò khách hàng và nhân viên. Hãy tạo tài khoản mới.',
 }
 
-export async function apiRequest<T>(path: string, token?: string, options: RequestInit = {}): Promise<T> {
+export interface ApiOptions extends RequestInit {
+  /** Mặc định 12 giây; tải file lên hoặc xuống thì cần lâu hơn. */
+  timeoutMs?: number
+  /** `blob` để nhận nguyên file thay vì JSON. */
+  as?: 'json' | 'blob'
+}
+
+export async function apiRequest<T>(path: string, token?: string, options: ApiOptions = {}): Promise<T> {
   try {
     return await send<T>(path, token, options)
   } catch (error) {
@@ -63,9 +100,13 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
   }
 }
 
-async function send<T>(path: string, token: string | undefined, options: RequestInit): Promise<T> {
+async function send<T>(
+  path: string,
+  token: string | undefined,
+  { timeoutMs = 12000, as = 'json', ...options }: ApiOptions,
+): Promise<T> {
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 12000)
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(`${baseUrl}${path}`, {
       ...options,
@@ -96,9 +137,11 @@ async function send<T>(path: string, token: string | undefined, options: Request
             ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
             : problem?.detail || 'Không thể thực hiện yêu cầu. Vui lòng thử lại.'),
         response.status,
+        problem?.code,
       )
     }
-    return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
+    if (response.status === 204) return undefined as T
+    return (await (as === 'blob' ? response.blob() : response.json())) as T
   } catch (error) {
     if (error instanceof ApiError) throw error
     throw new Error('Không thể kết nối máy chủ. Kiểm tra BE, địa chỉ API và cấu hình CORS rồi thử lại.')

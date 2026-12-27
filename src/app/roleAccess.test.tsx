@@ -126,7 +126,7 @@ describe('trong cổng nhân viên, role khác nhau không vào màn của nhau'
     '/staff/drones/d-t25-2/bao-tri/BT-003': ['MANAGER', 'TECHNICIAN'],
     '/staff/loai-nhiem-vu': ['MANAGER', 'EXPERT'],
     '/staff/thiet-lap': ['MANAGER', 'EXPERT', 'OPERATOR', 'TECHNICIAN'],
-    '/staff/du-lieu-moi-truong': ['EXPERT'],
+    '/staff/du-lieu-moi-truong': ['MANAGER', 'EXPERT', 'OPERATOR'],
     '/staff/ra-soat-override': ['MANAGER', 'EXPERT'],
     '/staff/ra-soat-override/DSS-0031': ['MANAGER', 'EXPERT'],
     ...Object.fromEntries(

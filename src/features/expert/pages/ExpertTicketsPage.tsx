@@ -11,9 +11,9 @@ import { customerName } from '@/features/manager/common'
 import { ticketStages } from '@/features/manager/staffItems'
 import { TicketBadge } from '@/features/requests/components/TicketParts'
 import { formatMoment } from '@/features/requests/dates'
-import { missionTypeLabels, ticketStatusLabels } from '@/features/requests/labels'
+import { fieldActionLabels, missionTypeLabels, ticketStatusLabels } from '@/features/requests/labels'
 import { useRequests } from '@/features/requests/requestsContext'
-import { awaitsOpinion, expertStep, expertTickets, holderText } from '../expertTickets'
+import { awaitsOpinion, expertStep, expertTickets, holderText, ticketTypeLabel } from '../expertTickets'
 import { expertPaths } from '../paths'
 
 export default function ExpertTicketsPage() {
@@ -30,7 +30,7 @@ export default function ExpertTicketsPage() {
     (ticket) =>
       stage.statuses.includes(ticket.status) &&
       (!status || ticket.status === status) &&
-      (!type || ticket.terms.type === type) &&
+      (!type || ('terms' in ticket ? ticket.terms.type : ticket.action) === type) &&
       (!waiting || awaitsOpinion(ticket, userName)) &&
       [ticket.code, ticket.title, customerName(data, ticket.customerId)]
         .join(' ')
@@ -62,7 +62,10 @@ export default function ExpertTicketsPage() {
             label="Lọc theo loại phiếu"
             value={type}
             placeholder="Mọi loại phiếu"
-            options={Object.entries(missionTypeLabels).map(([value, label]) => ({ value, label }))}
+            options={Object.entries({ ...missionTypeLabels, ...fieldActionLabels }).map(([value, label]) => ({
+              value,
+              label,
+            }))}
             onChange={(value) => set('loai', value)}
           />
         </div>
@@ -110,7 +113,7 @@ export default function ExpertTicketsPage() {
               },
               {
                 label: 'Loại phiếu',
-                cell: (ticket) => (ticket.terms.type ? missionTypeLabels[ticket.terms.type] : '—'),
+                cell: (ticket) => ticketTypeLabel(ticket) || '—',
               },
               {
                 label: 'Trạng thái',
@@ -118,7 +121,7 @@ export default function ExpertTicketsPage() {
               },
               { label: 'Khách hàng', cell: (ticket) => customerName(data, ticket.customerId) },
               { label: 'Manager phụ trách', cell: (ticket) => ticket.manager ?? 'Chưa có' },
-              { label: 'Người xử lý', cell: (ticket) => holderText(ticket, userName) },
+              { label: 'Người xử lý hiện tại', cell: (ticket) => holderText(ticket, userName) },
               { label: 'Cập nhật', cell: (ticket) => formatMoment(ticket.updatedAt) },
               {
                 label: 'Thao tác',

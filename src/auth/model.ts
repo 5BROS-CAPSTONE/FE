@@ -31,6 +31,7 @@ export const allPermissions = [
   'operating-config:update',
   'system-setting:read',
   'system-setting:update',
+  'weather:read',
 ] as const
 
 export type Permission = (typeof allPermissions)[number]

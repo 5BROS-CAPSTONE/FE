@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Field, NumberInput } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Segmented from '@/components/ui/Segmented'
-import { earliestMissionDate } from '@/features/requests/dates'
+import { vnDate } from '@/features/requests/dates'
 import type { MissionTicket } from '@/features/requests/types'
 import type { MissionProposal } from '../missionRules'
 import ActionDialog from './ActionDialog'
@@ -12,7 +12,7 @@ interface ProposeDialogProps {
   /** Đổi lịch, hoặc đổi diện tích và nội dung. */
   part: 'time' | 'scope'
   area: number
-  onConfirm: (proposal: MissionProposal) => string | null
+  onConfirm: (proposal: MissionProposal) => string | null | Promise<string | null>
   onClose: () => void
 }
 
@@ -41,7 +41,7 @@ export default function ProposeDialog({ ticket, part, area, onConfirm, onClose }
               id="propose-date"
               type="date"
               className={inputClass()}
-              min={earliestMissionDate()}
+              min={vnDate(new Date())}
               value={proposal.date}
               onChange={(event) => change({ date: event.target.value })}
             />

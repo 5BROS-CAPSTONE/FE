@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import Notice from '@/components/ui/Notice'
+import { useSending } from '@/features/requests/useSending'
 
 interface ActionDialogProps {
   title: string
@@ -36,8 +37,8 @@ export default function ActionDialog({
   onConfirm,
   onClose,
 }: ActionDialogProps) {
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   const top = useRef<HTMLDivElement>(null)
   return (
     <Modal
@@ -48,29 +49,27 @@ export default function ActionDialog({
       wide={form}
       keepOpen={form}
       onClose={() => {
-        if (!saving) onClose()
+        if (!sending) onClose()
       }}
       footer={
         <>
           {extra}
-          <Button variant="outline" disabled={saving} onClick={onClose}>
+          <Button variant="outline" disabled={sending} onClick={onClose}>
             {cancel}
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
-            disabled={disabled || saving}
-            onClick={async () => {
-              const result = onConfirm()
-              if (result instanceof Promise) setSaving(true)
-              const problem = result instanceof Promise ? await result : result
-              setSaving(false)
-              if (!problem) return onClose()
-              setError(problem)
-              // Hộp dài có thể đang cuộn ở dưới, đưa câu lỗi trên đầu vào tầm nhìn.
-              top.current?.parentElement?.scrollTo?.({ top: 0 })
-            }}
+            disabled={disabled || sending}
+            onClick={() =>
+              send(onConfirm, (problem) => {
+                if (!problem) return onClose()
+                setError(problem)
+                // Hộp dài có thể đang cuộn ở dưới, đưa câu lỗi trên đầu vào tầm nhìn.
+                top.current?.parentElement?.scrollTo?.({ top: 0 })
+              })
+            }
           >
-            {confirm}
+            {sending ? 'Đang gửi…' : confirm}
           </Button>
         </>
       }

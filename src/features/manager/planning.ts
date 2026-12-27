@@ -1,5 +1,5 @@
 import type { Point } from '@/features/operations/geometry'
-import { earliestMissionDate, formatDay, vnDate } from '@/features/requests/dates'
+import { formatDay, vnDate } from '@/features/requests/dates'
 import { shiftLabels } from '@/features/requests/labels'
 import type { Actor } from '@/features/requests/ticketRules'
 import { notifyStaff, requireText, RuleError } from '@/features/requests/ticketRules'
@@ -13,7 +13,7 @@ import type {
   Shift,
 } from '@/features/requests/types'
 import { operators } from '@/mocks/staff'
-import { isMine, record, requireTicket } from './common'
+import { isMine, notifyCustomer, record, requireTicket } from './common'
 import { managerMissionActions, proposeMission } from './missionRules'
 
 /** Drone lấy từ đội drone (S1), rút gọn còn phần lập kế hoạch cần. */
@@ -193,14 +193,13 @@ export function alternatives(
   now: Date,
 ): Alternative[] {
   const { terms } = ticket
-  const earliest = earliestMissionDate(now)
-  const from = terms.date > earliest ? terms.date : earliest
+  const today = vnDate(now)
+  const from = terms.date > today ? terms.date : today
   const start = new Date(`${from}T12:00:00+07:00`)
   const days = [...new Set([terms.date, ...Array.from({ length: searchDays }, (_, index) => vnDate(start, index))])]
   const found = days.flatMap((date) =>
     (Object.keys(shiftHours) as Shift[]).flatMap((shift) => {
       const needsCustomer = date !== terms.date || shift !== terms.shift
-      if (needsCustomer && date < earliest) return []
       return timeOptions(data, ticket, draft, now, date, shift)
         .filter((slot) => !(slot.date === draft.date && slot.start === draft.start))
         .map((slot) => ({
@@ -368,6 +367,7 @@ export function publishPlan(
     })
     record(ticket, actor, `Lên lịch chuyến ${number}: ${describe(plan)}`)
     notifyStaff(data, ticket, actor, `Bạn được giao chuyến ${number}, ${slotText(plan)}.`, plan.operator, number)
+    notifyCustomer(data, ticket, actor.now, `Lịch bay đã xác nhận: ${slotText(plan)}.`)
     return number
   }
   const log = ticket.logs.find((item) => item.number === draft.editing)
@@ -376,6 +376,7 @@ export function publishPlan(
   log.history.unshift({ version: log.version, at: actor.now, text: describe(log), reason })
   if (log.operator !== plan.operator)
     notifyStaff(data, ticket, actor, `Chuyến ${log.number} đã giao cho người khác.`, log.operator)
+  if (slotText(log) !== slotText(plan)) notifyCustomer(data, ticket, actor.now, `Lịch bay đã đổi: ${slotText(plan)}.`)
   notifyStaff(data, ticket, actor, `Kế hoạch chuyến ${log.number}: ${slotText(plan)}.`, plan.operator, log.number)
   // Kế hoạch đổi thì xác nhận bay có điều kiện của bản cũ không còn giá trị.
   Object.assign(log, plan, {

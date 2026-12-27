@@ -1,14 +1,15 @@
-import { useAuth } from '@/auth/authContext'
+import { useLocation } from 'react-router-dom'
 import AppLayout from '@/components/layout/AppLayout'
 import NotificationBell from '@/features/requests/components/NotificationBell'
 import { requestPaths } from '@/features/requests/paths'
 import { useRequests } from '@/features/requests/requestsContext'
 import { ownNotifications } from '@/features/requests/ticketRules'
+import { customerWeatherPath, weatherNote } from '@/features/weather/paths'
 import CustomerBottomNav from './CustomerBottomNav'
 
 export default function CustomerWorkspaceLayout() {
-  const { session } = useAuth()
-  const { data, customerId, toast } = useRequests()
+  const { pathname } = useLocation()
+  const { data, customerId, toast, remote } = useRequests()
   return (
     <AppLayout
       portal="customer"
@@ -23,8 +24,10 @@ export default function CustomerWorkspaceLayout() {
       }
       bottomNav={<CustomerBottomNav />}
       note={
-        session?.mode === 'api'
-          ? 'Cánh đồng và phiếu là dữ liệu mẫu, chỉ lưu trên trình duyệt này và chưa gửi tới đội vận hành.'
+        remote
+          ? pathname === customerWeatherPath
+            ? weatherNote
+            : 'Cánh đồng và phiếu lấy từ máy chủ. Lịch và kết quả từng chuyến bay chưa có.'
           : 'Cánh đồng và phiếu là dữ liệu mẫu, chỉ lưu trên trình duyệt này.'
       }
     />

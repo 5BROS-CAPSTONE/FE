@@ -1,3 +1,5 @@
+import type { Shift } from './types'
+
 const zone = 'Asia/Ho_Chi_Minh'
 const dayMs = 86_400_000
 
@@ -5,8 +7,15 @@ const dayMs = 86_400_000
 export const vnDate = (now: Date, days = 0) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(now.getTime() + days * dayMs))
 
-/** Khách phải đặt trước ít nhất 2 ngày. */
-export const earliestMissionDate = (now = new Date()) => vnDate(now, 2)
+const shiftEnds: Record<Shift, string> = { MORNING: '11:00', AFTERNOON: '18:00' }
+
+/** Chỉ chặn ngày hoặc khung giờ đã qua; hôm nay vẫn đặt được khi khung giờ chưa hết. */
+export function pastSlotProblem(date: string, shift: Shift | null, now = new Date()) {
+  const today = vnDate(now)
+  if (date < today) return 'Ngày này đã qua. Hãy chọn từ hôm nay trở đi.'
+  const ended = date === today && !!shift && now.getTime() >= Date.parse(`${date}T${shiftEnds[shift]}:00+07:00`)
+  return ended ? 'Khung giờ này của hôm nay đã qua. Hãy chọn khung giờ hoặc ngày khác.' : null
+}
 
 /** YYYY-MM-DD thành DD/MM/YYYY; rỗng thì trả gạch ngang. */
 export const formatDay = (date: string) => (date ? date.split('-').reverse().join('/') : '—')

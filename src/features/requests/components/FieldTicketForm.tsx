@@ -7,17 +7,22 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import AreaEditor from './AreaEditor'
+import DocumentPicker from './DocumentPicker'
 import FieldMap from './FieldMap'
 import {
   emptyProposal,
   fieldTicketErrors,
+  needsLandDocument,
   proposalFromField,
   reasonMax,
   titleMax,
   type FieldTicketErrors,
 } from '../fieldTicketRules'
+import { mergeFiles } from '../documentRules'
 import { fieldActionLabels } from '../labels'
+import { useRequests } from '../requestsContext'
 import type { FieldAction, FieldProposal, FieldRecord, FieldTicket, FieldTicketInput } from '../types'
+import { useSending } from '../useSending'
 
 const actionOptions = [
   {
@@ -41,7 +46,7 @@ interface FieldTicketFormProps {
   /** Cánh đồng đang sử dụng của khách sở hữu phiếu. */
   fields: FieldRecord[]
   /** Trả câu lỗi, hoặc null khi đã lưu và chuyển trang. */
-  onSave: (input: FieldTicketInput, submit: boolean) => string | null
+  onSave: (input: FieldTicketInput, submit: boolean, files: File[]) => string | null | Promise<string | null>
   onCancel: () => void
   title: string
   subtitle: string
@@ -62,11 +67,16 @@ export default function FieldTicketForm({
   sendNote,
   owner,
 }: FieldTicketFormProps) {
+  const { remote } = useRequests()
   const [input, setInput] = useState(initial)
+  const [files, setFiles] = useState<File[]>([])
   const [errors, setErrors] = useState<FieldTicketErrors>({})
   const [problem, setProblem] = useState('')
+  const { sending, send } = useSending()
   const { action, proposal } = input
   const field = fields.find((item) => item.id === input.fieldId)
+  // Máy chủ giữ nguyên hành động và cánh đồng của phiếu từ lần lưu đầu tiên.
+  const locked = remote && !!ticket?.action
 
   /** Chỉ gỡ báo lỗi của ô vừa sửa, các ô còn thiếu vẫn giữ báo đỏ. */
   const clear = (keys: (keyof FieldTicketErrors)[]) => {
@@ -75,14 +85,19 @@ export default function FieldTicketForm({
   }
   const change = (patch: Partial<FieldTicketInput>) => {
     setInput((current) => ({ ...current, ...patch }))
-    clear('action' in patch || 'fieldId' in patch ? ['title', 'action', 'field', 'name', 'area', 'reason'] : ['title'])
+    clear(
+      'action' in patch || 'fieldId' in patch
+        ? ['title', 'action', 'field', 'name', 'address', 'area', 'reason', 'attachments']
+        : ['title'],
+    )
   }
   const propose = (patch: Partial<FieldProposal>) => {
     setInput((current) => ({ ...current, proposal: { ...current.proposal, ...patch } }))
     clear([
       ...('name' in patch ? (['name'] as const) : []),
+      ...('address' in patch ? (['address'] as const) : []),
       ...('reason' in patch ? (['reason'] as const) : []),
-      ...('areaMode' in patch || 'polygon' in patch || 'areaHa' in patch ? (['area'] as const) : []),
+      ...('areaMode' in patch || 'polygon' in patch || 'areaHa' in patch ? (['area', 'attachments'] as const) : []),
     ])
   }
   // Tên phiếu do hệ thống điền sẵn thì đổi theo; khách đã tự gõ thì giữ nguyên.
@@ -93,7 +108,9 @@ export default function FieldTicketForm({
   }
 
   const save = (submit: boolean) => {
-    const found = fieldTicketErrors(input, submit)
+    const found = fieldTicketErrors(input, submit, field)
+    if (remote && submit && action === 'ADD_FIELD' && !proposal.address.trim())
+      found.address = 'Vui lòng nhập Địa chỉ cánh đồng'
     setErrors(found)
     if (Object.keys(found).length) {
       setProblem(
@@ -104,7 +121,10 @@ export default function FieldTicketForm({
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    setProblem(onSave(input, submit) ?? '')
+    send(
+      () => onSave(input, submit, files),
+      (failure) => setProblem(failure ?? ''),
+    )
   }
 
   const others = fields.filter((item) => item.id !== field?.id)
@@ -146,7 +166,7 @@ export default function FieldTicketForm({
                 <ChoiceCards
                   name="ticket-action"
                   label="Hành động"
-                  options={actionOptions}
+                  options={locked ? actionOptions.filter((option) => option.value === ticket?.action) : actionOptions}
                   value={action}
                   onChange={(next) =>
                     // Đổi hành động thì cánh đồng và đề xuất cũ không còn đúng nữa.
@@ -169,7 +189,7 @@ export default function FieldTicketForm({
                     value={input.fieldId ?? ''}
                     error={errors.field}
                     placeholder="Chọn cánh đồng"
-                    options={fields.map((item) => ({
+                    options={(locked && field ? [field] : fields).map((item) => ({
                       value: item.id,
                       label: `${item.name} · ${item.areaHa.toFixed(1)} ha`,
                     }))}
@@ -236,10 +256,15 @@ export default function FieldTicketForm({
                           onChange={(event) => propose({ name: event.target.value })}
                         />
                       </Field>
-                      <Field label="Địa chỉ" htmlFor="ticket-address">
+                      <Field
+                        label="Địa chỉ"
+                        htmlFor="ticket-address"
+                        required={remote && action === 'ADD_FIELD'}
+                        error={errors.address}
+                      >
                         <input
                           id="ticket-address"
-                          className={inputClass()}
+                          className={inputClass(errors.address)}
                           maxLength={500}
                           value={proposal.address}
                           onChange={(event) => propose({ address: event.target.value })}
@@ -253,7 +278,30 @@ export default function FieldTicketForm({
                       onChange={propose}
                       onError={(area) => setErrors({ area })}
                     />
-                    <Field label="Ghi chú" htmlFor="ticket-note">
+                    {input.attachments && (
+                      <DocumentPicker
+                        id="ticket-documents"
+                        label="Giấy tờ đất"
+                        note={
+                          action === 'EDIT_FIELD'
+                            ? 'Bắt buộc khi đổi ranh giới hoặc diện tích.'
+                            : 'Để xác minh cánh đồng.'
+                        }
+                        required={needsLandDocument(input, field)}
+                        error={errors.attachments}
+                        names={input.attachments}
+                        onChange={(attachments) => {
+                          setInput((current) => ({ ...current, attachments }))
+                          clear(['attachments'])
+                        }}
+                        onFiles={(added) => setFiles((current) => mergeFiles(current, added))}
+                      />
+                    )}
+                    <Field
+                      label="Ghi chú"
+                      htmlFor="ticket-note"
+                      hint={remote ? 'Gửi cho Manager cùng lúc gửi phiếu, không lưu trong bản nháp.' : undefined}
+                    >
                       <textarea
                         id="ticket-note"
                         className={inputClass()}
@@ -272,10 +320,10 @@ export default function FieldTicketForm({
           <Panel title="Gửi phiếu">
             <div className="space-y-3 p-5">
               <p className="mb-4 text-sm text-on-surface-variant">{sendNote}</p>
-              <Button type="submit" icon="send" className="w-full">
-                Gửi phiếu
+              <Button type="submit" icon="send" className="w-full" disabled={sending}>
+                {sending ? 'Đang gửi…' : 'Gửi phiếu'}
               </Button>
-              <Button variant="outline" icon="save" className="w-full" onClick={() => save(false)}>
+              <Button variant="outline" icon="save" className="w-full" disabled={sending} onClick={() => save(false)}>
                 Lưu nháp
               </Button>
               <Button variant="secondary" className="w-full" onClick={onCancel}>

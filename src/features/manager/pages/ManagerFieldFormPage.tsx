@@ -14,6 +14,7 @@ import { proposalFromField, proposedArea } from '@/features/requests/fieldTicket
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
 import type { FieldProposal, FieldRecord, FieldTicket } from '@/features/requests/types'
+import { useSending } from '@/features/requests/useSending'
 import { customerContact } from '../common'
 import BasisPicker from '../components/BasisPicker'
 import {
@@ -21,11 +22,11 @@ import {
   emptyFieldInput,
   flyingOver,
   plannedOver,
-  saveField,
   ticketFits,
   type ChangeBasis,
   type FieldInput,
 } from '../fieldRules'
+import { saveField } from '../managerCommands'
 import { staffPaths } from '../paths'
 
 const areaSources = { KML: 'File KML', DRAW: 'Vẽ hoặc nhập tọa độ', AREA: 'Chỉ nhập diện tích' } as const
@@ -71,7 +72,8 @@ export default function ManagerFieldFormPage() {
 }
 
 function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicket }) {
-  const { data, userName, run } = useRequests()
+  const { data, userName, remote, act } = useRequests()
+  const { sending, send } = useSending()
   const navigate = useNavigate()
   const [input, setInput] = useState(() => initialInput(field, ticket))
   const [basis, setBasis] = useState<ChangeBasis>({ ticketCode: ticket?.code ?? '', reason: '' })
@@ -108,19 +110,27 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
       : []),
   ]
   const back = () => navigate(ticket ? staffPaths.fieldTicket(ticket.code) : staffPaths.fields)
-  const save = () => {
-    const result = run(
-      (draft, actor) => saveField(draft, actor, field?.id ?? null, input, basis),
-      ticket ? 'Đã lưu cánh đồng. Hãy gửi kết quả cho khách.' : 'Đã lưu cánh đồng.',
+  const save = () =>
+    send(
+      () =>
+        act(
+          saveField(field?.id ?? null, input, basis),
+          ticket ? 'Đã lưu cánh đồng. Hãy gửi kết quả cho khách.' : 'Đã lưu cánh đồng.',
+          back,
+        ),
+      (failure) => {
+        if (!failure) return
+        setProblem(failure)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      },
     )
-    if (result.ok) return back()
-    setProblem(result.error)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
   return (
     <>
       <PageHeading
-        crumbs={[{ label: 'Cánh đồng', to: '/khu-vuc-canh-tac' }, { label: field ? field.id : 'Thêm mới' }]}
+        crumbs={[
+          { label: 'Cánh đồng', to: '/khu-vuc-canh-tac' },
+          { label: field ? (remote ? field.name : field.id) : 'Thêm mới' },
+        ]}
         title={field ? `Sửa ${field.name}` : 'Thêm cánh đồng'}
         subtitle={ticket ? `Thực hiện theo phiếu ${ticket.code} · ${ticket.title}` : undefined}
       />
@@ -149,7 +159,13 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                 label="Khách sở hữu"
                 htmlFor="field-owner"
                 required
-                hint={field ? 'Không đổi chủ của cánh đồng đã có.' : undefined}
+                hint={
+                  field
+                    ? 'Không đổi chủ của cánh đồng đã có.'
+                    : remote
+                      ? 'Chỉ hiện khách đã có cánh đồng hoặc đã gửi phiếu.'
+                      : undefined
+                }
               >
                 <Select
                   id="field-owner"
@@ -158,7 +174,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                   disabled={!!field || !!ticket}
                   options={data.customers.map(({ id }) => ({
                     value: id,
-                    label: `${customerContact(data, id)} · ${id}`,
+                    label: remote ? customerContact(data, id) : `${customerContact(data, id)} · ${id}`,
                   }))}
                   onChange={(customerId) => change({ customerId })}
                 />
@@ -296,8 +312,8 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                 </Notice>
               )}
               <div className="space-y-3">
-                <Button type="submit" icon="save" className="w-full">
-                  Lưu cánh đồng
+                <Button type="submit" icon="save" className="w-full" disabled={sending}>
+                  {sending ? 'Đang lưu…' : 'Lưu cánh đồng'}
                 </Button>
                 <Button variant="secondary" className="w-full" onClick={back}>
                   Hủy

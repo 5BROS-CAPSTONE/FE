@@ -3,24 +3,29 @@ import Button from '@/components/ui/Button'
 import { Field } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
+import { useSending } from '@/features/requests/useSending'
 
 interface ConditionalFormProps {
   /** Danh mục do Expert quản lý, chỉ gồm hành động đang dùng. */
   options: { name: string; description: string }[]
-  onSend: (actions: string[], note: string) => string | null
+  onSend: (actions: string[], note: string) => string | null | Promise<string | null>
 }
 
 export default function ConditionalForm({ options, onSend }: ConditionalFormProps) {
   const [actions, setActions] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
+  const { sending, send } = useSending()
   return (
     <form
       noValidate
       className="space-y-4 rounded-lg border border-outline-variant p-4"
       onSubmit={(event) => {
         event.preventDefault()
-        setError(onSend(actions, note) ?? '')
+        send(
+          () => onSend(actions, note),
+          (problem) => setError(problem ?? ''),
+        )
       }}
     >
       <fieldset>
@@ -62,8 +67,8 @@ export default function ConditionalForm({ options, onSend }: ConditionalFormProp
           {error}
         </Notice>
       )}
-      <Button type="submit" icon="send">
-        Gửi Manager duyệt
+      <Button type="submit" icon="send" disabled={sending}>
+        {sending ? 'Đang gửi…' : 'Gửi Manager duyệt'}
       </Button>
     </form>
   )

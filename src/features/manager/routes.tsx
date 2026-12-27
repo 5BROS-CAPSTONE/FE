@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router-dom'
 import { RequireAccess } from '@/auth/RouteGuards'
+import TicketGate from '@/features/requests/components/TicketGate'
 import DssReportPage from './pages/DssReportPage'
 import LogDetailPage from './pages/LogDetailPage'
 import LogsPage from './pages/LogsPage'
@@ -19,37 +20,57 @@ export const managerRoutes: RouteObject[] = [
   {
     element: <RequireAccess roles={['MANAGER']} />,
     children: [
-      { path: 'phieu-canh-dong', element: <StaffTicketListPage key="field" kind="field" /> },
-      { path: 'phieu-canh-dong/moi', element: <ManagerFieldTicketFormPage key="new" /> },
-      { path: 'phieu-canh-dong/:code', element: <ManagerFieldTicketPage /> },
-      { path: 'phieu-canh-dong/:code/sua', element: <ManagerFieldTicketFormPage key="edit" /> },
-      { path: 'quan-ly-phieu', element: <StaffTicketListPage key="mission" kind="mission" /> },
-      { path: 'quan-ly-phieu/:code', element: <ManagerMissionPage /> },
-      { path: 'lap-ke-hoach', element: <PlanningPage /> },
-      { path: 'lap-ke-hoach/:code', element: <PlanWizardPage /> },
-      { path: 'log-bay', element: <LogsPage /> },
-      { path: 'log-bay/:code/:number', element: <LogDetailPage /> },
-      { path: 'bao-cao', element: <ReportPage /> },
-      { path: 'quyet-dinh-dss', element: <DssReportPage /> },
+      {
+        element: <TicketGate />,
+        children: [
+          { path: 'phieu-canh-dong', element: <StaffTicketListPage key="field" kind="field" /> },
+          { path: 'phieu-canh-dong/moi', element: <ManagerFieldTicketFormPage key="new" /> },
+          { path: 'phieu-canh-dong/:code', element: <ManagerFieldTicketPage /> },
+          { path: 'phieu-canh-dong/:code/sua', element: <ManagerFieldTicketFormPage key="edit" /> },
+          { path: 'quan-ly-phieu', element: <StaffTicketListPage key="mission" kind="mission" /> },
+          { path: 'quan-ly-phieu/:code', element: <ManagerMissionPage /> },
+          { path: 'lap-ke-hoach', element: <PlanningPage /> },
+          { path: 'lap-ke-hoach/:code', element: <PlanWizardPage /> },
+          { path: 'log-bay', element: <LogsPage /> },
+          { path: 'log-bay/:code/:number', element: <LogDetailPage /> },
+          { path: 'bao-cao', element: <ReportPage /> },
+          { path: 'quyet-dinh-dss', element: <DssReportPage /> },
+        ],
+      },
     ],
   },
   {
     element: <RequireAccess permission="area:read" />,
-    children: [{ path: 'khu-vuc-canh-tac', element: <ManagerFieldsPage /> }],
+    children: [{ element: <TicketGate />, children: [{ path: 'khu-vuc-canh-tac', element: <ManagerFieldsPage /> }] }],
   },
   {
     element: <RequireAccess permission="area:create" />,
-    children: [{ path: 'khu-vuc-canh-tac/moi', element: <ManagerFieldFormPage key="new" /> }],
+    children: [
+      {
+        element: <TicketGate />,
+        children: [{ path: 'khu-vuc-canh-tac/moi', element: <ManagerFieldFormPage key="new" /> }],
+      },
+    ],
   },
   {
     element: <RequireAccess permission="area:update" />,
-    children: [{ path: 'khu-vuc-canh-tac/:id/sua', element: <ManagerFieldFormPage key="edit" /> }],
+    children: [
+      {
+        element: <TicketGate />,
+        children: [{ path: 'khu-vuc-canh-tac/:id/sua', element: <ManagerFieldFormPage key="edit" /> }],
+      },
+    ],
   },
   {
     element: <RequireAccess roles={['MANAGER', 'EXPERT']} />,
     children: [
-      { path: 'ra-soat-override', element: <OverridesPage /> },
-      { path: 'ra-soat-override/:code', element: <OverrideReviewPage /> },
+      {
+        element: <TicketGate />,
+        children: [
+          { path: 'ra-soat-override', element: <OverridesPage /> },
+          { path: 'ra-soat-override/:code', element: <OverrideReviewPage /> },
+        ],
+      },
     ],
   },
 ]

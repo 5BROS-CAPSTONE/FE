@@ -11,6 +11,7 @@ import { uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/
 import AuditLogPage from '@/portals/admin/AuditLogPage'
 import MissionTypesPage from '@/portals/admin/MissionTypesPage'
 import OperatingConfigPage from '@/portals/admin/OperatingConfigPage'
+import WeatherPage from '@/features/weather/WeatherPage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import StaffLayout from './StaffLayout'
@@ -18,7 +19,7 @@ import StaffHomePage from './StaffHomePage'
 import { staffNavigation } from './navigation'
 
 /** Màn chưa làm, chỉ có trên menu. Vẫn chặn theo đúng role và quyền của mục đó. */
-const comingSoon = new Set(['danh-gia-kha-thi', 'du-lieu-moi-truong'])
+const comingSoon = new Set(['danh-gia-kha-thi'])
 const placeholders: RouteObject[] = flattenNavigation(staffNavigation)
   .filter((item) => comingSoon.has(item.to.split('/')[2]))
   .map((item) => ({
@@ -57,6 +58,10 @@ export const staffRoute: RouteObject = {
     {
       element: <RequireAccess permission="audit:read-operations" />,
       children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],
+    },
+    {
+      element: <RequireAccess permission="weather:read" />,
+      children: [{ path: 'du-lieu-moi-truong', element: <WeatherPage /> }],
     },
     ...placeholders,
     { path: 'ho-so', element: <ProfilePage /> },
