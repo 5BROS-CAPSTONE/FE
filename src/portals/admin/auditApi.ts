@@ -8,6 +8,7 @@ import {
   listAuditEvents,
   requiredFieldOptions,
 } from './adminPreview'
+import { permissionLabels } from './roleInfo'
 
 /** Một dòng nhật ký như GET /audit-events trả về (AUTH-05). */
 export interface AuditRecord {
@@ -105,6 +106,7 @@ export const auditEntityLabels: Record<string, string> = {
   TICKET: 'Phiếu yêu cầu',
   NOTIFICATION: 'Thông báo',
   SYSTEM_SETTING: 'Cấu hình hệ thống',
+  ROLE: 'Quyền của vai trò',
   API: 'Chức năng bị từ chối',
   ...entityTypeLabels,
 }
@@ -178,6 +180,7 @@ export const auditFieldLabels: Record<string, string> = {
   email: 'Email',
   fullName: 'Họ và tên',
   roles: 'Vai trò',
+  permissions: 'Quyền (chỉ phần thay đổi)',
   status: 'Trạng thái',
   customerProfile: 'Hồ sơ khách hàng',
   displayName: 'Tên khách hàng',
@@ -278,6 +281,7 @@ export const auditValueLabels: Record<string, string> = {
   ...departureModeLabels,
   ...Object.fromEntries(requiredFieldOptions.map((option) => [option.key, option.label])),
   ...capabilityLabels,
+  ...permissionLabels,
   AVAILABLE: 'Sẵn sàng',
   IN_MISSION: 'Đang làm nhiệm vụ',
   UNAVAILABLE: 'Không khả dụng',
@@ -320,7 +324,17 @@ export function recordRoleLabel(record: Pick<AuditRecord, 'actorRole' | 'actorRo
 export function recordChanges(record: Pick<AuditRecord, 'before' | 'after'>) {
   const keys = [...new Set([...Object.keys(record.before ?? {}), ...Object.keys(record.after ?? {})])]
   return keys
-    .map((key) => ({ key, before: record.before?.[key], after: record.after?.[key] }))
+    .map((key) => {
+      const [before, after] = [record.before?.[key], record.after?.[key]]
+      // Quyền của một vai trò có cả chục dòng; bỏ phần giống nhau để thấy ngay thêm gì, bớt gì.
+      return key === 'permissions' && Array.isArray(before) && Array.isArray(after)
+        ? {
+            key,
+            before: before.filter((item) => !after.includes(item)),
+            after: after.filter((item) => !before.includes(item)),
+          }
+        : { key, before, after }
+    })
     .filter((change) => JSON.stringify(change.before) !== JSON.stringify(change.after))
 }
 

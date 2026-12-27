@@ -1,4 +1,5 @@
 import { formatDay } from '@/features/requests/dates'
+import type { Permission } from '@/auth/model'
 import type { AppNotification } from '@/features/requests/types'
 import type { NextStep } from '@/features/requests/nextStep'
 import { currentSoh, freeSlots, isSohExpired, openTicket, type FleetData } from './fleetRules'
@@ -13,8 +14,15 @@ export interface TechnicianItem {
   step: NextStep
 }
 
-/** Việc đang chờ Kỹ thuật viên: phiếu bảo trì chưa đóng, drone chưa bay được, pin cần đo lại. */
-export function technicianItems(data: FleetData, now: Date): TechnicianItem[] {
+/**
+ * Việc đang chờ Kỹ thuật viên: phiếu bảo trì chưa đóng, drone chưa bay được, pin cần đo lại.
+ * Việc mà Admin đã bỏ quyền làm thì không liệt kê.
+ */
+export function technicianItems(
+  data: FleetData,
+  now: Date,
+  can: (permission: Permission) => boolean = () => true,
+): TechnicianItem[] {
   const act = (title: string, detail: string, cta: string, to: string): NextStep => ({
     needsYou: true,
     title,
@@ -23,7 +31,11 @@ export function technicianItems(data: FleetData, now: Date): TechnicianItem[] {
     to,
   })
   const grounded = data.drones
-    .filter((drone) => drone.status === 'unavailable')
+    .filter(
+      (drone) =>
+        drone.status === 'unavailable' &&
+        can(!openTicket(data, drone.id) && freeSlots(data, drone).length ? 'battery:update' : 'drone:update'),
+    )
     .map((drone) => {
       const ticket = openTicket(data, drone.id)
       const missing = freeSlots(data, drone).length
@@ -45,7 +57,7 @@ export function technicianItems(data: FleetData, now: Date): TechnicianItem[] {
       }
     })
   const old = data.batteries
-    .filter((battery) => !battery.retired && !battery.retiredAt && isSohExpired(battery, now))
+    .filter((battery) => can('battery:update') && !battery.retired && !battery.retiredAt && isSohExpired(battery, now))
     .map((battery) => ({
       code: 'Pin',
       title: battery.code,
@@ -61,8 +73,12 @@ export function technicianItems(data: FleetData, now: Date): TechnicianItem[] {
 }
 
 /** Việc đang chờ đưa lên chuông; còn chờ thì còn báo, làm xong tự hết. */
-export const technicianNotifications = (data: FleetData, now: Date): AppNotification[] =>
-  technicianItems(data, now).map(({ title, at = '', step }) => ({
+export const technicianNotifications = (
+  data: FleetData,
+  now: Date,
+  can?: (permission: Permission) => boolean,
+): AppNotification[] =>
+  technicianItems(data, now, can).map(({ title, at = '', step }) => ({
     id: `KT-${title}`,
     customerId: '',
     kind: 'fleet',

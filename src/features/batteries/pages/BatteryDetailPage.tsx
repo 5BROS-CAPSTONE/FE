@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
 import DataTable from '@/components/ui/DataTable'
 import Notice from '@/components/ui/Notice'
@@ -19,6 +20,7 @@ import RetireBatteryDialog from '../components/RetireBatteryDialog'
 export default function BatteryDetailPage() {
   const { code } = useParams()
   const navigate = useNavigate()
+  const { can } = useAuth()
   const { fleet, flying, getDrone, getProfile } = useFleetWork()
   const [dialog, setDialog] = useState<'retire' | 'edit' | null>(null)
   const battery = fleet.batteries.find((item) => item.code === code)
@@ -34,6 +36,7 @@ export default function BatteryDetailPage() {
         subtitle={`Pin ${battery.capacityAh} Ah cho dòng ${getProfile(battery.profileId)?.model}`}
         badge={<BatteryBadge battery={battery} />}
         actions={
+          can('battery:update') &&
           !battery.retired &&
           !battery.retiredAt && (
             <>

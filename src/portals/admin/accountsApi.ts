@@ -1,7 +1,21 @@
-import { apiRequest } from '@/auth/api'
+import { apiRequest, ApiError } from '@/auth/api'
 import { demoAccounts } from '@/auth/demoAccounts'
-import { roleLabels, staffRoles, type AppRole, type AuthUser, type CustomerProfile } from '@/auth/model'
-import { demoPermissionsFor } from '@/mocks/rolePermissions'
+import {
+  filterPermissions,
+  roleLabels,
+  staffRoles,
+  type AppRole,
+  type AuthUser,
+  type CustomerProfile,
+} from '@/auth/model'
+import {
+  demoAdjustable,
+  demoPermissionsFor,
+  readDemoRoleChanges,
+  rolePermissions,
+  writeDemoRoleChanges,
+} from '@/mocks/rolePermissions'
+import { recordAuditEvent } from './adminPreview'
 
 /** Sáu vai trò backend nhận, đúng thứ tự hiển thị. Mỗi tài khoản giữ đúng một vai trò. */
 export const backendRoles: AppRole[] = ['ADMIN', ...staffRoles, 'CUSTOMER']
@@ -257,18 +271,77 @@ export interface RoleRecord {
   name: AppRole
   label: string
   permissions: string[]
+  /** Quyền khi chưa ai chỉnh. */
+  defaultPermissions?: string[]
+  /** Quyền Admin được thêm hoặc bỏ; trống nghĩa là vai trò này cố định. */
+  adjustablePermissions?: string[]
+  /** null khi chưa ai chỉnh. */
+  updatedByName?: string | null
+  updatedAt?: string | null
+  version?: number | null
 }
 
 /** Danh sách vai trò và quyền kèm theo; chế độ demo dựng từ src/mocks, chế độ api lấy từ GET /roles. */
 export async function listRoles(mode: string, token: string | undefined): Promise<RoleRecord[]> {
   if (mode === 'demo') {
+    const changes = readDemoRoleChanges()
     return backendRoles.map((name) => ({
       name,
       label: roleLabels[name],
       permissions: demoPermissionsFor([name]),
+      defaultPermissions: name === 'CUSTOMER' ? [] : [...rolePermissions[name]],
+      adjustablePermissions: demoAdjustable(name),
+      updatedByName: changes[name]?.updatedByName ?? null,
+      updatedAt: changes[name]?.updatedAt ?? null,
+      version: changes[name]?.version ?? 0,
     }))
   }
   return apiRequest<RoleRecord[]>('/roles', token)
+}
+
+export interface RolePermissionsInput {
+  role: AppRole
+  permissions: string[]
+  version: number
+}
+
+/** Admin lưu quyền của các vai trò vừa chỉnh (AUTH-11); trả về danh sách vai trò mới. */
+export async function updateRolePermissions(
+  mode: string,
+  token: string | undefined,
+  actor: string,
+  roles: RolePermissionsInput[],
+  reason: string,
+): Promise<RoleRecord[]> {
+  if (mode === 'api')
+    return apiRequest<RoleRecord[]>('/roles/permissions', token, {
+      method: 'PUT',
+      body: JSON.stringify({ roles, reason: reason.trim() }),
+    })
+  const changes = readDemoRoleChanges()
+  for (const { role, version } of roles)
+    if ((changes[role]?.version ?? 0) !== version)
+      throw new ApiError('Dữ liệu vừa được người khác sửa. Hãy tải lại rồi thử lại.', 409)
+  for (const { role, permissions, version } of roles) {
+    const before = demoPermissionsFor([role]).toSorted()
+    const after = filterPermissions(permissions).toSorted()
+    changes[role] = {
+      permissions: after,
+      updatedByName: actor,
+      updatedAt: new Date().toISOString(),
+      version: version + 1,
+    }
+    recordAuditEvent(actor, {
+      entityType: 'ROLE',
+      entityKey: role,
+      actionCode: 'UPDATE',
+      before: { permissions: before },
+      after: { permissions: after },
+      reason: reason.trim(),
+    })
+  }
+  writeDemoRoleChanges(changes)
+  return listRoles(mode, token)
 }
 
 /** Xem một tài khoản (S5.2.3). */

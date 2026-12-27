@@ -53,6 +53,7 @@ function DroneDetail({ drone }: { drone: Drone }) {
   const tab: Tab = tabs.find((item) => item === get('muc')) ?? 'chung'
   const profile = getProfile(drone.profileId)
   const editable = can('drone:update') && drone.status !== 'retired'
+  const batteryEditable = can('battery:update') && drone.status !== 'retired'
   const manager = !!session?.user.roles.includes('MANAGER')
   const flights = held(drone.id)
   const batteries = attachedTo(fleet, drone.id)
@@ -98,9 +99,11 @@ function DroneDetail({ drone }: { drone: Drone }) {
               Ghi kết quả bảo trì
             </Button>
           ) : missing ? (
-            <Button icon="battery_charging_full" onClick={() => set('muc', 'pin')}>
-              Đi tới gắn pin
-            </Button>
+            batteryEditable && (
+              <Button icon="battery_charging_full" onClick={() => set('muc', 'pin')}>
+                Đi tới gắn pin
+              </Button>
+            )
           ) : (
             <Button icon="play_arrow" onClick={() => setAction('reopen')}>
               Mở lại drone
@@ -111,7 +114,9 @@ function DroneDetail({ drone }: { drone: Drone }) {
           open
             ? 'Xong việc thì ghi kết quả, drone đủ pin sẽ tự về Sẵn sàng.'
             : missing
-              ? `Còn thiếu ${missing} pin. Gắn đủ pin rồi mở lại drone.`
+              ? batteryEditable
+                ? `Còn thiếu ${missing} pin. Gắn đủ pin rồi mở lại drone.`
+                : `Còn thiếu ${missing} pin. Bạn không có quyền gắn pin, hãy nhờ người phụ trách pin.`
               : 'Pin đã đủ. Xử lý xong thì mở lại để Manager chọn được drone.'
         }
       />
@@ -157,7 +162,8 @@ function DroneDetail({ drone }: { drone: Drone }) {
                   columns={[
                     {
                       label: 'Mã pin',
-                      cell: ({ code }) => (editable ? <Link to={fleetPaths.battery(code)}>{code}</Link> : code),
+                      cell: ({ code }) =>
+                        can('battery:read') ? <Link to={fleetPaths.battery(code)}>{code}</Link> : code,
                     },
                     { label: 'Dòng drone', cell: (battery) => getProfile(battery.profileId)?.model },
                     { label: 'Dung lượng danh định', cell: (battery) => `${battery.capacityAh} Ah` },
@@ -215,7 +221,7 @@ function DroneDetail({ drone }: { drone: Drone }) {
           </>
         )}
         {tab === 'pin' && (
-          <BatterySet drone={drone} editable={editable} onUnavailable={() => setAction('unavailable')} />
+          <BatterySet drone={drone} editable={batteryEditable} onUnavailable={() => setAction('unavailable')} />
         )}
         {tab === 'bao-tri' && (
           <>

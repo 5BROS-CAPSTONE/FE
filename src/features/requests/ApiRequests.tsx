@@ -45,12 +45,13 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
     complete,
   )
   const token = session.accessToken
+  const readFields = viewer === 'CUSTOMER' || (viewer === 'MANAGER' && session.permissions.includes('area:read'))
   const me = { id: session.user.id, name: session.user.fullName, viewer }
 
   const load = useCallback(
     async (signal: AbortSignal) => {
       try {
-        const snapshot = await loadTickets(token, viewer, session.user.id, codeIn(pathname), signal)
+        const snapshot = await loadTickets(token, viewer, session.user.id, readFields, codeIn(pathname), signal)
         if (signal.aborted) return
         setLoaded({ snapshot, pathname })
         setProblem('')
@@ -66,7 +67,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
       writing.current = false
       setPending(false)
     },
-    [token, viewer, session.user.id, pathname],
+    [token, viewer, session.user.id, readFields, pathname],
   )
   useEffect(() => {
     const controller = new AbortController()

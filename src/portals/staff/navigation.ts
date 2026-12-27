@@ -47,7 +47,7 @@ export const staffNavigation: NavItem[] = [
       { to: '/staff/bao-tri', label: 'Bảo trì', permission: 'drone:update' },
     ],
   },
-  { to: '/staff/pin', label: 'Pin', icon: 'battery_charging_full', roles: ['TECHNICIAN'] },
+  { to: '/staff/pin', label: 'Pin', icon: 'battery_charging_full', permission: 'battery:read' },
   { to: '/staff/du-lieu-moi-truong', label: 'Thời tiết', icon: 'partly_cloudy_day', permission: 'weather:read' },
   {
     label: 'Báo cáo',

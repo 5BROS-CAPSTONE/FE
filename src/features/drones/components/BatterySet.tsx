@@ -1,6 +1,7 @@
 import { attachBattery, replaceBattery, detachBattery } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
 import DataTable from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
@@ -35,6 +36,7 @@ export default function BatterySet({
   /** Mở hộp thoại chuyển Không khả dụng, vì tháo pin cần làm bước đó trước. */
   onUnavailable: () => void
 }) {
+  const { can } = useAuth()
   const { fleet } = useFleetWork()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const batteries = attachedTo(fleet, drone.id)
@@ -62,7 +64,7 @@ export default function BatterySet({
               { label: 'Vị trí lắp', cell: (battery) => battery.slot },
               {
                 label: 'Mã pin',
-                cell: ({ code }) => (editable ? <Link to={fleetPaths.battery(code)}>{code}</Link> : code),
+                cell: ({ code }) => (can('battery:read') ? <Link to={fleetPaths.battery(code)}>{code}</Link> : code),
               },
               { label: 'Dung lượng', cell: (battery) => `${battery.capacityAh} Ah` },
               { label: 'SoH hiện hành', cell: (battery) => <SohValue battery={battery} /> },
@@ -117,13 +119,17 @@ export default function BatterySet({
         (drone.status === 'available' ? (
           <BlockedDialog
             title="Chưa tháo pin được"
-            action={{
-              label: 'Chuyển Không khả dụng',
-              onClick: () => {
-                close()
-                onUnavailable()
-              },
-            }}
+            action={
+              can('drone:update')
+                ? {
+                    label: 'Chuyển Không khả dụng',
+                    onClick: () => {
+                      close()
+                      onUnavailable()
+                    },
+                  }
+                : undefined
+            }
             onClose={close}
           >
             {drone.name} đang sẵn sàng bay. Chuyển drone sang Không khả dụng trước khi tháo pin.
@@ -137,11 +143,16 @@ export default function BatterySet({
 
 function NoSpare({ drone, onClose }: { drone: Drone; onClose: () => void }) {
   const navigate = useNavigate()
+  const { can } = useAuth()
   const { getProfile } = useFleetWork()
   return (
     <BlockedDialog
       title="Không còn pin rảnh"
-      action={{ label: 'Thêm pin', onClick: () => navigate(`${fleetPaths.newBattery}?dong=${drone.profileId}`) }}
+      action={
+        can('battery:create')
+          ? { label: 'Thêm pin', onClick: () => navigate(`${fleetPaths.newBattery}?dong=${drone.profileId}`) }
+          : undefined
+      }
       onClose={onClose}
     >
       Không có pin nào của dòng {getProfile(drone.profileId)?.model} đang ở trạng thái Chưa gán.
