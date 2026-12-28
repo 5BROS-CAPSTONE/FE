@@ -33,6 +33,8 @@ export default function MaintenanceResultPage() {
   return <ResultForm key={ticket.id} drone={drone} ticket={ticket} />
 }
 
+// API nhận số lượng kiểu Integer (32 bit có dấu).
+const maxQuantity = 2_147_483_647
 const emptyPart = { name: '', code: '', quantity: '1', note: '' }
 
 function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket }) {
@@ -46,6 +48,16 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
     parts: [],
   }))
   const [error, setError] = useState('')
+  const [submitted, setSubmitted] = useState(false)
+  const partErrors = form.parts.map(({ name, quantity }) => ({
+    name: name.trim() ? undefined : 'Vui lòng nhập tên linh kiện',
+    quantity:
+      Number(quantity) > maxQuantity
+        ? 'Số lượng không được vượt quá 2.147.483.647'
+        : Number(quantity) > 0
+          ? undefined
+          : 'Số lượng phải là số nguyên lớn hơn 0',
+  }))
   const set = (patch: Partial<MaintenanceOutcome>) => setForm((current) => ({ ...current, ...patch }))
   const setPart = (index: number, patch: Partial<typeof emptyPart>) =>
     set({ parts: form.parts.map((part, at) => (at === index ? { ...part, ...patch } : part)) })
@@ -57,18 +69,27 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
       : missing
         ? `Drone vẫn Không khả dụng vì mới có ${batteryCount(fleet, drone)} pin. Gắn đủ pin rồi mở lại.`
         : `Đủ ${batteryCount(fleet, drone)} pin nên drone về Sẵn sàng ngay.`
-  const partInput = (index: number, key: keyof typeof emptyPart, label: string, required?: boolean) => (
-    <Field label={label} htmlFor={`part-${key}-${index}`} required={required}>
-      <input
-        id={`part-${key}-${index}`}
-        className={inputClass()}
-        inputMode={key === 'quantity' ? 'numeric' : undefined}
-        maxLength={100}
-        value={form.parts[index][key]}
-        onChange={(event) => setPart(index, { [key]: event.target.value })}
-      />
-    </Field>
-  )
+  const partInput = (index: number, key: keyof typeof emptyPart, label: string) => {
+    const required = key === 'name' || key === 'quantity'
+    const problem = required && submitted ? partErrors[index][key] : undefined
+    const id = `part-${key}-${index}`
+    return (
+      <Field label={label} htmlFor={id} required={required} error={problem}>
+        <input
+          id={id}
+          className={inputClass(problem)}
+          inputMode={key === 'quantity' ? 'numeric' : undefined}
+          maxLength={100}
+          value={form.parts[index][key]}
+          onChange={(event) => {
+            const value = event.target.value
+            if (key === 'quantity' && /\D/.test(value)) return
+            setPart(index, { [key]: value })
+          }}
+        />
+      </Field>
+    )
+  }
   return (
     <>
       <PageHeading
@@ -89,6 +110,12 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
         noValidate
         onSubmit={async (event) => {
           event.preventDefault()
+          setSubmitted(true)
+          if (partErrors.some((part) => part.name || part.quantity)) {
+            setError('')
+            event.currentTarget.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
+            return
+          }
           const problem = await act(
             finishMaintenance(ticket.id, form),
             form.result === 'DONE' && !missing ? `${drone.name} đã sẵn sàng bay.` : 'Đã đóng phiếu bảo trì.',
@@ -156,8 +183,8 @@ function ResultForm({ drone, ticket }: { drone: Drone; ticket: MaintenanceTicket
                 <fieldset key={index} className="space-y-3 rounded-lg border border-outline-variant p-4">
                   <legend className="px-1 text-sm font-semibold">Linh kiện {index + 1}</legend>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    {partInput(index, 'name', 'Tên linh kiện', true)}
-                    {partInput(index, 'quantity', 'Số lượng', true)}
+                    {partInput(index, 'name', 'Tên linh kiện')}
+                    {partInput(index, 'quantity', 'Số lượng')}
                     {partInput(index, 'code', 'Mã')}
                     {partInput(index, 'note', 'Ghi chú')}
                   </div>

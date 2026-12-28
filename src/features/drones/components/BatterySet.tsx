@@ -172,6 +172,7 @@ function AttachDialog({ drone, onClose }: { drone: Drone; onClose: () => void })
       title={`Gắn pin cho ${drone.name}`}
       description={`Bộ pin ${batteryCount(fleet, drone)}, còn thiếu ${slots.length} pin.`}
       confirm="Gắn pin"
+      disabled={!code}
       onClose={onClose}
       onConfirm={() => act(attachBattery(drone.id, code, Number(slot)), `Đã gắn ${code}.`)}
     >

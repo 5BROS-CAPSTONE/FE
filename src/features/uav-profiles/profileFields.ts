@@ -135,6 +135,9 @@ export function validate(values: FormValues, takenModels: string[]): ProfileErro
   if (!errors.mtowKg && !errors.emptyWeightKg && Number(values.mtowKg) <= Number(values.emptyWeightKg)) {
     errors.mtowKg = 'MTOW phải lớn hơn khối lượng rỗng'
   }
+  if (!errors.mtowKg && !errors.maxPayloadKg && Number(values.mtowKg) < Number(values.maxPayloadKg)) {
+    errors.mtowKg = 'MTOW phải lớn hơn hoặc bằng tải trọng tối đa'
+  }
   if (!errors.maxTempC && !errors.minTempC && Number(values.maxTempC) <= Number(values.minTempC)) {
     errors.maxTempC = 'Nhiệt độ tối đa phải lớn hơn nhiệt độ tối thiểu'
   }
