@@ -113,7 +113,25 @@ interface TicketBase {
   updatedAt: string
 }
 
+/** Nội dung khách đã bấm gửi, giữ lại từng lần để xem được bản ban đầu. */
+export interface SentMission {
+  at: string
+  title: string
+  terms: MissionTerms
+}
+
+export interface SentField {
+  at: string
+  title: string
+  name: string
+  address: string
+  areaHa: number
+  polygon: Point[]
+  reason: string
+}
+
 export interface FieldTicket extends TicketBase, FieldTicketInput {
+  sent?: SentField[]
   pendingProposal?: FieldProposal
   /** pre: cần bổ sung trước khi tiếp nhận; post: cần xác nhận thay đổi sau khi tiếp nhận. */
   needPhase: 'pre' | 'post' | null
@@ -327,6 +345,7 @@ export interface FlightLog extends FlightPlan {
 }
 
 export interface MissionTicket extends TicketBase {
+  sent?: SentMission[]
   terms: MissionTerms
   /** Phiên bản yêu cầu đang có hiệu lực, bắt đầu từ 1. */
   version: number

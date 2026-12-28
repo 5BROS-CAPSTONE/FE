@@ -10,6 +10,7 @@ import Panel from '@/components/ui/Panel'
 import DocumentPicker from '../components/DocumentPicker'
 import MissionTermsFacts from '../components/MissionTermsFacts'
 import ResultText from '../components/ResultText'
+import SentVersions from '../components/SentVersions'
 import SharedFlights from '../components/SharedFlights'
 import TicketFiles from '../components/TicketFiles'
 import { ConfirmDialog, Conversation, Facts, ReasonDialog, TicketBadge } from '../components/TicketParts'
@@ -21,6 +22,7 @@ import { mergeFiles } from '../documentRules'
 import { missionActions } from '../missionTicketRules'
 import { missionStep } from '../nextStep'
 import { requestPaths } from '../paths'
+import { missionVersions } from '../sentVersions'
 import { useRequests } from '../requestsContext'
 import {
   cancelMission,
@@ -105,9 +107,22 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
                     onFiles={(added) => setPicked((current) => mergeFiles(current, added))}
                   />
                 </div>
-                <Button type="submit" icon="send" className="mt-3" disabled={sending}>
-                  {sending ? 'Đang gửi…' : 'Gửi bổ sung'}
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Button type="submit" icon="send" disabled={sending}>
+                    {sending ? 'Đang gửi…' : 'Gửi bổ sung'}
+                  </Button>
+                  {actions.revise && (
+                    <Button
+                      variant="outline"
+                      icon="edit"
+                      onClick={() =>
+                        navigate(requestPaths.editMissionTicket(ticket.code), { state: { note: supplement } })
+                      }
+                    >
+                      Sửa thông tin phiếu
+                    </Button>
+                  )}
+                </div>
               </form>
             ) : actions.respondChange ? (
               <Button icon="compare_arrows" onClick={() => navigate(requestPaths.missionChange(ticket.code))}>
@@ -170,6 +185,7 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
               <Facts items={[['Tài liệu đính kèm', <TicketFiles key="files" ticket={ticket} />]]} />
             </div>
           </Panel>
+          <SentVersions title="Các lần bạn gửi" versions={missionVersions(ticket, fields)} />
           {pastChanges.length > 0 && (
             <Panel title="Các lần thay đổi">
               <ul className="divide-y divide-outline-variant">

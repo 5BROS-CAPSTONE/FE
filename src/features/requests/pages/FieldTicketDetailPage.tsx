@@ -8,6 +8,7 @@ import { formatArea } from '@/features/operations/geometry'
 import DocumentPicker from '../components/DocumentPicker'
 import FieldMap, { type MapShape } from '../components/FieldMap'
 import { ConfirmDialog, Conversation, Facts, ReasonDialog, TicketBadge } from '../components/TicketParts'
+import SentVersions from '../components/SentVersions'
 import TicketFiles from '../components/TicketFiles'
 import { TicketStatusCard } from '../components/TicketProgress'
 import TicketSidePanel from '../components/TicketSidePanel'
@@ -17,6 +18,7 @@ import { canCommentFieldTicket, proposedArea } from '../fieldTicketRules'
 import { fieldActionLabels } from '../labels'
 import { fieldStep } from '../nextStep'
 import { requestPaths } from '../paths'
+import { fieldVersions } from '../sentVersions'
 import { useRequests } from '../requestsContext'
 import { closeField, commentField, confirmField, reopenField, supplementField } from '../ticketCommands'
 import { closedStatuses, ownFields, ownFieldTickets } from '../ticketRules'
@@ -195,6 +197,7 @@ export default function FieldTicketDetailPage() {
               {!stopping && proposal.note && <Facts items={[['Ghi chú của bạn', proposal.note]]} />}
             </div>
           </Panel>
+          <SentVersions title="Các lần bạn gửi" versions={fieldVersions(ticket)} />
           <Panel title="Trao đổi với đội vận hành">
             <div className="p-5">
               <Conversation

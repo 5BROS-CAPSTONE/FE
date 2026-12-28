@@ -60,7 +60,7 @@ export function missionStep(ticket: MissionTicket): NextStep {
       title: 'Cần bạn bổ sung thông tin',
       detail: ticket.requested,
       cta: 'Bổ sung',
-      to,
+      to: actions.revise ? requestPaths.editMissionTicket(ticket.code) : to,
     }
   if (actions.respondChange)
     return {

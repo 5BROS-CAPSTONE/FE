@@ -22,15 +22,23 @@ export type MissionErrors = Partial<Record<'title' | keyof MissionTerms | ExtraK
 
 const positive = (value: string) => Number(value.replace(',', '.')) > 0
 
-/** Lưu nháp chỉ cần tên phiếu và loại nhiệm vụ; rà soát để gửi thì kiểm tra đủ. */
-export function missionErrors({ title, terms }: MissionInput, submit: boolean, now = new Date()): MissionErrors {
+/**
+ * Lưu nháp chỉ cần tên phiếu và loại nhiệm vụ; rà soát để gửi thì kiểm tra đủ.
+ * `sentDate` là ngày trên phiếu đã gửi: khách không đổi ngày thì không bắt chọn lại dù ngày đã qua.
+ */
+export function missionErrors(
+  { title, terms }: MissionInput,
+  submit: boolean,
+  now = new Date(),
+  sentDate?: string,
+): MissionErrors {
   const errors: MissionErrors = {}
   if (!title.trim()) errors.title = 'Vui lòng nhập Tên phiếu'
   if (!terms.type) errors.type = 'Vui lòng chọn Loại nhiệm vụ'
   if (!submit) return errors
   if (!terms.fieldId) errors.fieldId = 'Vui lòng chọn Cánh đồng'
   const past = terms.date ? pastSlotProblem(terms.date, terms.shift, now) : 'Vui lòng chọn Ngày mong muốn'
-  if (past) errors.date = past
+  if (past && !(terms.date && terms.date === sentDate)) errors.date = past
   if (!terms.shift) errors.shift = 'Vui lòng chọn Khung giờ'
   if (terms.type && !terms.purpose.trim()) errors.purpose = 'Vui lòng nhập Mục đích'
   if (terms.type === 'SPRAY' || terms.type === 'IRRIGATE') {
@@ -65,8 +73,8 @@ export function cleanTerms(terms: MissionTerms): MissionTerms {
   }
 }
 
-function checkInput(data: RequestsData, input: MissionInput, actor: Actor, submit: boolean) {
-  const [error] = Object.values(missionErrors(input, submit, new Date(actor.now)))
+function checkInput(data: RequestsData, input: MissionInput, actor: Actor, submit: boolean, sentDate?: string) {
+  const [error] = Object.values(missionErrors(input, submit, new Date(actor.now), sentDate))
   if (error) throw new RuleError(error)
   if (!input.terms.fieldId) return
   const field = ownFields(data, actor.customerId).find((item) => item.id === input.terms.fieldId)
@@ -122,6 +130,8 @@ export function saveMissionDraft(data: RequestsData, actor: Actor, code: string 
   return ticket.code
 }
 
+const sentNow = ({ title, terms }: MissionTicket, at: string) => ({ at, title, terms: structuredClone(terms) })
+
 export function submitMissionTicket(data: RequestsData, actor: Actor, code: string | null, input: MissionInput) {
   checkInput(data, input, actor, true)
   const savedCode = saveMissionDraft(data, actor, code, input)
@@ -129,6 +139,7 @@ export function submitMissionTicket(data: RequestsData, actor: Actor, code: stri
   ticket.status = 'SUBMITTED'
   ticket.assignee = 'manager'
   ticket.submittedAt = actor.now
+  ticket.sent = [sentNow(ticket, actor.now)]
   log(ticket, actor, 'Khách gửi phiếu')
   return savedCode
 }
@@ -148,6 +159,8 @@ export function missionActions(ticket: MissionTicket) {
   return {
     edit: ticket.status === 'DRAFT',
     supplement: awaitsCustomer(ticket, 'NEEDS_INFO') && ticket.pending === 'supplement',
+    /** Tiếp nhận rồi thì nội dung chỉ đổi qua đề xuất của Manager. */
+    revise: awaitsCustomer(ticket, 'NEEDS_INFO') && ticket.pending === 'supplement' && !ticket.accepted,
     respondChange: awaitsCustomer(ticket, 'NEEDS_INFO') && ticket.pending === 'change',
     decideResult: awaitsCustomer(ticket, 'RESOLVED'),
     cancel: !ticket.accepted && ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'NEEDS_INFO'].includes(ticket.status),
@@ -175,6 +188,19 @@ export function supplementMissionTicket(
   ticket.pending = null
   log(ticket, actor, 'Khách gửi bổ sung thông tin')
   notifyStaff(data, ticket, actor, 'Khách đã bổ sung thông tin.')
+}
+
+/** Bổ sung kèm sửa các ô của phiếu, chỉ trước khi Manager tiếp nhận. Bản đã gửi trước đó được giữ lại. */
+export function reviseMissionTicket(data: RequestsData, actor: Actor, code: string, input: MissionInput, text: string) {
+  const ticket = own(data, actor, code)
+  requireNoPendingCancel(ticket)
+  if (!missionActions(ticket).revise) throw new RuleError('Phiếu này không còn sửa được. Hãy tải lại trang.')
+  checkInput(data, input, actor, true, ticket.terms.date)
+  requireText(text, 'Vui lòng nhập nội dung bổ sung')
+  const before = ticket.sent ?? [sentNow(ticket, ticket.submittedAt ?? ticket.updatedAt)]
+  Object.assign(ticket, { title: input.title.trim(), terms: cleanTerms(input.terms) })
+  ticket.sent = [...before, sentNow(ticket, actor.now)]
+  supplementMissionTicket(data, actor, code, text, input.attachments)
 }
 
 function pendingChange(ticket: MissionTicket, version: number) {

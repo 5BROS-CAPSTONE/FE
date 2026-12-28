@@ -77,6 +77,28 @@ export const saveMission = (
   },
 })
 
+/** Khách sửa các ô rồi gửi bổ sung; máy chủ giữ lại nội dung của từng lần gửi. */
+export const reviseMission = (
+  code: string,
+  input: MissionInput,
+  text: string,
+  { files, requestId }: Sending,
+): TicketCommand<void> => ({
+  demo: (draft, actor) => missions.reviseMissionTicket(draft, actor, code, input, text),
+  send: async (client) => {
+    const terms = missions.cleanTerms(input.terms)
+    const area = client.data.fields.find((field) => field.id === terms.fieldId)?.areaHa ?? 0
+    const mission = missionBody(terms, area)
+    const { saved, files: sent } = await saveDraft(client, code, 'MISSION_REQUEST', input.title, { mission }, requestId)
+    await syncFiles(client, saved, sent, input.attachments ?? [], files, false)
+    await write(client, `/tickets/${saved.id}/actions`, {
+      version: saved.version,
+      action: 'PROVIDE_INFORMATION',
+      content: text.trim(),
+    })
+  },
+})
+
 export const saveFieldTicket = (
   code: string | null,
   input: FieldTicketInput,
