@@ -6,13 +6,13 @@ import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
-import Segmented from '@/components/ui/Segmented'
 import DocumentPicker from '../components/DocumentPicker'
 import MissionTermsFacts from '../components/MissionTermsFacts'
+import ShiftPicker from '../components/ShiftPicker'
 import { Facts } from '../components/TicketParts'
-import { vnDate } from '../dates'
+import { shiftAfterDate, vnDate } from '../dates'
 import { mergeFiles } from '../documentRules'
-import { missionTypeLabels, shiftLabels } from '../labels'
+import { missionTypeLabels } from '../labels'
 import { cleanTerms, emptyTerms, missionErrors, type MissionErrors } from '../missionTicketRules'
 import { amountKeys, extraLabels, missionTypeName } from '../missionTypes'
 import { requestPaths } from '../paths'
@@ -20,15 +20,7 @@ import { useRequests } from '../requestsContext'
 import { termRows } from '../termRows'
 import { saveMission } from '../ticketCommands'
 import { ownFields, ownMissionTickets } from '../ticketRules'
-import type {
-  FieldRecord,
-  MissionInput,
-  MissionTerms,
-  MissionTicket,
-  MissionType,
-  MissionTypeOption,
-  Shift,
-} from '../types'
+import type { FieldRecord, MissionInput, MissionTerms, MissionTicket, MissionType, MissionTypeOption } from '../types'
 import { useSending } from '../useSending'
 import TicketNotFound from './TicketNotFound'
 
@@ -277,17 +269,15 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
                     className={inputClass(errors.date)}
                     min={vnDate(new Date())}
                     value={terms.date}
-                    onChange={(event) => set({ date: event.target.value })}
+                    onChange={(event) =>
+                      set({ date: event.target.value, shift: shiftAfterDate(event.target.value, terms.shift) })
+                    }
                   />
                 </Field>
                 <Field label="Khung giờ" htmlFor="mission-shift" required error={errors.shift}>
-                  <Segmented
+                  <ShiftPicker
                     name="mission-shift"
-                    label="Khung giờ"
-                    options={(Object.keys(shiftLabels) as Shift[]).map((value) => ({
-                      value,
-                      label: shiftLabels[value],
-                    }))}
+                    date={terms.date}
                     value={terms.shift}
                     onChange={(shift) => set({ shift })}
                   />

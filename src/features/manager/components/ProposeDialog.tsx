@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Field, NumberInput } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
-import Segmented from '@/components/ui/Segmented'
-import { vnDate } from '@/features/requests/dates'
+import ShiftPicker from '@/features/requests/components/ShiftPicker'
+import { shiftAfterDate, vnDate } from '@/features/requests/dates'
 import type { MissionTicket } from '@/features/requests/types'
 import type { MissionProposal } from '../missionRules'
 import ActionDialog from './ActionDialog'
@@ -43,18 +43,16 @@ export default function ProposeDialog({ ticket, part, area, onConfirm, onClose }
               className={inputClass()}
               min={vnDate(new Date())}
               value={proposal.date}
-              onChange={(event) => change({ date: event.target.value })}
+              onChange={(event) =>
+                change({ date: event.target.value, shift: shiftAfterDate(event.target.value, proposal.shift) })
+              }
             />
           </Field>
           <Field label="Khung giờ" htmlFor="propose-shift">
-            <Segmented
+            <ShiftPicker
               name="propose-shift"
-              label="Khung giờ"
+              date={proposal.date}
               value={proposal.shift}
-              options={[
-                { value: 'MORNING', label: 'Ca sáng' },
-                { value: 'AFTERNOON', label: 'Ca chiều' },
-              ]}
               onChange={(shift) => change({ shift })}
             />
           </Field>

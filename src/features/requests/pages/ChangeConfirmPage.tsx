@@ -9,17 +9,17 @@ import Modal from '@/components/ui/Modal'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
-import Segmented from '@/components/ui/Segmented'
+import ShiftPicker from '../components/ShiftPicker'
 import { ConfirmDialog, Conversation } from '../components/TicketParts'
-import { formatMoment, vnDate } from '../dates'
-import { changeStatusLabels, shiftLabels } from '../labels'
+import { formatMoment, shiftAfterDate, vnDate } from '../dates'
+import { changeStatusLabels } from '../labels'
 import { missionActions, type ChangeRevision } from '../missionTicketRules'
 import { requestPaths } from '../paths'
 import { useRequests } from '../requestsContext'
 import { termRows } from '../termRows'
 import { approveChange, commentMission, requestRevision } from '../ticketCommands'
 import { ownFields, ownMissionTickets } from '../ticketRules'
-import type { MissionChange, MissionTicket, Shift } from '../types'
+import type { MissionChange, MissionTicket } from '../types'
 import { useSending } from '../useSending'
 import TicketNotFound from './TicketNotFound'
 
@@ -239,14 +239,15 @@ function RevisionDialog({
           min={vnDate(new Date())}
           className={inputClass()}
           value={revision.date}
-          onChange={(event) => set({ date: event.target.value })}
+          onChange={(event) =>
+            set({ date: event.target.value, shift: shiftAfterDate(event.target.value, revision.shift) })
+          }
         />
       </Field>
       <Field label="Khung giờ" htmlFor="revision-shift">
-        <Segmented
+        <ShiftPicker
           name="revision-shift"
-          label="Khung giờ"
-          options={(Object.keys(shiftLabels) as Shift[]).map((value) => ({ value, label: shiftLabels[value] }))}
+          date={revision.date}
           value={revision.shift}
           onChange={(shift) => set({ shift })}
         />

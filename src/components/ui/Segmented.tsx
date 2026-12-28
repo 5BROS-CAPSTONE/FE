@@ -4,7 +4,7 @@ interface SegmentedProps<T extends string> {
   /** Tên nhóm cho trình đọc màn hình và thuộc tính name của radio. */
   name: string
   label: string
-  options: { value: T; label: string; icon?: string }[]
+  options: { value: T; label: string; icon?: string; disabled?: boolean }[]
   value: T | null
   onChange: (value: T) => void
   disabled?: boolean
@@ -29,7 +29,7 @@ export default function Segmented<T extends string>({
             name={name}
             value={option.value}
             checked={option.value === value}
-            disabled={disabled}
+            disabled={disabled || option.disabled}
             onChange={() => onChange(option.value)}
           />
           {option.icon && <Icon name={option.icon} size={18} />}
