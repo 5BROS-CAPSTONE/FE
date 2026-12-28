@@ -232,7 +232,11 @@ function FieldSummary({ field }: { field: FieldRecord }) {
             ['Khách', customerContact(data, field.customerId)],
             [
               'Nguồn ranh giới',
-              !field.polygon.length ? 'Chỉ có điểm tham chiếu' : field.source === 'KML' ? 'File KML' : 'Vẽ trên bản đồ',
+              !field.polygon.length
+                ? 'Chỉ có điểm tham chiếu'
+                : field.source === 'KML'
+                  ? 'Ranh giới đã lưu'
+                  : 'Vẽ trên bản đồ',
             ],
             ...(field.polygon.length
               ? ([

@@ -1,4 +1,3 @@
-import { parsePoints } from '../kml'
 import { useState } from 'react'
 
 import Button from '@/components/ui/Button'
@@ -6,6 +5,7 @@ import { Field, NumberInput, Select } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Segmented from '@/components/ui/Segmented'
 import { formatArea, measurePolygon, validatePolygon } from '@/features/operations/geometry'
+import { parsePoints } from '../kml'
 import { proposedArea } from '../fieldTicketRules'
 
 import type { AreaMode, FieldProposal } from '../types'
@@ -55,7 +55,7 @@ export default function AreaEditor({ proposal, shapes, error, onChange, onError 
           name="ticket-area-mode"
           label="Khu vực"
           options={areaOptions}
-          value={proposal.areaMode}
+          value={proposal.areaMode === 'KML' ? 'DRAW' : proposal.areaMode}
           onChange={(areaMode) => {
             setSquareMeters(null)
             onChange(areaMode === 'AREA' ? { areaMode, polygon: [], kmlName: '' } : { areaMode, areaHa: '' })

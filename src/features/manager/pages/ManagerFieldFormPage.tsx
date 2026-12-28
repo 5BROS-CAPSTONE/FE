@@ -29,7 +29,7 @@ import {
 import { saveField } from '../managerCommands'
 import { staffPaths } from '../paths'
 
-const areaSources = { KML: 'File KML', DRAW: 'Vẽ hoặc nhập tọa độ', AREA: 'Chỉ nhập diện tích' } as const
+const areaSources = { KML: 'Ranh giới đã lưu', DRAW: 'Vẽ hoặc nhập tọa độ', AREA: 'Chỉ nhập diện tích' } as const
 
 function initialInput(field: FieldRecord | undefined, ticket: FieldTicket | undefined): FieldInput {
   if (field)
