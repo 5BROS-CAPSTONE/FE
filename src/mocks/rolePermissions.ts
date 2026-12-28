@@ -1,6 +1,6 @@
-import type { AppRole, BackendRole, Permission } from '@/auth/model'
+import { allPermissions, type AppRole, type BackendRole, type Permission } from '@/auth/model'
 
-/** Bảng quyền dùng riêng cho chế độ demo (không có BE trả /auth/me/permissions). */
+/** Quyền mặc định, dùng riêng cho chế độ demo (không có BE trả /auth/me/permissions). */
 export const rolePermissions: Record<BackendRole, Permission[]> = {
   ADMIN: [
     'user:read',
@@ -61,11 +61,50 @@ export const rolePermissions: Record<BackendRole, Permission[]> = {
   ],
 }
 
+/** Quyền chỉ Admin, chỉ Expert hoặc chỉ Manager được giữ; khớp PermissionRules bên BE. */
+const adminOnly = /^(user:|system-setting:|audit:read$)/
+const expertOnly: Permission[] = ['mission-type:update-capabilities', 'operating-config:update']
+
+/** Quyền Admin chỉnh được cho một vai trò ở chế độ demo; chế độ api do máy chủ trả về. */
+export const demoAdjustable = (role: AppRole): Permission[] =>
+  role === 'ADMIN' || role === 'CUSTOMER'
+    ? []
+    : allPermissions.filter(
+        (permission) =>
+          !adminOnly.test(permission) &&
+          !expertOnly.includes(permission) &&
+          (role === 'MANAGER' || !permission.startsWith('area:')) &&
+          !(role === 'EXPERT' && ['mission-type:read', 'operating-config:read'].includes(permission)),
+      )
+
+export interface DemoRoleChange {
+  permissions: Permission[]
+  updatedByName: string
+  updatedAt: string
+  version: number
+}
+
+export const demoRolesKey = 'smartdronehub-role-permissions-v1:demo'
+
+/** Quyền Admin đã chỉnh, lưu trên trình duyệt để đăng nhập vai trò khác vẫn thấy. */
+export function readDemoRoleChanges(): Partial<Record<AppRole, DemoRoleChange>> {
+  try {
+    return JSON.parse(window.localStorage.getItem(demoRolesKey) ?? '{}') as Partial<Record<AppRole, DemoRoleChange>>
+  } catch {
+    return {}
+  }
+}
+
+export function writeDemoRoleChanges(changes: Partial<Record<AppRole, DemoRoleChange>>) {
+  window.localStorage.setItem(demoRolesKey, JSON.stringify(changes))
+}
+
 export function demoPermissionsFor(roles: readonly AppRole[]): Permission[] {
+  const changes = readDemoRoleChanges()
   const result = new Set<Permission>()
   for (const role of roles) {
     if (role === 'CUSTOMER') continue
-    for (const permission of rolePermissions[role] ?? []) {
+    for (const permission of changes[role]?.permissions ?? rolePermissions[role] ?? []) {
       result.add(permission)
     }
   }

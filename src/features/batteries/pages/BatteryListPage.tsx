@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
 import DataTable, { RowActions } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
@@ -20,6 +21,8 @@ const expired = 'can-do'
 
 export default function BatteryListPage() {
   const navigate = useNavigate()
+  const { can } = useAuth()
+  const editable = (battery: Battery) => can('battery:update') && batteryStatus(battery) !== 'retired'
   const { fleet, flying, getProfile, getDrone } = useFleetWork()
   const { get, set, clear } = useListParams()
   const [dialog, setDialog] = useState<{ kind: 'retire' | 'edit'; battery: Battery } | null>(null)
@@ -42,12 +45,16 @@ export default function BatteryListPage() {
         subtitle="Pin của đội drone, đang gắn ở đâu và sức khỏe pin (SoH) còn bao nhiêu."
         actions={
           <>
-            <Button variant="outline" icon="monitor_heart" onClick={() => navigate(fleetPaths.soh())}>
-              Cập nhật SoH
-            </Button>
-            <Button icon="add" onClick={() => navigate(fleetPaths.newBattery)}>
-              Thêm pin
-            </Button>
+            {can('battery:update') && (
+              <Button variant="outline" icon="monitor_heart" onClick={() => navigate(fleetPaths.soh())}>
+                Cập nhật SoH
+              </Button>
+            )}
+            {can('battery:create') && (
+              <Button icon="add" onClick={() => navigate(fleetPaths.newBattery)}>
+                Thêm pin
+              </Button>
+            )}
           </>
         }
       />
@@ -112,16 +119,14 @@ export default function BatteryListPage() {
                     name={battery.code}
                     view={fleetPaths.battery(battery.code)}
                     onEdit={
-                      batteryStatus(battery) === 'retired'
+                      !editable(battery)
                         ? undefined
                         : () =>
                             editBatteryProblem(fleet, battery, flying)
                               ? setDialog({ kind: 'edit', battery })
                               : navigate(fleetPaths.editBattery(battery.code))
                     }
-                    onRetire={
-                      batteryStatus(battery) === 'retired' ? undefined : () => setDialog({ kind: 'retire', battery })
-                    }
+                    onRetire={!editable(battery) ? undefined : () => setDialog({ kind: 'retire', battery })}
                   />
                 ),
               },

@@ -3,11 +3,11 @@ import { flattenNavigation } from '@/app/navigation'
 import { RequireAccess } from '@/auth/RouteGuards'
 import ProfilePage from '@/auth/ProfilePage'
 import { batteryRoutes } from '@/features/batteries/routes'
-import { droneFormRoutes, droneRoutes } from '@/features/drones/routes'
+import { droneFormRoutes, droneRoutes, newDroneRoutes } from '@/features/drones/routes'
 import { expertRoutes } from '@/features/expert/routes'
 import { managerRoutes } from '@/features/manager/routes'
 import { operatorRoutes } from '@/features/operator/routes'
-import { uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/routes'
+import { newUavProfileRoutes, uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/routes'
 import AuditLogPage from '@/portals/admin/AuditLogPage'
 import MissionTypesPage from '@/portals/admin/MissionTypesPage'
 import OperatingConfigPage from '@/portals/admin/OperatingConfigPage'
@@ -36,12 +36,17 @@ export const staffRoute: RouteObject = {
       element: <RequireAccess permission="uav-profile:read" />,
       children: [
         ...uavProfileRoutes,
+        { element: <RequireAccess permission="uav-profile:create" />, children: newUavProfileRoutes },
         { element: <RequireAccess permission="uav-profile:update" />, children: uavProfileFormRoutes },
       ],
     },
     {
       element: <RequireAccess permission="drone:read" />,
-      children: [...droneRoutes, { element: <RequireAccess permission="drone:update" />, children: droneFormRoutes }],
+      children: [
+        ...droneRoutes,
+        { element: <RequireAccess permission="drone:create" />, children: newDroneRoutes },
+        { element: <RequireAccess permission="drone:update" />, children: droneFormRoutes },
+      ],
     },
     ...managerRoutes,
     ...operatorRoutes,

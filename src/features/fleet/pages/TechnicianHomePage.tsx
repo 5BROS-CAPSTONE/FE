@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '@/auth/authContext'
 import EmptyState from '@/components/ui/EmptyState'
 import Icon from '@/components/ui/Icon'
 import MetricCard from '@/components/ui/MetricCard'
@@ -20,10 +21,11 @@ const maxCards = 6
 const maxRows = 3
 
 export default function TechnicianHomePage() {
+  const { can } = useAuth()
   const { userName } = useRequests()
   const { fleet, requests, drones, held } = useFleetWork()
   const now = new Date()
-  const items = technicianItems(fleet, now)
+  const items = technicianItems(fleet, now, can)
   const count = (status: DroneStatus) => drones.filter((drone) => drone.status === status).length
   const listed = (status: DroneStatus) => `${fleetPaths.drones}?tinhTrang=${status}`
   const old = fleet.batteries.filter(
@@ -41,16 +43,24 @@ export default function TechnicianHomePage() {
           <h1>Xin chào, {userName}</h1>
           <p>{items.length ? `Có ${items.length} việc cần bạn xử lý.` : 'Đội drone và pin đều ổn.'}</p>
         </div>
-        <Link to={fleetPaths.drones} className="site-button site-button--lime">
-          <Icon name="flight" size={20} />
-          Danh sách drone
-        </Link>
+        {can('drone:read') && (
+          <Link to={fleetPaths.drones} className="site-button site-button--lime">
+            <Icon name="flight" size={20} />
+            Danh sách drone
+          </Link>
+        )}
       </section>
       <section className="home-metrics" aria-label="Số liệu nhanh">
-        <MetricCard label="Drone sẵn sàng" value={count('available')} to={listed('available')} />
-        <MetricCard label="Drone đang bay" value={count('in-mission')} to={listed('in-mission')} />
-        <MetricCard label="Drone không khả dụng" value={count('unavailable')} to={listed('unavailable')} />
-        <MetricCard label="Pin cần đo lại SoH" value={old} to={`${fleetPaths.batteries}?tinhTrang=can-do`} />
+        {can('drone:read') && (
+          <>
+            <MetricCard label="Drone sẵn sàng" value={count('available')} to={listed('available')} />
+            <MetricCard label="Drone đang bay" value={count('in-mission')} to={listed('in-mission')} />
+            <MetricCard label="Drone không khả dụng" value={count('unavailable')} to={listed('unavailable')} />
+          </>
+        )}
+        {can('battery:read') && (
+          <MetricCard label="Pin cần đo lại SoH" value={old} to={`${fleetPaths.batteries}?tinhTrang=can-do`} />
+        )}
       </section>
       <section className="mb-8" aria-labelledby="home-action-title">
         <h2 id="home-action-title" className="mb-3 text-title-lg">
@@ -67,7 +77,11 @@ export default function TechnicianHomePage() {
         )}
       </section>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title="Drone sắp bay" className="h-full" aside={<Link to={fleetPaths.drones}>Xem tất cả</Link>}>
+        <Panel
+          title="Drone sắp bay"
+          className="h-full"
+          aside={can('drone:read') && <Link to={fleetPaths.drones}>Xem tất cả</Link>}
+        >
           {flights.length ? (
             <FlightList
               flights={flights.slice(0, maxRows).map(({ ticket, log, drone }) => ({

@@ -1,4 +1,4 @@
-import type { AppRole } from '@/auth/model'
+import { allPermissions, type AppRole } from '@/auth/model'
 
 /** Nhãn tiếng Việt cho quyền dạng "tài-nguyên:hành-động", dùng chung giữa màn Vai trò và Chi tiết tài khoản. */
 export const resourceLabels: Record<string, string> = {
@@ -32,6 +32,14 @@ export const roleDescriptions: Partial<Record<AppRole, string>> = {
   TECHNICIAN: 'Quản lý drone, pin và bảo trì.',
   CUSTOMER: 'Gửi phiếu yêu cầu, theo dõi nhiệm vụ của trang trại mình.',
 }
+
+/** Ví dụ "Drone: Sửa". */
+export function permissionLabel(permission: string) {
+  const [resource, action = ''] = permission.split(':')
+  return `${resourceLabels[resource] ?? resource}: ${actionText[action] ?? action}`
+}
+
+export const permissionLabels = Object.fromEntries(allPermissions.map((item) => [item, permissionLabel(item)]))
 
 /** Gom quyền theo tài nguyên, giữ thứ tự xuất hiện. */
 export function groupPermissions(permissions: readonly string[]) {

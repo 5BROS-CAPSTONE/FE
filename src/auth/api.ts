@@ -78,6 +78,9 @@ const errorMessages: Record<string, string> = {
   REASON_OR_TICKET_REQUIRED: 'Hãy nhập lý do thay đổi.',
   CUSTOMER_NOT_FOUND: 'Không tìm thấy khách hàng này.',
   NOTIFICATION_NOT_FOUND: 'Không tìm thấy thông báo này.',
+  PERMISSION_LOCKED: 'Có quyền không được đổi cho vai trò này. Hãy tải lại trang.',
+  PERMISSION_DEPENDENCY: 'Có quyền cần kèm quyền xem. Hãy tải lại trang rồi chọn lại.',
+  NO_CHANGES: 'Chưa có thay đổi nào để lưu.',
   CUSTOMER_ROLE_LOCKED: 'Không đổi được giữa vai trò khách hàng và nhân viên. Hãy tạo tài khoản mới.',
 }
 
