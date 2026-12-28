@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
-import ChoiceCards from '@/components/ui/ChoiceCards'
 import { Field, NumberInput, Select } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
@@ -21,15 +20,26 @@ import { useRequests } from '../requestsContext'
 import { termRows } from '../termRows'
 import { saveMission } from '../ticketCommands'
 import { ownFields, ownMissionTickets } from '../ticketRules'
-import type { FieldRecord, MissionInput, MissionTerms, MissionTicket, MissionType, Shift } from '../types'
+import type {
+  FieldRecord,
+  MissionInput,
+  MissionTerms,
+  MissionTicket,
+  MissionType,
+  MissionTypeOption,
+  Shift,
+} from '../types'
 import { useSending } from '../useSending'
 import TicketNotFound from './TicketNotFound'
 
-const typeOptions = [
-  { value: 'SPRAY', label: missionTypeLabels.SPRAY, hint: 'Phun thuốc phòng trừ sâu bệnh', icon: 'water_drop' },
-  { value: 'FERTILIZE', label: missionTypeLabels.FERTILIZE, hint: 'Rải phân đều trên cánh đồng', icon: 'compost' },
-  { value: 'SURVEY', label: missionTypeLabels.SURVEY, hint: 'Bay chụp ảnh, xem hiện trạng', icon: 'photo_camera' },
-] satisfies { value: MissionType; label: string; hint: string; icon: string }[]
+/** Dùng khi chạy dữ liệu mẫu; nối BE thì lấy các loại Admin đang bật. */
+const typeOptions = (
+  [
+    { kind: 'SPRAY', description: 'Phun thuốc phòng trừ sâu bệnh' },
+    { kind: 'IRRIGATE', description: 'Tưới nước cho cây trên cánh đồng' },
+    { kind: 'SURVEY', description: 'Bay chụp ảnh, xem hiện trạng' },
+  ] satisfies { kind: MissionType; description: string }[]
+).map((type): MissionTypeOption => ({ ...type, id: type.kind, name: missionTypeLabels[type.kind], extraKeys: [] }))
 
 const inputIds: Partial<Record<keyof MissionErrors, string>> = { type: 'mission-type', fieldId: 'mission-field' }
 
@@ -80,6 +90,8 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
   const [reviewing, setReviewing] = useState(false)
   const { sending, send } = useSending()
   const { terms } = input
+  const types = data.missionTypes ?? typeOptions
+  const chosenType = types.find((type) => type.id === (data.missionTypes ? terms.typeId : terms.type))
   const left = Object.keys(missionErrors(input, true)).length
 
   const titleFor = (next: MissionTerms) =>
@@ -97,6 +109,12 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
       return { ...current, title: auto ? titleFor(next) : current.title, terms: next }
     })
     clear([...Object.keys(patch), ...('type' in patch || 'fieldId' in patch ? ['title'] : [])])
+  }
+  const chooseType = (id: string) => {
+    const chosen = types.find((type) => type.id === id)
+    if (!chosen) set({ type: null, typeId: undefined, typeName: undefined, extraKeys: undefined })
+    else if (!data.missionTypes) set({ type: chosen.kind })
+    else set({ type: chosen.kind, typeId: chosen.id, typeName: chosen.name, extraKeys: chosen.extraKeys })
   }
   const check = (submit: boolean) => {
     const found = missionErrors(input, submit)
@@ -172,7 +190,7 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
       />
     </Field>
   )
-  const amount = (key: 'sprayVolumeL' | 'fertilizerMassKg', label: string, unit: string) => (
+  const amount = (key: 'sprayVolumeL' | 'waterVolumeL', label: string, unit: string) => (
     <Field label={label} htmlFor={`mission-${key}`} required error={errors[key]}>
       <NumberInput
         id={`mission-${key}`}
@@ -206,38 +224,21 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
         <div className="min-w-0 space-y-5">
           <Panel title="1. Bạn cần làm gì, ở đâu?">
             <div className="space-y-5 p-5">
-              <Field label="Loại nhiệm vụ" htmlFor="mission-type" required error={errors.type}>
-                {data.missionTypes ? (
-                  <ChoiceCards
-                    name="mission-type"
-                    label="Loại nhiệm vụ"
-                    options={data.missionTypes.map((type) => ({
-                      value: type.id,
-                      label: type.name,
-                      hint: type.description,
-                      icon: typeOptions.find((option) => option.value === type.kind)?.icon ?? 'flight',
-                    }))}
-                    value={terms.typeId ?? null}
-                    onChange={(id) => {
-                      const chosen = data.missionTypes?.find((type) => type.id === id)
-                      if (chosen)
-                        set({
-                          type: chosen.kind,
-                          typeId: chosen.id,
-                          typeName: chosen.name,
-                          extraKeys: chosen.extraKeys,
-                        })
-                    }}
-                  />
-                ) : (
-                  <ChoiceCards
-                    name="mission-type"
-                    label="Loại nhiệm vụ"
-                    options={typeOptions}
-                    value={terms.type}
-                    onChange={(type) => set({ type })}
-                  />
-                )}
+              <Field
+                label="Loại nhiệm vụ"
+                htmlFor="mission-type"
+                required
+                error={errors.type}
+                hint={chosenType?.description || undefined}
+              >
+                <Select
+                  id="mission-type"
+                  value={chosenType?.id ?? ''}
+                  error={errors.type}
+                  placeholder="Chọn loại nhiệm vụ"
+                  options={types.map((type) => ({ value: type.id, label: type.name }))}
+                  onChange={chooseType}
+                />
               </Field>
               <div>
                 <Field
@@ -301,7 +302,7 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
                   {terms.type !== 'SURVEY' && text('crop', 'Cây trồng')}
                   {text('purpose', 'Mục đích')}
                   {terms.type === 'SPRAY' && amount('sprayVolumeL', 'Lượng dung dịch', 'lít')}
-                  {terms.type === 'FERTILIZE' && amount('fertilizerMassKg', 'Khối lượng phân', 'kg')}
+                  {terms.type === 'IRRIGATE' && amount('waterVolumeL', 'Lượng nước', 'lít')}
                   {terms.type === 'SURVEY' && text('output', 'Kết quả mong muốn')}
                   {terms.extraKeys?.map((key) => (
                     <Field key={key} label={extraLabels[key]} htmlFor={`mission-${key}`} required error={errors[key]}>

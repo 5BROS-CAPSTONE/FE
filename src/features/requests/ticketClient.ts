@@ -81,7 +81,7 @@ export function missionBody(terms: MissionTerms, fieldArea: number, base: Parame
     purpose: text(terms.purpose),
     expectedOutput: text(terms.output),
     sprayVolumeL: amount(terms.sprayVolumeL),
-    fertilizerMassKg: amount(terms.fertilizerMassKg),
+    waterVolumeL: amount(terms.waterVolumeL),
     targetArea: area ? `${area} ha` : undefined,
     areaHa: terms.areaHa ? area : undefined,
     timeWindow: terms.shift ? shiftLabels[terms.shift] : undefined,

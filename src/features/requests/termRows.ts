@@ -15,8 +15,8 @@ export function termRows(terms: MissionTerms, fields: FieldRecord[]): [string, s
     ['Mục đích', terms.purpose],
     ...((terms.type === 'SPRAY'
       ? [['Lượng dung dịch', terms.sprayVolumeL && `${terms.sprayVolumeL} lít`]]
-      : terms.type === 'FERTILIZE'
-        ? [['Khối lượng phân', terms.fertilizerMassKg && `${terms.fertilizerMassKg} kg`]]
+      : terms.type === 'IRRIGATE'
+        ? [['Lượng nước', terms.waterVolumeL && `${terms.waterVolumeL} lít`]]
         : terms.type === 'SURVEY'
           ? [['Kết quả mong muốn', terms.output]]
           : []) as [string, string][]),

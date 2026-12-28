@@ -13,7 +13,7 @@ export const emptyTerms = (): MissionTerms => ({
   crop: '',
   purpose: '',
   sprayVolumeL: '',
-  fertilizerMassKg: '',
+  waterVolumeL: '',
   output: '',
   summary: '',
 })
@@ -33,13 +33,12 @@ export function missionErrors({ title, terms }: MissionInput, submit: boolean, n
   if (past) errors.date = past
   if (!terms.shift) errors.shift = 'Vui lòng chọn Khung giờ'
   if (terms.type && !terms.purpose.trim()) errors.purpose = 'Vui lòng nhập Mục đích'
-  if (terms.type === 'SPRAY' || terms.type === 'FERTILIZE') {
+  if (terms.type === 'SPRAY' || terms.type === 'IRRIGATE') {
     if (!terms.crop.trim()) errors.crop = 'Vui lòng nhập Cây trồng'
   }
   if (terms.type === 'SPRAY' && !positive(terms.sprayVolumeL))
     errors.sprayVolumeL = 'Lượng dung dịch phải lớn hơn 0 lít'
-  if (terms.type === 'FERTILIZE' && !positive(terms.fertilizerMassKg))
-    errors.fertilizerMassKg = 'Khối lượng phân phải lớn hơn 0 kg'
+  if (terms.type === 'IRRIGATE' && !positive(terms.waterVolumeL)) errors.waterVolumeL = 'Lượng nước phải lớn hơn 0 lít'
   if (terms.type === 'SURVEY' && !terms.output.trim()) errors.output = 'Vui lòng nhập Kết quả mong muốn'
   for (const key of terms.extraKeys ?? []) {
     const value = terms.extras?.[key] ?? ''
@@ -60,7 +59,7 @@ export function cleanTerms(terms: MissionTerms): MissionTerms {
     crop: survey ? '' : terms.crop.trim(),
     purpose: terms.purpose.trim(),
     sprayVolumeL: terms.type === 'SPRAY' ? terms.sprayVolumeL.trim() : '',
-    fertilizerMassKg: terms.type === 'FERTILIZE' ? terms.fertilizerMassKg.trim() : '',
+    waterVolumeL: terms.type === 'IRRIGATE' ? terms.waterVolumeL.trim() : '',
     output: survey ? terms.output.trim() : '',
     summary: terms.summary.trim(),
   }

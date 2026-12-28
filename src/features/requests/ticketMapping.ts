@@ -115,7 +115,7 @@ function termsOf(body: MissionBody, summary: TicketSummary, types: MissionTypeOp
     crop: text('cropType'),
     purpose: text('purpose'),
     sprayVolumeL: text('sprayVolumeL'),
-    fertilizerMassKg: text('fertilizerMassKg'),
+    waterVolumeL: text('waterVolumeL'),
     output: text('expectedOutput'),
     summary: body.objective ?? '',
     areaHa: text('areaHa'),

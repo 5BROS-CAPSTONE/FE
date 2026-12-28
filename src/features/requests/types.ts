@@ -126,11 +126,18 @@ export interface FieldTicket extends TicketBase, FieldTicketInput {
   done: string
 }
 
-export type MissionType = 'SPRAY' | 'FERTILIZE' | 'SURVEY'
+export type MissionType = 'SPRAY' | 'IRRIGATE' | 'SURVEY'
 export type Shift = 'MORNING' | 'AFTERNOON'
 
 export type ExtraKey =
-  'cropType' | 'cropStage' | 'material' | 'purpose' | 'expectedOutput' | 'sprayVolumeL' | 'fertilizerMassKg'
+  | 'cropType'
+  | 'cropStage'
+  | 'material'
+  | 'purpose'
+  | 'expectedOutput'
+  | 'sprayVolumeL'
+  | 'waterVolumeL'
+  | 'fertilizerMassKg'
 
 /** Một loại nhiệm vụ khách chọn được. */
 export interface MissionTypeOption {
@@ -163,7 +170,7 @@ export interface MissionTerms {
   crop: string
   purpose: string
   sprayVolumeL: string
-  fertilizerMassKg: string
+  waterVolumeL: string
   output: string
   summary: string
   /** Diện tích thực hiện khi khác diện tích cánh đồng; rỗng thì làm cả cánh đồng. */

@@ -136,7 +136,7 @@ describe('tài liệu phiếu nhiệm vụ', () => {
 
   it('lưu nháp giữ file đã chọn', async () => {
     const user = open('/customer/quan-ly-phieu/moi')
-    await user.click(screen.getByRole('radio', { name: 'Bón phân' }))
+    await user.selectOptions(screen.getByLabelText(/^Loại nhiệm vụ/), 'Tưới cây')
     await user.upload(screen.getByLabelText(/Tài liệu đính kèm/), file('so-do.pdf'))
     await screen.findByText('so-do.pdf')
     await user.click(screen.getByRole('button', { name: 'Lưu nháp' }))

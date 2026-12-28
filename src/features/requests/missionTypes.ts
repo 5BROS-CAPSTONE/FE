@@ -10,19 +10,20 @@ export const extraLabels: Record<ExtraKey, string> = {
   purpose: 'Mục đích',
   expectedOutput: 'Kết quả mong muốn',
   sprayVolumeL: 'Lượng dung dịch (lít)',
+  waterVolumeL: 'Lượng nước (lít)',
   fertilizerMassKg: 'Khối lượng phân (kg)',
 }
-export const amountKeys: ExtraKey[] = ['sprayVolumeL', 'fertilizerMassKg']
+export const amountKeys: ExtraKey[] = ['sprayVolumeL', 'waterVolumeL', 'fertilizerMassKg']
 
 /** Các ô form đã có sẵn theo từng nhóm nhiệm vụ. */
 const shownKeys: Record<MissionType, string[]> = {
   SPRAY: ['cropType', 'purpose', 'sprayVolumeL'],
-  FERTILIZE: ['cropType', 'purpose', 'fertilizerMassKg'],
+  IRRIGATE: ['cropType', 'purpose', 'waterVolumeL'],
   SURVEY: ['purpose', 'expectedOutput'],
 }
 
 function kindOf({ code, requiredFields }: Pick<AvailableMissionType, 'code' | 'requiredFields'>): MissionType {
-  if (/FERTIL|BON_PHAN/i.test(code) || requiredFields.includes('fertilizerMassKg')) return 'FERTILIZE'
+  if (/IRRIG|TUOI/i.test(code) || requiredFields.includes('waterVolumeL')) return 'IRRIGATE'
   if (/SPRAY|PHUN/i.test(code) || requiredFields.includes('sprayVolumeL')) return 'SPRAY'
   return 'SURVEY'
 }

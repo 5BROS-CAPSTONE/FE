@@ -37,7 +37,7 @@ export const startPlace = 'Tại cánh đồng'
 export const planSteps = ['Điểm cất, hạ cánh', 'Khung giờ', 'Drone và Operator', 'Rà soát'] as const
 
 // Số mẫu của prototype C2, dùng tới khi có DSS thật.
-const minutesPerHa: Record<MissionType, number> = { SURVEY: 7, SPRAY: 11, FERTILIZE: 13 }
+const minutesPerHa: Record<MissionType, number> = { SURVEY: 7, SPRAY: 11, IRRIGATE: 13 }
 const bufferMinutes = 6
 const shiftHours: Record<Shift, [string, string]> = { MORNING: ['06:00', '11:00'], AFTERNOON: ['13:00', '18:00'] }
 const sampleStarts: Record<Shift, string[]> = {
