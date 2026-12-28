@@ -175,6 +175,23 @@ export default function FieldTicketForm({
           {owner}
           <Panel title="1. Bạn muốn làm gì?">
             <div className="space-y-5 p-5">
+              <Field
+                label="Tên phiếu"
+                htmlFor="ticket-title"
+                required
+                error={errors.title}
+                hint={ticket ? undefined : 'Mã phiếu được cấp khi lưu nháp lần đầu và không đổi.'}
+              >
+                <input
+                  id="ticket-title"
+                  readOnly={changeRequest}
+                  className={inputClass(errors.title)}
+                  maxLength={titleMax}
+                  placeholder="Ví dụ: Thêm ruộng lúa bờ kênh"
+                  value={input.title}
+                  onChange={(event) => change({ title: event.target.value })}
+                />
+              </Field>
               <Field label="Hành động" htmlFor="ticket-action" required error={errors.action}>
                 <ChoiceCards
                   name="ticket-action"
@@ -220,23 +237,6 @@ export default function FieldTicketForm({
                   />
                 </Field>
               )}
-              <Field
-                label="Tên phiếu"
-                htmlFor="ticket-title"
-                required
-                error={errors.title}
-                hint={ticket ? undefined : 'Mã phiếu được cấp khi lưu nháp lần đầu và không đổi.'}
-              >
-                <input
-                  id="ticket-title"
-                  readOnly={changeRequest}
-                  className={inputClass(errors.title)}
-                  maxLength={titleMax}
-                  placeholder="Ví dụ: Thêm ruộng lúa bờ kênh"
-                  value={input.title}
-                  onChange={(event) => change({ title: event.target.value })}
-                />
-              </Field>
             </div>
           </Panel>
           {action && (action === 'ADD_FIELD' || field) && (

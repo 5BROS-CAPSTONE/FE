@@ -217,6 +217,24 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
           <Panel title="1. Bạn cần làm gì, ở đâu?">
             <div className="space-y-5 p-5">
               <Field
+                label="Tên phiếu"
+                htmlFor="mission-title"
+                required
+                error={errors.title}
+                hint="Để trống thì tự đặt theo loại nhiệm vụ và cánh đồng."
+              >
+                <input
+                  id="mission-title"
+                  className={inputClass(errors.title)}
+                  maxLength={160}
+                  value={input.title}
+                  onChange={(event) => {
+                    setInput((current) => ({ ...current, title: event.target.value }))
+                    clear(['title'])
+                  }}
+                />
+              </Field>
+              <Field
                 label="Loại nhiệm vụ"
                 htmlFor="mission-type"
                 required
@@ -336,24 +354,6 @@ function MissionTicketForm({ ticket, fields, presetField }: MissionTicketFormPro
                 onChange={(attachments) => setInput((current) => ({ ...current, attachments }))}
                 onFiles={(added) => setFiles((current) => mergeFiles(current, added))}
               />
-              <Field
-                label="Tên phiếu"
-                htmlFor="mission-title"
-                required
-                error={errors.title}
-                hint="Tự đặt theo loại nhiệm vụ và cánh đồng, bạn sửa được."
-              >
-                <input
-                  id="mission-title"
-                  className={inputClass(errors.title)}
-                  maxLength={160}
-                  value={input.title}
-                  onChange={(event) => {
-                    setInput((current) => ({ ...current, title: event.target.value }))
-                    clear(['title'])
-                  }}
-                />
-              </Field>
             </div>
           </Panel>
         </div>
