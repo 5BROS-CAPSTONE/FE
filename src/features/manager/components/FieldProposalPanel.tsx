@@ -55,11 +55,9 @@ export default function FieldProposalPanel({ ticket, field }: { ticket: FieldTic
                     'Ranh giới',
                     !proposal.polygon.length
                       ? 'Chưa có, chỉ nhập diện tích'
-                      : proposal.kmlName
-                        ? `File ${proposal.kmlName}`
-                        : ticket.remote
-                          ? `Có ranh giới, ${proposal.polygon.length} đỉnh`
-                          : 'Khách vẽ trên bản đồ',
+                      : ticket.remote
+                        ? `Có ranh giới, ${proposal.polygon.length} đỉnh`
+                        : 'Khách vẽ trên bản đồ',
                   ],
                   // Máy chủ gửi ghi chú của khách sang phần Trao đổi.
                   ...((ticket.remote ? [] : [['Ghi chú', proposal.note]]) as [string, string][]),

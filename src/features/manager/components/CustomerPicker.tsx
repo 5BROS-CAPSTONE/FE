@@ -19,25 +19,33 @@ export default function CustomerPicker({ id, value, disabled, onChange }: Props)
   const { data, remote } = useRequests()
   const [phone, setPhone] = useState('')
   const [message, setMessage] = useState('')
-  const [verified, setVerified] = useState('')
   const [busy, setBusy] = useState(false)
   const lookup = async () => {
-    const digits = phone.replace(/[ .-]/g, '')
-    if (!/^[0-9]{9,15}$/.test(digits)) return setMessage('Nhập đủ số điện thoại từ 9 đến 15 chữ số.')
+    const digits = phone.trim().replace(/^\+/, '').replace(/[ .-]/g, '')
+    if (!/^[0-9]{8,20}$/.test(digits)) return setMessage('Nhập đủ số điện thoại từ 8 đến 20 chữ số.')
     setBusy(true)
     try {
       const matches = await apiRequest<CustomerOption[]>('/tickets/customers/search', session?.accessToken ?? '', {
         method: 'POST',
         body: JSON.stringify({ phone: digits }),
       })
-      if (matches.length !== 1 || !data.customers.some((item) => item.id === matches[0].id))
+      const customer = matches[0]
+      if (
+        matches.length !== 1 ||
+        !data.customers.some(
+          (item) =>
+            item.id === customer.id &&
+            item.selectable &&
+            item.name === customer.name &&
+            item.phone?.endsWith(customer.phoneSuffix ?? ''),
+        )
+      )
         return setMessage(
           matches.length > 1
             ? 'Nhiều khách dùng chung số. Kiểm tra lại thông tin khách.'
             : 'Chưa tìm thấy khách đang hoạt động. Hãy tải lại danh sách.',
         )
-      setVerified(matches[0].id)
-      onChange(matches[0].id)
+      onChange(customer.id)
       setPhone('')
       setMessage('Đã chọn khách theo số điện thoại.')
     } catch (error) {
@@ -51,10 +59,14 @@ export default function CustomerPicker({ id, value, disabled, onChange }: Props)
     (item) => !remote || item.selectable === true || (disabled && value === item.id),
   )
   const labels = customers.map((item) => customerContact(data, item.id))
-  const duplicates = new Set(labels.filter((label, index) => labels.indexOf(label) !== index))
+  const counts = new Map<string, number>()
+  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1)
+  const duplicate = (label: string) => (counts.get(label) ?? 0) > 1
+  // Nếu tên và đuôi số trùng nhau, chỉ có tra số đầy đủ mới chọn được khách.
+  const exactMatch = remote && value && duplicate(customerContact(data, value))
   const options = customers.map((item, index) => ({
     value: item.id,
-    label: labels[index] + (remote && duplicates.has(labels[index]) ? ' · Trùng thông tin' : ''),
+    label: labels[index] + (remote && duplicate(labels[index]) && value !== item.id ? ' · Trùng thông tin' : ''),
   }))
   return (
     <div className="space-y-3">
@@ -74,7 +86,7 @@ export default function CustomerPicker({ id, value, disabled, onChange }: Props)
           disabled={disabled || busy}
           options={options}
           onChange={(id) => {
-            if (remote && id !== verified && duplicates.has(customerContact(data, id))) {
+            if (remote && id !== value && duplicate(customerContact(data, id))) {
               onChange('')
               setMessage('Tên và số cuối trùng nhau. Vui lòng tìm bằng số điện thoại đầy đủ.')
               return
@@ -109,7 +121,7 @@ export default function CustomerPicker({ id, value, disabled, onChange }: Props)
               Tìm
             </button>
           </div>
-          <p role="status">{message}</p>
+          <p role="status">{message || (exactMatch ? 'Đã chọn khách theo số điện thoại.' : '')}</p>
         </Field>
       )}
     </div>

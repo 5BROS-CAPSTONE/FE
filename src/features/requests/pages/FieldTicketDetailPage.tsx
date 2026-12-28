@@ -37,11 +37,15 @@ export default function FieldTicketDetailPage() {
 
   const proposal = ticket.pendingProposal ?? ticket.proposal
   const field = ownFields(data, customerId).find((item) => item.id === ticket.fieldId)
+  const originalArea = proposedArea(ticket.proposal)
   const area = proposedArea(proposal)
   const proposedAreaText = area === null ? '' : `${formatArea(area)} ha`
   const stopping = ticket.action === 'DEACTIVATE_FIELD'
   const shapes: MapShape[] = [
     ...(field ? [{ id: field.id, label: field.name, polygon: field.polygon, pin: field.pin }] : []),
+    ...(ticket.pendingProposal && ticket.proposal.polygon.length
+      ? [{ id: 'original', label: 'Bạn đã gửi', polygon: ticket.proposal.polygon, tone: 'inactive' as const }]
+      : []),
     ...(proposal.polygon.length
       ? [
           {
@@ -57,6 +61,7 @@ export default function FieldTicketDetailPage() {
   const close = () => {
     setDialog(null)
     setFiles([])
+    setPicked([])
   }
   return (
     <>
@@ -126,7 +131,7 @@ export default function FieldTicketDetailPage() {
                   items={[
                     ['Tên', ticket.proposal.name],
                     ['Địa chỉ', ticket.proposal.address],
-                    ['Diện tích', String(proposedArea(ticket.proposal) ?? '—') + ' ha'],
+                    ['Diện tích', originalArea === null ? '—' : formatArea(originalArea) + ' ha'],
                     ['Lý do', ticket.proposal.reason],
                   ]}
                 />

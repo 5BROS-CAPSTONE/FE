@@ -80,6 +80,7 @@ export default function FieldTicketForm({
   // Máy chủ giữ nguyên hành động và cánh đồng của phiếu từ lần lưu đầu tiên.
   const responseMode = changeRequest || ticket?.status === 'NEEDS_INFO'
   const locked = remote && !!ticket?.action
+  const sent = remote && ticket?.status === 'NEEDS_INFO' ? (ticket.attachments ?? []) : []
 
   /** Chỉ gỡ báo lỗi của ô vừa sửa, các ô còn thiếu vẫn giữ báo đỏ. */
   const clear = (keys: (keyof FieldTicketErrors)[]) => {
@@ -120,6 +121,7 @@ export default function FieldTicketForm({
     }
     if (responseMode && action !== 'DEACTIVATE_FIELD' && !proposal.note.trim()) {
       setProblem('Nhập nội dung phản hồi trước khi gửi.')
+      document.getElementById('ticket-note')?.focus()
       return
     }
     setErrors(found)
@@ -179,10 +181,11 @@ export default function FieldTicketForm({
                   label="Hành động"
                   options={locked ? actionOptions.filter((option) => option.value === ticket?.action) : actionOptions}
                   value={action}
-                  onChange={(next) =>
+                  onChange={(next) => {
+                    if (locked || next === action) return
                     // Đổi hành động thì cánh đồng và đề xuất cũ không còn đúng nữa.
                     change({ action: next, fieldId: null, proposal: emptyProposal(), title: autoTitle(next) })
-                  }
+                  }}
                 />
               </Field>
               {action && action !== 'ADD_FIELD' && (
@@ -200,11 +203,13 @@ export default function FieldTicketForm({
                     value={input.fieldId ?? ''}
                     error={errors.field}
                     placeholder="Chọn cánh đồng"
+                    disabled={locked}
                     options={(locked && field ? [field] : fields).map((item) => ({
                       value: item.id,
                       label: `${item.name} · ${item.areaHa.toFixed(1)} ha`,
                     }))}
                     onChange={(id) => {
+                      if (locked || id === input.fieldId) return
                       const target = fields.find((item) => item.id === id)
                       change({
                         fieldId: target?.id ?? null,
@@ -295,15 +300,18 @@ export default function FieldTicketForm({
                         id="ticket-documents"
                         label="Giấy tờ đất"
                         note={
-                          action === 'EDIT_FIELD'
-                            ? 'Bắt buộc khi đổi ranh giới hoặc diện tích.'
-                            : 'Để xác minh cánh đồng.'
+                          sent.length
+                            ? 'Đã gửi: ' + sent.join(', ')
+                            : action === 'EDIT_FIELD'
+                              ? 'Bắt buộc khi đổi ranh giới hoặc diện tích.'
+                              : 'Để xác minh cánh đồng.'
                         }
                         required={needsLandDocument(input, field)}
                         error={errors.attachments}
-                        names={input.attachments}
+                        sent={sent}
+                        names={input.attachments.filter((name) => !sent.includes(name))}
                         onChange={(attachments) => {
-                          setInput((current) => ({ ...current, attachments }))
+                          setInput((current) => ({ ...current, attachments: [...sent, ...attachments] }))
                           clear(['attachments'])
                         }}
                         onFiles={(added) => setFiles((current) => mergeFiles(current, added))}

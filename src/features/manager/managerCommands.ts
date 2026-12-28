@@ -104,7 +104,7 @@ export const proposeMission = (code: string, proposal: missions.MissionProposal)
   },
 })
 
-/** Nội dung cần khách xác nhận nằm ở lý do; đề xuất cánh đồng của khách giữ nguyên. */
+// Khi Manager đổi ranh giới hoặc diện tích, gửi luôn dữ liệu khách sẽ xem và xác nhận.
 export const askFieldConfirm = (code: string, text: string, input?: FieldTicketInput): TicketCommand<void> => ({
   demo: (draft, actor) => fields.askFieldConfirm(draft, actor, code, text),
   send: (client) => {
