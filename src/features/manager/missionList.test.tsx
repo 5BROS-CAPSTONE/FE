@@ -5,6 +5,8 @@ import { useRoutes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { demoAccounts } from '@/auth/demoAccounts'
 import { staffRoute } from '@/portals/staff/routes'
+import { vnDate } from '@/features/requests/dates'
+import { seedRequests } from '@/mocks/requests'
 import { FleetProvider } from '@/store/FleetProvider'
 import { installLocalStorage, installMatchMedia, renderWorkspace } from '@/test/dom'
 
@@ -76,4 +78,23 @@ it('phiếu cánh đồng vẫn đủ 5 nút lọc và không có ô số', () =
   open('/staff/phieu-canh-dong')
   expect(chips()).toHaveLength(5)
   expect(screen.queryByRole('region', { name: 'Lọc theo chặng xử lý' })).toBeNull()
+})
+
+it('phiếu quá ca hoặc sắp tới ca có nhãn cạnh trạng thái, phiếu còn xa thì không', () => {
+  const now = new Date()
+  const user = demoAccounts.find((item) => item.roles.includes('CUSTOMER'))!
+  const data = seedRequests(user.customerId!, user.fullName, now)
+  const move = (code: string, days: number) => {
+    const ticket = data.missionTickets.find((item) => item.code === code)!
+    ticket.logs = []
+    ticket.terms = { ...ticket.terms, date: vnDate(now, days), shift: 'AFTERNOON' }
+  }
+  move('S8-029', -1)
+  move('S8-028', 5)
+  localStorage.setItem('smartdronehub-requests-v5:demo', JSON.stringify(data))
+  open('/staff/quan-ly-phieu?nhom=all&tim=S8-02')
+  const row = (code: string) => screen.getAllByRole('row').find((item) => item.textContent?.includes(code))!
+  expect(within(row('S8-029')).getByText('Đang xử lý')).toBeTruthy()
+  expect(within(row('S8-029')).getByText('Quá hạn xử lý')).toBeTruthy()
+  expect(row('S8-028').textContent).not.toMatch(/Gần đến hạn|Quá hạn xử lý/)
 })

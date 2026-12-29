@@ -5,6 +5,7 @@ import { fieldIcons, missionIcons, type TicketItem, type TicketKind } from '@/fe
 import { closedStatuses } from '@/features/requests/ticketRules'
 import type { FieldAction, FieldTicket, MissionTicket, RequestsData, TicketStatus } from '@/features/requests/types'
 import { customerName, fieldName, isMine, staffFieldTickets, staffMissionTickets } from './common'
+import { missionDeadline, type Deadline } from './deadline'
 import { managerFieldStep, managerMissionStep } from './managerSteps'
 import { staffPaths } from './paths'
 
@@ -21,6 +22,8 @@ export interface StaffItem extends Omit<TicketItem, 'group' | 'facts'> {
   typeLabel: string
   manager: string
   submittedAt: string | null
+  /** Ca khách đặt sắp tới hoặc đã qua mà chưa bay; phiếu cánh đồng không có. */
+  deadline: Deadline | null
   /** Trang của phiếu; `step.to` có thể dẫn thẳng tới việc cần làm. */
   page: string
 }
@@ -62,6 +65,7 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
     day: formatDay(ticket.terms.date),
     fieldId: ticket.terms.fieldId,
     action: null,
+    deadline: missionDeadline(ticket),
     typeLabel: missionTypeName(ticket.terms),
     page: staffPaths.missionTicket(ticket.code),
   }))
@@ -73,6 +77,7 @@ export function staffItems(data: RequestsData, me: string, kind?: TicketKind): S
     day: ticket.submittedAt ? formatDay(ticket.submittedAt.slice(0, 10)) : undefined,
     fieldId: ticket.fieldId,
     action: ticket.action,
+    deadline: null,
     typeLabel: ticket.action ? fieldActionLabels[ticket.action] : '',
     page: managerFieldStep(ticket, me).to,
   }))

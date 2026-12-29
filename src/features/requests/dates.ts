@@ -7,14 +7,17 @@ const dayMs = 86_400_000
 export const vnDate = (now: Date, days = 0) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(now.getTime() + days * dayMs))
 
+const shiftStarts: Record<Shift, string> = { MORNING: '06:00', AFTERNOON: '13:00' }
 const shiftEnds: Record<Shift, string> = { MORNING: '11:00', AFTERNOON: '18:00' }
+
+/** Lúc bắt đầu và lúc hết ca của một ngày, tính bằng mili giây. */
+export const shiftStart = (date: string, shift: Shift) => Date.parse(`${date}T${shiftStarts[shift]}:00+07:00`)
+export const shiftEnd = (date: string, shift: Shift) => Date.parse(`${date}T${shiftEnds[shift]}:00+07:00`)
 
 /** Các ca đã hết giờ của ngày đang chọn; chỉ có khi ngày đó là hôm nay. */
 export function endedShifts(date: string, now = new Date()): Shift[] {
   if (date !== vnDate(now)) return []
-  return (Object.keys(shiftEnds) as Shift[]).filter(
-    (shift) => now.getTime() >= Date.parse(`${date}T${shiftEnds[shift]}:00+07:00`),
-  )
+  return (Object.keys(shiftEnds) as Shift[]).filter((shift) => now.getTime() >= shiftEnd(date, shift))
 }
 
 /** Đổi ngày thì bỏ ca đang chọn nếu ca đó của ngày mới đã hết giờ. */

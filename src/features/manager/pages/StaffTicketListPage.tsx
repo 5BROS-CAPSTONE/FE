@@ -1,4 +1,5 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Badge } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import DataTable, { type Column } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
@@ -30,7 +31,13 @@ const title: Column<StaffItem> = {
 }
 const status: Column<StaffItem> = {
   label: 'Trạng thái',
-  cell: (item) => <TicketBadge status={item.status} step={item.step} />,
+  cell: (item) => (
+    <span className="inline-flex flex-wrap gap-1">
+      <TicketBadge status={item.status} step={item.step} />
+      {item.deadline === 'near' && <Badge tone="warning">Gần đến hạn</Badge>}
+      {item.deadline === 'overdue' && <Badge tone="danger">Quá hạn xử lý</Badge>}
+    </span>
+  ),
 }
 const customer: Column<StaffItem> = { label: 'Khách hàng', cell: (item) => item.customer }
 const submitted: Column<StaffItem> = {

@@ -380,6 +380,7 @@ function missionOf(record: TicketRecord, me: Me, types: MissionTypeOption[]): Mi
         level: outcomeLabels[event.details?.outcome ?? ''],
         ...(event.reason && { reason: event.reason }),
       })),
+    resolvedAt: summary.resolvedAt,
     logs: [],
     planDraft: null,
   }

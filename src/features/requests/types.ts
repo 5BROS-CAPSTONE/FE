@@ -359,6 +359,8 @@ export interface MissionTicket extends TicketBase {
   results: MissionResult[]
   /** Tên các tài liệu khách gửi kèm. */
   attachments?: string[]
+  /** Lần gửi kết quả gần nhất từ máy chủ, có cả ở danh sách. */
+  resolvedAt?: string | null
   logs: FlightLog[]
   planDraft: PlanDraft | null
 }
