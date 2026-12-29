@@ -71,6 +71,6 @@ export const flightStatusTones: Record<FlightStatus, BadgeTone> = {
 
 /** Nhãn của câu gửi kèm thao tác trong khung trao đổi. */
 export const messageLabels: Partial<Record<string, string>> = {
-  REQUEST_INFORMATION: 'Yêu cầu bổ sung',
+  REQUEST_INFORMATION: 'Yêu cầu bổ sung thông tin',
   REOPEN: 'Yêu cầu xử lý lại',
 }

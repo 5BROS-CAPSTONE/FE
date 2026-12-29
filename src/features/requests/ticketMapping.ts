@@ -214,7 +214,7 @@ function messagesOf(record: TicketRecord, name: ReturnType<typeof nameFor>): Mes
   const mission = record.summary.kind === 'MISSION_REQUEST'
   const spoken = (event: TicketEvent) =>
     ({
-      REQUEST_INFORMATION: mission && event.details?.content,
+      REQUEST_INFORMATION: event.details?.content?.trim() || event.reason,
       PROVIDE_INFORMATION: event.details?.content,
       REOPEN: event.reason,
       REQUEST_CHANGES: replyOf(event),
@@ -235,7 +235,7 @@ function messagesOf(record: TicketRecord, name: ReturnType<typeof nameFor>): Mes
               at: event.occurredAt,
               actor: name(event.actorId, event.actorName),
               text,
-              ...(mission && { label: messageLabels[event.type] }),
+              ...((mission || event.type === 'REQUEST_INFORMATION') && { label: messageLabels[event.type] }),
               ...(event.type === 'ASSIGN' && { internal: true }),
             },
           ]
