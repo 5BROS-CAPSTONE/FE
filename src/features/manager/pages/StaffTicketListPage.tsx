@@ -14,7 +14,10 @@ import type { TicketKind } from '@/features/requests/ticketItems'
 import { staffPaths } from '../paths'
 import { staffGroupLabels, staffItems, ticketStages as stages, type StaffGroup, type StaffItem } from '../staffItems'
 
-const groups = Object.keys(staffGroupLabels) as (StaffGroup | 'all')[]
+const groups: Record<TicketKind, (StaffGroup | 'all')[]> = {
+  mission: ['action', 'done', 'all'],
+  field: ['action', 'waiting', 'others', 'done', 'all'],
+}
 
 const title: Column<StaffItem> = {
   label: 'Phiếu yêu cầu',
@@ -30,6 +33,10 @@ const status: Column<StaffItem> = {
   cell: (item) => <TicketBadge status={item.status} step={item.step} />,
 }
 const customer: Column<StaffItem> = { label: 'Khách hàng', cell: (item) => item.customer }
+const submitted: Column<StaffItem> = {
+  label: 'Ngày gửi',
+  cell: (item) => (item.submittedAt ? formatMoment(item.submittedAt) : 'Chưa gửi'),
+}
 const holder: Column<StaffItem> = { label: 'Người xử lý hiện tại', cell: (item) => item.holder }
 const updated: Column<StaffItem> = { label: 'Cập nhật', cell: (item) => formatMoment(item.updatedAt) }
 
@@ -41,6 +48,7 @@ const columns: Record<TicketKind, Column<StaffItem>[]> = {
     customer,
     { label: 'Manager phụ trách', cell: (item) => item.manager },
     holder,
+    submitted,
     updated,
   ],
   field: [
@@ -53,7 +61,7 @@ const columns: Record<TicketKind, Column<StaffItem>[]> = {
         item.action === 'ADD_FIELD' ? `Mới: ${item.fieldName || 'chưa đặt tên'}` : item.fieldName || '—',
     },
     status,
-    { label: 'Ngày gửi', cell: (item) => (item.submittedAt ? formatMoment(item.submittedAt) : 'Chưa gửi') },
+    submitted,
     holder,
     updated,
   ],
@@ -66,7 +74,7 @@ export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
   const [params, setParams] = useSearchParams()
   const isField = kind === 'field'
   const all = staffItems(data, userName, kind)
-  const group = isField ? (groups.find((value) => value === params.get('nhom')) ?? 'action') : 'all'
+  const group = groups[kind].find((value) => value === params.get('nhom')) ?? 'action'
   const stage = (!isField && stages.find((item) => item.value === params.get('chang'))) || stages[0]
   const mine = params.get('cuaToi') === '1'
   const picked = params.get('trangThai') ?? ''
@@ -82,10 +90,11 @@ export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
       (!act || item.action === act) &&
       [item.code, item.title, item.customer, item.fieldName].join(' ').toLocaleLowerCase('vi').includes(keyword),
   )
+  // Thẻ số đếm trên mọi phiếu nên bấm thẻ thì bỏ nút lọc, bấm nút lọc thì bỏ thẻ.
   const filter = (next: Record<string, string>) =>
     setParams(
       Object.entries({
-        nhom: isField ? group : '',
+        nhom: group,
         chang: stage.value,
         cuaToi: mine ? '1' : '',
         trangThai: picked,
@@ -96,7 +105,7 @@ export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
       { replace: true },
     )
   const filtered = !!(picked || act || keyword || mine || stage.value)
-  const clear = () => setParams(isField ? { nhom: 'all' } : {}, { replace: true })
+  const clear = () => setParams({ nhom: 'all' }, { replace: true })
   return (
     <>
       <PageHeading
@@ -123,24 +132,20 @@ export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
               label={item.label}
               value={all.filter((ticket) => item.statuses.includes(ticket.status)).length}
               selected={stage.value === item.value}
-              onClick={() => filter({ chang: item.value, trangThai: '' })}
+              onClick={() => filter({ nhom: 'all', chang: item.value, trangThai: '' })}
             />
           ))}
         </section>
       )}
       <ListFilters
         label="Lọc theo tình trạng"
-        chips={
-          isField
-            ? groups.map((value) => ({
-                value,
-                label: staffGroupLabels[value],
-                count: value === 'all' ? all.length : all.filter((item) => item.group === value).length,
-              }))
-            : undefined
-        }
+        chips={groups[kind].map((value) => ({
+          value,
+          label: staffGroupLabels[value],
+          count: value === 'all' ? all.length : all.filter((item) => item.group === value).length,
+        }))}
         value={group}
-        onChip={(value) => filter({ nhom: value })}
+        onChip={(value) => filter({ nhom: value, chang: '' })}
         search={search}
         placeholder="Tìm theo tên, mã, khách hàng, cánh đồng"
         onSearch={(tim) => filter({ tim })}
