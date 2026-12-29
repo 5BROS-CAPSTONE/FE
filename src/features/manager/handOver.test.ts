@@ -6,14 +6,19 @@ import {
   noteAsExpert,
   returnToManager,
 } from '@/features/expert/expertTickets'
-import { requestMissionCancel } from '@/features/requests/missionTicketRules'
+import {
+  approveChange,
+  reopenMissionTicket,
+  requestMissionCancel,
+  supplementMissionTicket,
+} from '@/features/requests/missionTicketRules'
 import { staffNotifications } from '@/features/requests/ticketRules'
 import type { TicketStatus } from '@/features/requests/types'
 import { seedRequests } from '@/mocks/requests'
 import { findTicket } from './common'
 import { managerFieldActions } from './fieldRules'
 import { handOver, isHandedOver, recall, recallProblem } from './handOver'
-import { decideMissionCancel, managerMissionActions, restartMission } from './missionRules'
+import { askMission, decideMissionCancel, managerMissionActions, restartMission } from './missionRules'
 
 const now = new Date('2026-12-23T02:00:00.000Z')
 const me = 'Trần Minh Quân'
@@ -145,5 +150,32 @@ describe('giao cho Expert', () => {
     for (const name of ['', me, 'Phạm Quốc Huy'])
       expect(() => handOver(data, as(me), code, name, '')).toThrow('chọn Manager hoặc Expert')
     expect(() => handOver(data, as(other), code, third, '')).toThrow('người khác xử lý')
+  })
+})
+
+describe('khách trả lời xong thì phiếu về người xử lý gần nhất', () => {
+  const customer = { customerId: 'KH-0381', name: 'Nguyễn Văn An', now: now.toISOString() }
+
+  it('gửi bổ sung', () => {
+    const { data, ticket } = seed()
+    handOver(data, as(me), code, other, '')
+    askMission(data, as(other), code, 'Cho biết lối vào')
+    supplementMissionTicket(data, customer, code, 'Vào từ QL51')
+    expect(ticket).toMatchObject({ handler: other, manager: me, status: 'IN_PROGRESS' })
+    expect(staffNotifications(data, other)[0].text).toBe('Khách đã bổ sung thông tin.')
+  })
+
+  it('đồng ý thay đổi và yêu cầu xử lý lại', () => {
+    const { data, ticket } = seed()
+    const terms = structuredClone(ticket.terms)
+    const change = { version: 9, terms, reason: 'Mưa', status: 'PENDING' as const, proposedAt: '', proposedBy: other }
+    ticket.changes.push({ ...change, respondedAt: null, reply: '', previous: null })
+    Object.assign(ticket, { handler: other, status: 'NEEDS_INFO', pending: 'change', assignee: 'customer' })
+    approveChange(data, customer, code, 9)
+    expect(ticket).toMatchObject({ handler: other, manager: me })
+    Object.assign(ticket, { status: 'RESOLVED', assignee: 'customer' })
+    reopenMissionTicket(data, customer, code, 'Còn sót')
+    expect(ticket).toMatchObject({ handler: other, manager: me, status: 'RE_OPEN' })
+    expect(staffNotifications(data, other)[0].text).toBe('Khách yêu cầu xử lý lại.')
   })
 })

@@ -184,10 +184,10 @@ export function supplementMissionTicket(
   addDocuments(ticket, files)
   ticket.status = ticket.accepted ? 'IN_PROGRESS' : 'SUBMITTED'
   ticket.assignee = 'manager'
-  ticket.handler = ticket.manager
+  ticket.handler ??= ticket.manager
   ticket.pending = null
   log(ticket, actor, 'Khách gửi bổ sung thông tin')
-  notifyStaff(data, ticket, actor, 'Khách đã bổ sung thông tin.')
+  notifyStaff(data, ticket, actor, 'Khách đã bổ sung thông tin.', ticket.handler)
 }
 
 /** Bổ sung kèm sửa các ô của phiếu, chỉ trước khi Manager tiếp nhận. Bản đã gửi trước đó được giữ lại. */
@@ -222,10 +222,10 @@ export function approveChange(data: RequestsData, actor: Actor, code: string, ve
   ticket.version = change.version
   ticket.status = 'IN_PROGRESS'
   ticket.assignee = 'manager'
-  ticket.handler = ticket.manager
+  ticket.handler ??= ticket.manager
   ticket.pending = null
   log(ticket, actor, `Khách đồng ý thay đổi (phiên bản ${change.version})`)
-  notifyStaff(data, ticket, actor, 'Khách đồng ý thay đổi, bạn lập kế hoạch tiếp.')
+  notifyStaff(data, ticket, actor, 'Khách đồng ý thay đổi, bạn lập kế hoạch tiếp.', ticket.handler)
 }
 
 export interface ChangeRevision {
@@ -263,10 +263,10 @@ export function requestChangeRevision(
   ticket.messages.push({ at: actor.now, actor: actor.name, text: change.reply })
   ticket.status = 'IN_PROGRESS'
   ticket.assignee = 'manager'
-  ticket.handler = ticket.manager
+  ticket.handler ??= ticket.manager
   ticket.pending = null
   log(ticket, actor, `Khách yêu cầu chỉnh lại đề xuất phiên bản ${change.version}`)
-  notifyStaff(data, ticket, actor, 'Khách chưa đồng ý đề xuất và muốn chỉnh lại.')
+  notifyStaff(data, ticket, actor, 'Khách chưa đồng ý đề xuất và muốn chỉnh lại.', ticket.handler)
 }
 
 /** Trước khi tiếp nhận thì hủy được ngay. */
@@ -311,9 +311,9 @@ export function reopenMissionTicket(data: RequestsData, actor: Actor, code: stri
   ticket.messages.push({ at: actor.now, actor: actor.name, text })
   ticket.status = 'RE_OPEN'
   ticket.assignee = 'manager'
-  ticket.handler = ticket.manager
+  ticket.handler ??= ticket.manager
   log(ticket, actor, 'Khách yêu cầu xử lý lại')
-  notifyStaff(data, ticket, actor, 'Khách yêu cầu xử lý lại.')
+  notifyStaff(data, ticket, actor, 'Khách yêu cầu xử lý lại.', ticket.handler)
 }
 
 export function commentMissionTicket(data: RequestsData, actor: Actor, code: string, text: string) {

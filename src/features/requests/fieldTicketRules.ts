@@ -168,7 +168,7 @@ export function supplementFieldTicket(
   ticket.assignee = null
   ticket.needPhase = null
   log(ticket, actor, 'Khách gửi bổ sung')
-  notifyStaff(data, ticket, actor, 'Khách đã bổ sung thông tin.', ticket.manager ?? ticket.handler)
+  notifyStaff(data, ticket, actor, 'Khách đã bổ sung thông tin.', ticket.handler ?? ticket.manager)
 }
 
 /** Đồng ý thay đổi Manager đề xuất sau khi đã tiếp nhận. */
@@ -181,7 +181,7 @@ export function confirmFieldChange(data: RequestsData, actor: Actor, code: strin
   ticket.handler ??= ticket.manager
   ticket.needPhase = null
   log(ticket, actor, 'Khách xác nhận thay đổi')
-  notifyStaff(data, ticket, actor, 'Khách đã xác nhận thay đổi.')
+  notifyStaff(data, ticket, actor, 'Khách đã xác nhận thay đổi.', ticket.handler)
 }
 
 export function closeFieldTicket(data: RequestsData, actor: Actor, code: string) {
@@ -198,9 +198,9 @@ export function reopenFieldTicket(data: RequestsData, actor: Actor, code: string
   ticket.reopenReason = requireText(reason, 'Vui lòng nhập lý do yêu cầu xử lý lại')
   ticket.status = 'RE_OPEN'
   ticket.assignee = 'manager'
-  ticket.handler = ticket.manager
+  ticket.handler ??= ticket.manager
   log(ticket, actor, 'Khách yêu cầu xử lý lại')
-  notifyStaff(data, ticket, actor, 'Khách yêu cầu xử lý lại.')
+  notifyStaff(data, ticket, actor, 'Khách yêu cầu xử lý lại.', ticket.handler)
 }
 
 export const canCommentFieldTicket = (ticket: FieldTicket) =>

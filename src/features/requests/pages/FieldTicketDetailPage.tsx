@@ -287,7 +287,7 @@ export default function FieldTicketDetailPage() {
       {dialog === 'reopen' && (
         <ReasonDialog
           title="Yêu cầu xử lý lại"
-          description="Phiếu quay lại Manager đã tiếp nhận."
+          description="Phiếu quay lại người vừa gửi kết quả cho bạn."
           label="Lý do yêu cầu xử lý lại"
           confirm="Gửi yêu cầu"
           onClose={close}
