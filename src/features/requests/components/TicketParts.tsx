@@ -85,7 +85,7 @@ export function Conversation({
                 )}
                 <span>
                   · {formatMoment(message.at)}
-                  {message.internal && ' · Nội bộ, khách không thấy'}
+                  {message.internal && ' · Nội bộ'}
                 </span>
               </p>
               <p className="mt-1 whitespace-pre-line break-words text-sm">{message.text}</p>
