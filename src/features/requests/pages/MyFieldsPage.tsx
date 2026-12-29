@@ -19,6 +19,7 @@ export default function MyFieldsPage() {
   const fields = ownFields(data, customerId).toSorted((a, b) => Number(b.active) - Number(a.active))
   // Chưa bấm gì thì mở sẵn cánh đồng đầu tiên.
   const selected = picked === undefined ? (fields[0]?.id ?? null) : picked
+  const selectedFields = fields.filter((field) => field.id === selected)
   const active = fields.filter((field) => field.active)
   const area = active.reduce((sum, field) => sum + field.areaHa, 0)
   const open = ticketItems(data, customerId).filter((item) => item.group === 'action' || item.group === 'working')
@@ -46,7 +47,7 @@ export default function MyFieldsPage() {
               legend
               selectedId={selected}
               onSelect={select}
-              shapes={fields.map((field) => ({
+              shapes={selectedFields.map((field) => ({
                 id: field.id,
                 label: field.name,
                 polygon: field.polygon,
@@ -54,6 +55,13 @@ export default function MyFieldsPage() {
                 tone: field.active ? 'current' : 'inactive',
               }))}
             />
+            {selectedFields.length === 0 ? (
+              <p className="mt-2 text-body-sm text-on-surface-variant">Chọn một cánh đồng để xem ranh giới.</p>
+            ) : (
+              !selectedFields[0].polygon.length && (
+                <p className="mt-2 text-body-sm text-on-surface-variant">Cánh đồng này chưa có ranh giới.</p>
+              )
+            )}
           </div>
           <ul className="field-list" aria-label="Danh sách cánh đồng">
             {fields.map((field) => {

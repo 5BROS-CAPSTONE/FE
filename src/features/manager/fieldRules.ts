@@ -1,6 +1,7 @@
 import {
   emptyProposal,
   fieldTicketErrors,
+  pendingFieldAddition,
   proposedArea,
   saveFieldDraft,
   submitFieldTicket,
@@ -19,6 +20,7 @@ const find = (data: RequestsData, code: string) => requireTicket(data.fieldTicke
 export function managerFieldActions(ticket: FieldTicket, me: string) {
   const { status } = ticket
   const mine = isMine(ticket, me)
+  const pendingAdd = pendingFieldAddition(ticket)
   const inProgress = mine && status === 'IN_PROGRESS'
   return {
     edit: status === 'DRAFT' && ticket.createdBy === me,
@@ -26,11 +28,9 @@ export function managerFieldActions(ticket: FieldTicket, me: string) {
     accept: mine && status === 'UNDER_REVIEW',
     reject: mine && status === 'UNDER_REVIEW',
     askInfo: mine && status === 'UNDER_REVIEW',
-    /** Cập nhật cánh đồng theo phiếu; làm xong mới gửi kết quả được. */
-    perform: inProgress && !ticket.done,
-    resolve: inProgress && !!ticket.done,
-    /** Còn sửa lại được phần vừa làm cho tới khi gửi kết quả. */
-    correct: inProgress && !!ticket.done && ticket.action !== 'DEACTIVATE_FIELD',
+    perform: inProgress && !pendingAdd && !ticket.done,
+    resolve: inProgress && (pendingAdd || !!ticket.done),
+    correct: inProgress && (pendingAdd || !!ticket.done) && ticket.action !== 'DEACTIVATE_FIELD',
     // Máy chủ không cho đổi đề xuất hay hủy phiếu khi cánh đồng đã được cập nhật.
     askConfirm: inProgress && !(ticket.remote && ticket.done),
     handOver: canHandOver(ticket, me),
@@ -114,6 +114,7 @@ export function resolveFieldTicket(
   allow(ticket, actor, 'resolve')
   const content = `${level}. ${requireText(text, 'Vui lòng nhập nội dung kết quả')}`
   const why = resultReason(level, reason)
+  ticket.createOnClose = pendingFieldAddition(ticket) && level === 'Hoàn tất'
   ticket.result = why ? `${content}\nLý do: ${why}` : content
   ticket.resultVersion += 1
   ticket.status = 'RESOLVED'
@@ -211,8 +212,7 @@ export const basisTickets = (data: RequestsData, customerId: string, me: string)
       ticket.customerId === customerId &&
       ticket.status === 'IN_PROGRESS' &&
       isMine(ticket, me) &&
-      // Trên máy chủ, đề xuất của khách được áp dụng ngay tại phiếu; sau đó mới sửa thêm theo phiếu.
-      (!ticket.remote || !!ticket.done),
+      (pendingFieldAddition(ticket) || !ticket.remote || !!ticket.done),
   )
 
 /** Các chuyến bay trên cánh đồng, dùng khi cánh đồng thay đổi. */
@@ -262,6 +262,12 @@ export function saveField(
   const { ticket, text } = readBasis(data, actor, input.customerId, basis)
   if (ticket && !ticketFits(ticket, id))
     throw new RuleError('Phiếu này yêu cầu việc khác, không dùng cho thao tác này được.')
+  if (ticket && pendingFieldAddition(ticket)) {
+    if (!proposal.address.trim()) throw new RuleError('Vui lòng nhập địa chỉ cánh đồng')
+    ticket.proposal = { ...proposal }
+    record(ticket, actor, 'Đã lưu đề xuất cánh đồng để gửi khách duyệt')
+    return ticket.code
+  }
   const polygon = proposal.areaMode === 'AREA' ? [] : proposal.polygon
   const pin = polygon.length ? null : parsePin(input)
   const areaHa = Math.round(proposedArea(proposal)! * 100) / 100

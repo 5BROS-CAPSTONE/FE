@@ -40,6 +40,16 @@ function segmentsCross(a: Point, b: Point, c: Point, d: Point) {
   return turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0
 }
 
+/** Chỉ gỡ hai cạnh cắt nhau khi chấm góc thứ tư. Giữ điểm mới ở cuối để có thể hoàn tác. */
+export function addBoundaryPoint(points: Point[], point: Point): Point[] {
+  if (points.length === 3) {
+    const [a, b, c] = points
+    if (segmentsCross(a, b, c, point)) return [a, c, b, point]
+    if (segmentsCross(b, c, point, a)) return [c, a, b, point]
+  }
+  return [...points, point]
+}
+
 export function validatePolygon(points: Point[]): string | null {
   if (points.length < 3) return 'Cần vẽ ít nhất 3 đỉnh khác nhau.'
   if (new Set(points.map((point) => point.join(','))).size !== points.length) return 'Có đỉnh bị trùng.'

@@ -161,6 +161,14 @@ export function managerFieldStep(ticket: FieldTicket, me: string): NextStep {
       cta: 'Xử lý lại',
       to,
     }
+  if (ticket.action === 'ADD_FIELD' && !ticket.fieldId)
+    return {
+      needsYou: true,
+      title: 'Kiểm tra đề xuất thêm cánh đồng',
+      detail: 'Gửi kết quả ngay nếu thông tin đã đúng hoặc chỉnh đề xuất trước khi gửi khách duyệt.',
+      cta: 'Gửi kết quả',
+      to,
+    }
   return ticket.done
     ? {
         needsYou: true,
