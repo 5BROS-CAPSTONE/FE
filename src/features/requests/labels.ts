@@ -68,3 +68,9 @@ export const flightStatusTones: Record<FlightStatus, BadgeTone> = {
   ABORTED: 'danger',
   CANCELLED: 'muted',
 }
+
+/** Nhãn của câu gửi kèm thao tác trong khung trao đổi. */
+export const messageLabels: Partial<Record<string, string>> = {
+  REQUEST_INFORMATION: 'Yêu cầu bổ sung',
+  REOPEN: 'Yêu cầu xử lý lại',
+}

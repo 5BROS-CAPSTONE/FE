@@ -270,3 +270,32 @@ it('mới gửi một lần thì không hiện các lần gửi', async () => {
   await screen.findByLabelText(/Nội dung bổ sung/)
   expect(screen.queryByRole('heading', { name: 'Các lần bạn gửi' })).toBeNull()
 })
+
+const chat = async (role: AppRole, route: string) => {
+  if (role === 'MANAGER') await userEvent.click(await screen.findByRole('tab', { name: /Trao đổi/ }))
+  else await screen.findByRole('heading', { name: 'Trao đổi với đội vận hành' })
+  const list = screen.queryAllByRole('list').find((item) => /Đã sửa/.test(item.textContent ?? ''))!
+  expect(list, route).toBeTruthy()
+  return within(list)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+}
+
+it.each([
+  ['CUSTOMER', detailPage],
+  ['MANAGER', '/staff/quan-ly-phieu/NV-001'],
+] as const)('%s thấy câu yêu cầu bổ sung và lý do làm lại trong khung trao đổi', async (role, route) => {
+  const again = event('REOPEN', '2026-01-08T02:00:00Z', {})
+  visit(role, route, [first, asked, second, { ...again, reason: 'Còn sót góc ruộng' }], {
+    status: 'IN_PROGRESS',
+    acceptedAt: at,
+    currentAssigneeId: 'manager-id',
+    customerTask: null,
+    customerTaskReason: null,
+  })
+  const messages = await chat(role, route)
+  expect(messages).toHaveLength(3)
+  expect(messages[0]).toMatch(/ · Yêu cầu bổ sungCho biết tên thuốc$/)
+  expect(messages[1]).toMatch(/\d{2}:\d{2}Đã sửa$/)
+  expect(messages[2]).toMatch(/ · Yêu cầu xử lý lạiCòn sót góc ruộng$/)
+})

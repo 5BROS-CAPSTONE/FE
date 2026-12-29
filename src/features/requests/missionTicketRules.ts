@@ -1,5 +1,6 @@
 import { formatDay, pastSlotProblem } from './dates'
 import { addDocuments } from './documentRules'
+import { messageLabels } from './labels'
 import { nextCode, notifyStaff, ownFields, requireOwn, requireStatus, requireText, RuleError } from './ticketRules'
 import type { Actor } from './ticketRules'
 import { amountKeys, extraLabels } from './missionTypes'
@@ -310,7 +311,7 @@ export function reopenMissionTicket(data: RequestsData, actor: Actor, code: stri
   const ticket = own(data, actor, code)
   if (!missionActions(ticket).decideResult) throw new RuleError('Phiếu chưa có kết quả chờ bạn xác nhận.')
   const text = requireText(reason, 'Vui lòng nhập lý do yêu cầu xử lý lại')
-  ticket.messages.push({ at: actor.now, actor: actor.name, text })
+  ticket.messages.push({ at: actor.now, actor: actor.name, text, label: messageLabels.REOPEN })
   ticket.status = 'RE_OPEN'
   ticket.assignee = 'manager'
   ticket.handler ??= ticket.manager

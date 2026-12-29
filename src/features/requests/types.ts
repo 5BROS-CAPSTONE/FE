@@ -30,6 +30,8 @@ export interface Message {
   at: string
   actor: string
   text: string
+  /** Câu gửi kèm một thao tác thì ghi rõ đó là gì, ví dụ yêu cầu bổ sung. */
+  label?: string
   /** Trao đổi nội bộ giữa nhân viên, không hiện cho khách. */
   internal?: boolean
 }

@@ -1,7 +1,7 @@
 import type { Point } from '@/features/operations/geometry'
 import { formatDay } from './dates'
 import { emptyProposal } from './fieldTicketRules'
-import { shiftLabels } from './labels'
+import { messageLabels, shiftLabels } from './labels'
 import { emptyTerms } from './missionTicketRules'
 import { missionTypeOption } from './missionTypes'
 import type {
@@ -209,10 +209,12 @@ const replyOf = (event: TicketEvent) =>
     .filter(Boolean)
     .join('. ')}. Lý do: ${event.reason ?? ''}`
 
-/** Trao đổi của phiếu gồm bình luận và các câu trả lời gửi kèm thao tác, xếp theo thời gian. */
+/** Trao đổi của phiếu gồm bình luận và các câu gửi kèm thao tác, xếp theo thời gian. */
 function messagesOf(record: TicketRecord, name: ReturnType<typeof nameFor>): Message[] {
+  const mission = record.summary.kind === 'MISSION_REQUEST'
   const spoken = (event: TicketEvent) =>
     ({
+      REQUEST_INFORMATION: mission && event.details?.content,
       PROVIDE_INFORMATION: event.details?.content,
       REOPEN: event.reason,
       REQUEST_CHANGES: replyOf(event),
@@ -233,6 +235,7 @@ function messagesOf(record: TicketRecord, name: ReturnType<typeof nameFor>): Mes
               at: event.occurredAt,
               actor: name(event.actorId, event.actorName),
               text,
+              ...(mission && { label: messageLabels[event.type] }),
               ...(event.type === 'ASSIGN' && { internal: true }),
             },
           ]
