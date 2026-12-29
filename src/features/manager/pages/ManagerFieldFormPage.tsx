@@ -80,6 +80,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
   const [problem, setProblem] = useState('')
   const [areaError, setAreaError] = useState('')
   const { proposal } = input
+  const preparing = !field && !!basis.ticketCode
   const area = proposedArea(proposal)
   const change = (patch: Partial<FieldInput>) => {
     setInput((current) => ({ ...current, ...patch }))
@@ -115,8 +116,12 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
       () =>
         act(
           saveField(field?.id ?? null, input, basis),
-          ticket ? 'Đã lưu cánh đồng. Hãy gửi kết quả cho khách.' : 'Đã lưu cánh đồng.',
-          back,
+          preparing
+            ? 'Đã lưu đề xuất. Hãy gửi kết quả cho khách.'
+            : ticket
+              ? 'Đã lưu cánh đồng. Hãy gửi kết quả cho khách.'
+              : 'Đã lưu cánh đồng.',
+          preparing ? () => navigate(staffPaths.fieldTicket(basis.ticketCode)) : back,
         ),
       (failure) => {
         if (!failure) return
@@ -131,7 +136,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
           { label: 'Cánh đồng', to: '/khu-vuc-canh-tac' },
           { label: field ? (remote ? field.name : field.id) : 'Thêm mới' },
         ]}
-        title={field ? `Sửa ${field.name}` : 'Thêm cánh đồng'}
+        title={preparing ? 'Chỉnh sửa đề xuất thêm cánh đồng' : field ? `Sửa ${field.name}` : 'Thêm cánh đồng'}
         subtitle={ticket ? `Thực hiện theo phiếu ${ticket.code} · ${ticket.title}` : undefined}
       />
       {problem && (
@@ -149,6 +154,14 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
+          if (proposal.drawing) {
+            setAreaError('Bấm điểm 1 để khép ranh giới trước khi lưu.')
+            return
+          }
+          if (preparing && !proposal.address.trim()) {
+            setProblem('Vui lòng nhập địa chỉ cánh đồng.')
+            return
+          }
           save()
         }}
       >
@@ -172,7 +185,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                     onChange={(event) => propose({ name: event.target.value })}
                   />
                 </Field>
-                <Field label="Địa chỉ" htmlFor="field-address">
+                <Field label="Địa chỉ" htmlFor="field-address" required={preparing}>
                   <input
                     id="field-address"
                     className={inputClass()}
@@ -182,43 +195,49 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                   />
                 </Field>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label="Vĩ độ tham chiếu"
-                  htmlFor="field-latitude"
-                  hint={
-                    proposal.areaMode === 'AREA' ? 'Để đánh dấu vị trí trên bản đồ.' : 'Chỉ lưu khi chưa có ranh giới.'
-                  }
-                >
-                  <input
-                    id="field-latitude"
-                    inputMode="decimal"
-                    placeholder="10.790000"
-                    className={inputClass()}
-                    value={input.latitude}
-                    onChange={(event) => change({ latitude: event.target.value })}
-                  />
-                </Field>
-                <Field label="Kinh độ tham chiếu" htmlFor="field-longitude">
-                  <input
-                    id="field-longitude"
-                    inputMode="decimal"
-                    placeholder="106.950000"
-                    className={inputClass()}
-                    value={input.longitude}
-                    onChange={(event) => change({ longitude: event.target.value })}
-                  />
-                </Field>
-              </div>
-              <Field label="Mô tả" htmlFor="field-description">
-                <textarea
-                  id="field-description"
-                  className={inputClass()}
-                  maxLength={1000}
-                  value={input.description}
-                  onChange={(event) => change({ description: event.target.value })}
-                />
-              </Field>
+              {!preparing && (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Vĩ độ tham chiếu"
+                      htmlFor="field-latitude"
+                      hint={
+                        proposal.areaMode === 'AREA'
+                          ? 'Để đánh dấu vị trí trên bản đồ.'
+                          : 'Chỉ lưu khi chưa có ranh giới.'
+                      }
+                    >
+                      <input
+                        id="field-latitude"
+                        inputMode="decimal"
+                        placeholder="10.790000"
+                        className={inputClass()}
+                        value={input.latitude}
+                        onChange={(event) => change({ latitude: event.target.value })}
+                      />
+                    </Field>
+                    <Field label="Kinh độ tham chiếu" htmlFor="field-longitude">
+                      <input
+                        id="field-longitude"
+                        inputMode="decimal"
+                        placeholder="106.950000"
+                        className={inputClass()}
+                        value={input.longitude}
+                        onChange={(event) => change({ longitude: event.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  <Field label="Mô tả" htmlFor="field-description">
+                    <textarea
+                      id="field-description"
+                      className={inputClass()}
+                      maxLength={1000}
+                      value={input.description}
+                      onChange={(event) => change({ description: event.target.value })}
+                    />
+                  </Field>
+                </>
+              )}
             </div>
           </Panel>
           <Panel
@@ -233,6 +252,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                     propose({
                       areaMode: suggested.areaMode,
                       polygon: suggested.polygon,
+                      drawing: false,
                       kmlName: suggested.kmlName,
                       areaHa: '',
                     })
@@ -264,13 +284,15 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
                   ['Diện tích', area === null ? '' : `${formatArea(area)} ha`],
                   [
                     'Chu vi',
-                    proposal.polygon.length >= 3 ? `${Math.round(measurePolygon(proposal.polygon).perimeter)} m` : '',
+                    !proposal.drawing && proposal.polygon.length >= 3
+                      ? `${Math.round(measurePolygon(proposal.polygon).perimeter)} m`
+                      : '',
                   ],
                 ]}
               />
             </div>
           </Panel>
-          <Panel title="Căn cứ thay đổi">
+          <Panel title={preparing ? 'Phiếu đang xử lý' : 'Căn cứ thay đổi'}>
             <div className="space-y-4 p-5">
               <BasisPicker
                 tickets={
@@ -295,7 +317,7 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
               )}
               <div className="space-y-3">
                 <Button type="submit" icon="save" className="w-full" disabled={sending}>
-                  {sending ? 'Đang lưu…' : 'Lưu cánh đồng'}
+                  {sending ? 'Đang lưu…' : preparing ? 'Lưu đề xuất' : 'Lưu cánh đồng'}
                 </Button>
                 <Button variant="secondary" className="w-full" onClick={back}>
                   Hủy

@@ -211,6 +211,42 @@ afterEach(() => {
 })
 
 describe('khách hàng', () => {
+  it('khách xem bản cuối và đồng ý tạo qua thao tác đóng phiếu', async () => {
+    const server = serve({
+      tickets: [
+        summary({
+          status: 'RESOLVED',
+          kind: 'FIELD_REQUEST',
+          code: 'CD-003',
+          fieldAction: 'ADD',
+          fieldId: null,
+          fieldName: null,
+          title: 'Thêm cánh đồng',
+        }),
+      ],
+      events: [event('RESOLVE', { details: { outcome: 'COMPLETED', content: 'Đã kiểm tra hồ sơ' } })],
+      detail: {
+        field: {
+          action: 'ADD',
+          targetFieldId: null,
+          name: 'Ruộng lúa mùa',
+          address: 'Ấp 1',
+          boundary: null,
+          areaM2: 6000,
+          createdFieldId: null,
+          deactivationReason: null,
+        },
+        currentField: null,
+      },
+    })
+    open('CUSTOMER', '/customer/phieu-canh-dong/CD-003')
+    const approve = await screen.findByRole('button', { name: 'Đồng ý tạo cánh đồng và đóng phiếu' })
+    expect(screen.getAllByText('Ruộng lúa mùa').length).toBeGreaterThan(0)
+    await userEvent.click(approve)
+    expect(server.writes()).toHaveLength(0)
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Đồng ý tạo cánh đồng và đóng phiếu' }))
+    await waitFor(() => expect(server.writes()).toEqual([action({ action: 'CLOSE' })]))
+  })
   it('chỉ gọi API của khách và hiện phiếu từ máy chủ', async () => {
     const server = serve({ tickets: [summary()] })
     open('CUSTOMER', '/customer/quan-ly-phieu')
@@ -368,6 +404,58 @@ describe('Manager', () => {
     expect(server.writes()).toHaveLength(1)
   })
 
+  it('Manager lưu đề xuất thêm vào phiếu, không ghi trực tiếp cánh đồng', async () => {
+    const server = serve({
+      tickets: [
+        heldBy('manager', {
+          kind: 'FIELD_REQUEST',
+          code: 'CD-002',
+          fieldAction: 'ADD',
+          fieldId: null,
+          fieldName: null,
+          title: 'Thêm ruộng',
+        }),
+      ],
+      detail: {
+        field: {
+          action: 'ADD',
+          targetFieldId: null,
+          name: 'Ruộng lúa mới',
+          address: 'Ấp 1',
+          boundary: null,
+          areaM2: 6000,
+          createdFieldId: null,
+          deactivationReason: null,
+        },
+        currentField: null,
+      },
+    })
+    open('MANAGER', '/staff/phieu-canh-dong/CD-002')
+    const edit = await screen.findByRole('button', { name: 'Chỉnh sửa đề xuất' })
+    expect(screen.getByRole('button', { name: 'Gửi kết quả' })).toBeTruthy()
+    await userEvent.click(edit)
+    const name = await screen.findByDisplayValue('Ruộng lúa mới')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Ruộng lúa mùa')
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu đề xuất' }))
+    await waitFor(() =>
+      expect(server.writes()).toEqual([
+        expect.objectContaining({
+          method: 'POST',
+          path: '/tickets/ticket-id/field-proposal',
+          body: {
+            version: 7,
+            field: expect.objectContaining({
+              action: 'ADD',
+              name: 'Ruộng lúa mùa',
+              address: 'Ấp 1',
+              declaredAreaM2: 6000,
+            }),
+          },
+        }),
+      ]),
+    )
+  })
   it('thực hiện đề xuất cánh đồng của khách kèm phiên bản cánh đồng', async () => {
     const server = serve({
       tickets: [heldBy('manager', { kind: 'FIELD_REQUEST', code: 'CD-001', fieldAction: 'UPDATE', title: 'Đổi tên' })],

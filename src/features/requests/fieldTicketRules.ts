@@ -38,6 +38,7 @@ export const proposalFromField = (field: FieldRecord): FieldProposal => ({
 })
 
 export function proposedArea(proposal: FieldProposal) {
+  if (proposal.drawing) return null
   if (proposal.areaMode !== 'AREA') return proposal.polygon.length >= 3 ? measurePolygon(proposal.polygon).area : null
   const area = Number(proposal.areaHa.replace(',', '.'))
   return proposal.areaHa.trim() && Number.isFinite(area) && area > 0 ? area : null
@@ -64,6 +65,7 @@ export function fieldTicketErrors(input: FieldTicketInput, submit: boolean, fiel
   else if (input.title.trim().length > titleMax) errors.title = `Tên phiếu dài tối đa ${titleMax} ký tự`
   if (!action) errors.action = 'Vui lòng chọn Hành động'
   if (proposal.reason.trim().length > reasonMax) errors.reason = `Lý do ngưng dài tối đa ${reasonMax} ký tự`
+  if (proposal.drawing && action !== 'DEACTIVATE_FIELD') errors.area = 'Bấm điểm 1 để khép ranh giới trước khi lưu.'
   if (!submit || !action) return errors
   if (action !== 'ADD_FIELD' && !input.fieldId) errors.field = 'Vui lòng chọn Cánh đồng'
   if (action === 'DEACTIVATE_FIELD') {
@@ -71,7 +73,7 @@ export function fieldTicketErrors(input: FieldTicketInput, submit: boolean, fiel
     return errors
   }
   if (!proposal.name.trim()) errors.name = 'Vui lòng nhập Tên cánh đồng'
-  if (proposal.areaMode !== 'AREA' && proposal.polygon.length) {
+  if (!errors.area && proposal.areaMode !== 'AREA' && proposal.polygon.length) {
     const problem = validatePolygon(proposal.polygon)
     if (problem) errors.area = problem
   }
@@ -184,9 +186,38 @@ export function confirmFieldChange(data: RequestsData, actor: Actor, code: strin
   notifyStaff(data, ticket, actor, 'Khách đã xác nhận thay đổi.', ticket.handler)
 }
 
+export const pendingFieldAddition = (ticket: FieldTicket) => ticket.action === 'ADD_FIELD' && !ticket.fieldId
+
+function createApprovedField(data: RequestsData, ticket: FieldTicket, actor: Actor) {
+  const proposal = ticket.proposal
+  const area = proposedArea(proposal)
+  if (!area || proposal.drawing) throw new RuleError('Ranh giới hoặc diện tích chưa hợp lệ.')
+  const polygon = proposal.areaMode === 'AREA' ? [] : proposal.polygon
+  const field: FieldRecord = {
+    id: nextCode(
+      data.fields.map((item) => item.id),
+      'CD-',
+      3,
+    ),
+    customerId: ticket.customerId,
+    name: proposal.name.trim(),
+    address: proposal.address.trim(),
+    areaHa: Math.round(area * 100) / 100,
+    polygon,
+    pin: null,
+    active: true,
+    source: polygon.length ? (proposal.areaMode === 'KML' ? 'KML' : 'DRAW') : undefined,
+    changes: [{ at: actor.now, actor: actor.name, text: `Đồng ý tạo cánh đồng theo phiếu ${ticket.code}` }],
+  }
+  data.fields.push(field)
+  ticket.fieldId = field.id
+  ticket.done = `Đã thêm cánh đồng ${field.name}`
+}
+
 export function closeFieldTicket(data: RequestsData, actor: Actor, code: string) {
   const ticket = own(data, actor, code)
   requireStatus(ticket.status, ['RESOLVED'])
+  if (pendingFieldAddition(ticket) && ticket.createOnClose) createApprovedField(data, ticket, actor)
   ticket.status = 'CLOSED'
   ticket.assignee = null
   log(ticket, actor, 'Khách đồng ý và đóng phiếu')

@@ -189,6 +189,12 @@ export const saveField = (
 ): TicketCommand<void> => ({
   demo: (draft, actor) => void fields.saveField(draft, actor, id, input, basis),
   send: async (client) => {
+    if (!id && basis.ticketCode) {
+      const { summary } = recordOf(client, basis.ticketCode)
+      const field = fieldBody({ title: summary.title, action: 'ADD_FIELD', fieldId: null, proposal: input.proposal })
+      await write(client, `/tickets/${summary.id}/field-proposal`, { version: summary.version, field })
+      return
+    }
     const reason = basisText(basis)
     if (id) return updateField(client, id, input, reason)
     const { proposal } = input

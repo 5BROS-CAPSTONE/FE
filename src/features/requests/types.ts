@@ -72,6 +72,8 @@ export interface FieldProposal {
   address: string
   areaMode: AreaMode
   polygon: Point[]
+  /** Đang chấm điểm thủ công, chưa khép ranh giới. */
+  drawing?: boolean
   kmlName: string
   areaHa: string
   note: string
@@ -140,6 +142,7 @@ export interface FieldTicket extends TicketBase, FieldTicketInput {
   reopenReason: string
   result: string
   resultVersion: number
+  createOnClose?: boolean
   /** Manager đã cập nhật cánh đồng theo phiếu; rỗng khi chưa làm. */
   done: string
 }

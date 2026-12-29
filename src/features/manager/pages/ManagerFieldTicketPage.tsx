@@ -69,6 +69,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
   const actions = managerFieldActions(ticket, userName)
   const step = managerFieldStep(ticket, userName)
   const field = data.fields.find((item) => item.id === ticket.fieldId)
+  const pendingAdd = ticket.action === 'ADD_FIELD' && !ticket.fieldId
   const stopping = ticket.action === 'DEACTIVATE_FIELD'
   const impact = useFieldImpact(remote && stopping && dialog === 'perform' ? (ticket.fieldId ?? undefined) : undefined)
   const close = () => setDialog(null)
@@ -82,8 +83,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
       (failure) => setProblem(failure ?? ''),
     )
   const perform = () => {
-    // Máy chủ tự áp dụng đúng đề xuất của khách; làm xong vẫn sửa lại được.
-    if (remote && !ticket.done) setDialog('perform')
+    if (remote && !pendingAdd && !ticket.done) setDialog('perform')
     else if (stopping) setDialog('deactivate')
     else if (field) navigate(staffPaths.editField(field.id, ticket.code))
     else navigate(staffPaths.newField(ticket.code))
@@ -138,11 +138,11 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
             ) : actions.resolve ? (
               <div className="flex flex-wrap gap-3">
                 <Button icon="task_alt" onClick={() => setDialog('resolve')}>
-                  Gửi kết quả cho khách
+                  {pendingAdd ? 'Gửi kết quả' : 'Gửi kết quả cho khách'}
                 </Button>
                 {actions.correct && (
                   <Button variant="outline" icon="edit" onClick={perform}>
-                    Sửa lại cánh đồng
+                    {pendingAdd ? 'Chỉnh sửa đề xuất' : 'Sửa lại cánh đồng'}
                   </Button>
                 )}
               </div>
@@ -328,8 +328,12 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
       )}
       {dialog === 'resolve' && (
         <ResolveDialog
-          description={`Kết quả phiên bản ${ticket.resultVersion + 1}. Khách xem rồi đóng phiếu, hoặc yêu cầu xử lý lại.`}
-          initialText={`${ticket.done}.`}
+          description={
+            pendingAdd
+              ? 'Chọn Hoàn tất để khách duyệt việc tạo cánh đồng. Với kết quả khác, khách đồng ý sẽ chỉ đóng phiếu.'
+              : `Kết quả phiên bản ${ticket.resultVersion + 1}. Khách xem rồi đóng phiếu, hoặc yêu cầu xử lý lại.`
+          }
+          initialText={pendingAdd ? `Đề xuất thêm cánh đồng ${ticket.proposal.name}.` : `${ticket.done}.`}
           onClose={close}
           onConfirm={(text, level, reason) => act(resolveField(code, text, level, reason), 'Đã gửi kết quả.')}
         />

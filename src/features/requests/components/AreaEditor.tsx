@@ -4,7 +4,7 @@ import Button from '@/components/ui/Button'
 import { Field, NumberInput, Select } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Segmented from '@/components/ui/Segmented'
-import { formatArea, measurePolygon, validatePolygon } from '@/features/operations/geometry'
+import { addBoundaryPoint, formatArea, measurePolygon, validatePolygon } from '@/features/operations/geometry'
 import { parsePoints } from '../kml'
 import { proposedArea } from '../fieldTicketRules'
 
@@ -38,7 +38,7 @@ export default function AreaEditor({ proposal, shapes, error, onChange, onError 
 
   const applyPasted = () => {
     try {
-      onChange({ polygon: parsePoints(pasted) })
+      onChange({ polygon: parsePoints(pasted), drawing: false })
       setPasted('')
     } catch (failure) {
       onError(messageOf(failure, 'Không đọc được tọa độ.'))
@@ -47,7 +47,17 @@ export default function AreaEditor({ proposal, shapes, error, onChange, onError 
 
   const area = proposedArea(proposal)
 
-  const problem = proposal.polygon.length >= 3 ? validatePolygon(proposal.polygon) : null
+  const { polygon, drawing } = proposal
+  const problem = !drawing && polygon.length >= 3 ? validatePolygon(polygon) : null
+  const draw = (points: typeof polygon) =>
+    onChange({ polygon: points, drawing: points.length > 0, areaMode: 'DRAW', kmlName: '' })
+  const closeBoundary = () => {
+    // Chỉ chỉnh thứ tự bốn góc tự cắt khi người dùng xác nhận khép vùng.
+    const boundary = polygon.length === 4 ? addBoundaryPoint(polygon.slice(0, 3), polygon[3]) : polygon
+    const issue = validatePolygon(boundary)
+    if (issue) return onError(issue)
+    onChange({ polygon: boundary, drawing: false })
+  }
   return (
     <>
       <Field label="Khu vực" htmlFor="ticket-area-mode" required error={error}>
@@ -58,7 +68,9 @@ export default function AreaEditor({ proposal, shapes, error, onChange, onError 
           value={proposal.areaMode === 'KML' ? 'DRAW' : proposal.areaMode}
           onChange={(areaMode) => {
             setSquareMeters(null)
-            onChange(areaMode === 'AREA' ? { areaMode, polygon: [], kmlName: '' } : { areaMode, areaHa: '' })
+            onChange(
+              areaMode === 'AREA' ? { areaMode, polygon: [], drawing: false, kmlName: '' } : { areaMode, areaHa: '' },
+            )
           }}
         />
       </Field>
@@ -96,7 +108,8 @@ export default function AreaEditor({ proposal, shapes, error, onChange, onError 
             title="Bấm lên bản đồ để đặt các đỉnh ranh giới"
             shapes={shapes}
             draft={proposal.polygon}
-            onAddPoint={(point) => onChange({ polygon: [...proposal.polygon, point] })}
+            onAddPoint={drawing || !polygon.length ? (point) => draw([...polygon, point]) : undefined}
+            onCloseBoundary={drawing ? closeBoundary : undefined}
           />
           <div className="flex flex-wrap items-center gap-3">
             <>
@@ -104,23 +117,20 @@ export default function AreaEditor({ proposal, shapes, error, onChange, onError 
                 variant="outline"
                 icon="undo"
                 disabled={!proposal.polygon.length}
-                onClick={() => onChange({ polygon: proposal.polygon.slice(0, -1) })}
+                onClick={() => draw(polygon.slice(0, -1))}
               >
                 Bỏ đỉnh cuối
               </Button>
-              <Button
-                variant="outline"
-                icon="draw"
-                disabled={!proposal.polygon.length}
-                onClick={() => onChange({ polygon: [] })}
-              >
+              <Button variant="outline" icon="draw" disabled={!proposal.polygon.length} onClick={() => draw([])}>
                 Vẽ lại
               </Button>
             </>
             <p role="status" className="text-body-sm text-on-surface-variant">
               {proposal.polygon.length} đỉnh ·{' '}
               {area === null
-                ? 'cần ít nhất 3 đỉnh'
+                ? polygon.length >= 3
+                  ? 'Bấm điểm 1 để khép ranh giới'
+                  : 'cần ít nhất 3 đỉnh'
                 : `khoảng ${formatArea(area)} ha · chu vi ${Math.round(measurePolygon(proposal.polygon).perimeter)} m`}
             </p>
           </div>

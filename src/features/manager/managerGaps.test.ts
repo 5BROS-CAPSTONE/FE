@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { proposalFromField, reopenFieldTicket } from '@/features/requests/fieldTicketRules'
+import { closeFieldTicket, proposalFromField, reopenFieldTicket } from '@/features/requests/fieldTicketRules'
 import { requestMissionCancel } from '@/features/requests/missionTicketRules'
 import { ownNotifications, staffNotifications } from '@/features/requests/ticketRules'
 import type { RequestsData } from '@/features/requests/types'
@@ -28,28 +28,52 @@ const fieldInput = (data: RequestsData, id: string) => {
 }
 
 describe('làm lại phiếu cánh đồng', () => {
-  it('phiếu thêm cánh đồng mở lại thì sửa cánh đồng đã tạo, không tạo cái thứ hai', () => {
+  it('chỉ tạo cánh đồng theo bản cuối khi chủ phiếu đồng ý', () => {
     const data = seed()
-    const ticket = data.fieldTickets.find((item) => item.code === 'FT-2026-0126')!
-    Object.assign(ticket, { status: 'IN_PROGRESS', accepted: true, manager: me, handler: me, assignee: 'manager' })
-    const basis = { ticketCode: ticket.code, reason: '' }
-    const input = {
-      customerId: ticket.customerId,
-      proposal: ticket.proposal,
-      description: '',
-      latitude: '',
-      longitude: '',
-    }
-    const id = saveField(data, actor, null, input, basis)
-    expect(managerFieldActions(ticket, me).correct).toBe(true)
-    resolveFieldTicket(data, actor, ticket.code, 'Hoàn tất', 'Xong')
-    reopenFieldTicket(data, { ...actor, customerId: ticket.customerId, name: 'Khách' }, ticket.code, 'Sai diện tích')
-    restartFieldTicket(data, actor, ticket.code)
+    const ticket = data.fieldTickets.find((item) => item.action === 'ADD_FIELD' && !item.fieldId)!
+    Object.assign(ticket, {
+      status: 'IN_PROGRESS',
+      accepted: true,
+      manager: me,
+      handler: me,
+      assignee: 'manager',
+      done: '',
+    })
+    const customer = { ...actor, customerId: ticket.customerId, name: 'Khách' }
     const count = data.fields.length
-    expect(() => saveField(data, actor, null, input, basis)).toThrow()
-    saveField(data, actor, id, { ...input, proposal: { ...input.proposal, areaHa: '3.5' } }, basis)
+    expect(managerFieldActions(ticket, me).resolve).toBe(true)
+    resolveFieldTicket(data, actor, ticket.code, 'Hoàn tất', 'Đúng đề xuất')
     expect(data.fields).toHaveLength(count)
-    expect(data.fields.find((field) => field.id === id)!.areaHa).toBe(3.5)
+    reopenFieldTicket(data, customer, ticket.code, 'Sai diện tích')
+    restartFieldTicket(data, actor, ticket.code)
+    const proposal = {
+      ...ticket.proposal,
+      areaMode: 'AREA' as const,
+      polygon: [],
+      areaHa: '3.5',
+      name: 'Ruộng lúa',
+      address: 'An Bình',
+    }
+    saveField(
+      data,
+      actor,
+      null,
+      { customerId: ticket.customerId, proposal, description: '', latitude: '', longitude: '' },
+      { ticketCode: ticket.code, reason: '' },
+    )
+    resolveFieldTicket(data, actor, ticket.code, 'Hoàn tất', 'Đã chỉnh diện tích')
+    expect(data.fields).toHaveLength(count)
+    expect(() => closeFieldTicket(data, { ...customer, customerId: 'other' }, ticket.code)).toThrow()
+    closeFieldTicket(data, customer, ticket.code)
+    expect(data.fields).toHaveLength(count + 1)
+    expect(data.fields.at(-1)).toMatchObject({
+      id: ticket.fieldId,
+      customerId: ticket.customerId,
+      areaHa: 3.5,
+      name: proposal.name,
+    })
+    expect(() => closeFieldTicket(data, customer, ticket.code)).toThrow()
+    expect(data.fields).toHaveLength(count + 1)
   })
 
   it('phiếu ngưng cánh đồng mở lại thì vẫn gửi lại kết quả được', () => {
