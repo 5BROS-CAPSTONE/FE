@@ -271,6 +271,75 @@ describe('khách hàng', () => {
     expect((await screen.findAllByText('Phun thuốc lúa')).length).toBeGreaterThan(0)
   })
 
+  it.each(['MANAGER', 'CUSTOMER'] as const)(
+    '%s thấy nhãn yêu cầu bổ sung trong trao đổi sau khi khách đã trả lời',
+    async (role) => {
+      serve({
+        tickets: [heldBy('manager')],
+        events: [
+          event('REQUEST_INFORMATION', { details: { content: 'Cần tên thuốc trên nhãn' } }),
+          event('PROVIDE_INFORMATION', { details: { content: 'Thuốc A' } }),
+        ],
+      })
+      open(role, role === 'MANAGER' ? '/staff/quan-ly-phieu/NV-001' : '/customer/quan-ly-phieu/NV-001')
+      if (role === 'MANAGER') await userEvent.click(await screen.findByRole('tab', { name: /Trao đổi/ }))
+      const reason = await screen.findByText('Cần tên thuốc trên nhãn', { selector: 'li p' })
+      const label = 'Yêu cầu bổ sung thông tin'
+      expect(within(reason.closest('li')!).getByText(label)).toBeTruthy()
+      const reply = screen.getByText('Thuốc A', { selector: 'li p' })
+      expect(within(reply.closest('li')!).queryByText(label)).toBeNull()
+    },
+  )
+
+  it('Manager phải nhập lý do trước khi gửi yêu cầu bổ sung', async () => {
+    const server = serve({ tickets: [heldBy('manager', { status: 'UNDER_REVIEW', acceptedAt: null })] })
+    open('MANAGER', '/staff/quan-ly-phieu/NV-001')
+    await click('Yêu cầu bổ sung')
+    const box = await dialog()
+    const send = box.getByRole('button', { name: 'Gửi yêu cầu' }) as HTMLButtonElement
+    const input = box.getByLabelText(/Thông tin cần bổ sung/)
+    expect(send.disabled).toBe(true)
+    await userEvent.type(input, '   ')
+    expect(send.disabled).toBe(true)
+    await userEvent.type(input, 'Cần tên thuốc')
+    await userEvent.click(send)
+    await waitFor(() =>
+      expect(server.writes()).toEqual([action({ action: 'REQUEST_INFORMATION', content: 'Cần tên thuốc' })]),
+    )
+  })
+
+  it('hiện lý do kèm nhãn trên phiếu cánh đồng của khách', async () => {
+    serve({
+      tickets: [
+        heldBy('manager', {
+          kind: 'FIELD_REQUEST',
+          code: 'CD-002',
+          fieldAction: 'ADD',
+          fieldId: null,
+          fieldName: null,
+          title: 'Thêm ruộng',
+        }),
+      ],
+      detail: {
+        field: {
+          action: 'ADD',
+          targetFieldId: null,
+          name: 'Ruộng lúa mới',
+          address: 'Ấp 1',
+          boundary: null,
+          areaM2: 6000,
+          createdFieldId: null,
+          deactivationReason: null,
+        },
+        currentField: null,
+      },
+      events: [event('REQUEST_INFORMATION', { details: { content: 'Gửi lại giấy tờ đất' } })],
+    })
+    open('CUSTOMER', '/customer/phieu-canh-dong/CD-002')
+    const badge = await screen.findByText('Yêu cầu bổ sung thông tin', { selector: 'li span' })
+    expect(within(badge.closest('li')!).getByText('Gửi lại giấy tờ đất')).toBeTruthy()
+  })
+
   it('bổ sung thông tin kèm phiên bản đang thấy', async () => {
     const server = serve({
       tickets: [

@@ -326,3 +326,35 @@ it('nút ngưng UAV Profile theo đúng quyền uav-profile:retire, không theo 
   expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Ngưng sử dụng' })).toBeTruthy()
 })
+
+it('Expert được hướng dẫn liên hệ kỹ thuật viên còn kỹ thuật viên có thể đi tới danh sách drone', async () => {
+  const expert = open('/staff/uav-profiles/p-t25', 'EXPERT')
+  await click(expert, 'Ngưng sử dụng')
+  expect(dialog().getByText(/Liên hệ Kỹ thuật viên/)).toBeTruthy()
+  expect(dialog().queryByRole('button', { name: /Đi tới danh sách drone/ })).toBeNull()
+  const technician = open('/staff/uav-profiles/p-t25')
+  await click(technician, 'Ngưng sử dụng')
+  expect(dialog().getByText(/Hãy ngưng sử dụng các drone/)).toBeTruthy()
+  expect(dialog().getByRole('button', { name: /Đi tới danh sách drone/ })).toBeTruthy()
+})
+
+it.each([
+  ['d-t25-2', /chờ Kỹ thuật viên ghi kết quả bảo trì/],
+  ['d-t30-1', /thiếu 1 pin.*Kỹ thuật viên gắn pin/],
+])('Manager thấy hướng dẫn khi xem %s và không có nút thao tác', (id, hint) => {
+  open('/staff/drones/' + id, 'MANAGER')
+  expect(screen.getByText(hint)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Ghi kết quả bảo trì|Đi tới gắn pin|Mở lại drone/ })).toBeNull()
+})
+
+it('Manager thấy lý do riêng và biết cần chờ ai mở lại drone', async () => {
+  const user = open('/staff/drones/d-t20p-1')
+  await click(user, 'Chuyển Không khả dụng')
+  await user.type(dialog().getByLabelText(/Lý do/), 'Chờ thay cánh quạt')
+  await confirm(user, 'Chuyển sang Không khả dụng')
+  await screen.findByRole('button', { name: 'Mở lại drone' })
+  open('/staff/drones/d-t20p-1', 'MANAGER')
+  expect(text()).toContain('Chờ thay cánh quạt')
+  expect(screen.getByText(/cho đến khi Kỹ thuật viên mở lại/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Mở lại drone' })).toBeNull()
+})

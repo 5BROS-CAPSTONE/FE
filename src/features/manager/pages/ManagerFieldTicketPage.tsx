@@ -269,6 +269,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
       )}
       {dialog === 'askInfo' && (
         <ReasonDialog
+          disableEmptySubmit
           title="Yêu cầu khách bổ sung"
           description="Phiếu chuyển sang khách và quay lại hàng đợi khi khách trả lời."
           label="Thông tin cần bổ sung"

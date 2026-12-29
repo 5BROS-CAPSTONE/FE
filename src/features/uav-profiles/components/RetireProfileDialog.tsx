@@ -27,8 +27,10 @@ export default function RetireProfileDialog({ profile, onClose }: { profile: Uav
         }
         onClose={onClose}
       >
-        Còn {count} drone chưa ngưng sử dụng thuộc profile này. Hãy ngưng sử dụng các drone này hoặc đổi UAV Profile cho
-        chúng trước.
+        Còn {count} drone chưa ngưng sử dụng thuộc profile này.{' '}
+        {can('drone:update')
+          ? 'Hãy ngưng sử dụng các drone này hoặc đổi UAV Profile cho chúng trước.'
+          : 'Liên hệ Kỹ thuật viên để ngưng sử dụng hoặc đổi UAV Profile cho các drone này.'}
         <ul className="mt-2 list-inside list-disc">
           {using.map((drone) => (
             <li key={drone.id}>
