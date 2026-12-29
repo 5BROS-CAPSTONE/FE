@@ -43,6 +43,7 @@ import { managerFieldStep } from '../managerSteps'
 import { staffPaths } from '../paths'
 
 type Dialog =
+  | 'review'
   | 'accept'
   | 'reject'
   | 'askInfo'
@@ -76,7 +77,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
   const [problem, setProblem] = useState('')
   const { sending, send } = useSending()
   /** Thao tác bấm thẳng, không qua hộp thoại nên câu lỗi hiện ngay dưới thẻ trạng thái. */
-  const start = (command: ReturnType<typeof reviewField>, success: string) =>
+  const start = (command: ReturnType<typeof restartField>, success: string) =>
     send(
       () => act(command, success),
       (failure) => setProblem(failure ?? ''),
@@ -104,11 +105,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
                 Viết tiếp và gửi
               </Button>
             ) : actions.review ? (
-              <Button
-                icon="visibility"
-                disabled={sending}
-                onClick={() => start(reviewField(code), 'Đã nhận xem xét phiếu.')}
-              >
+              <Button icon="visibility" onClick={() => setDialog('review')}>
                 Mở xem xét
               </Button>
             ) : actions.accept ? (
@@ -239,10 +236,19 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
           }
         />
       </div>
+      {dialog === 'review' && (
+        <ConfirmDialog
+          title={`Xem xét phiếu ${ticket.code}?`}
+          description="Bạn sẽ là người chịu trách nhiệm phụ trách phiếu này."
+          confirm="Xem xét"
+          onClose={close}
+          onConfirm={() => act(reviewField(code), 'Đã nhận xem xét phiếu.')}
+        />
+      )}
       {dialog === 'accept' && (
         <ConfirmDialog
           title={`Tiếp nhận phiếu ${ticket.code}?`}
-          description="Bạn sẽ là Manager xử lý phiếu này."
+          description="Bạn chắc chắn tiếp nhận phiếu?"
           confirm="Tiếp nhận"
           onClose={close}
           onConfirm={() => act(acceptField(code), 'Đã tiếp nhận phiếu.')}

@@ -41,7 +41,10 @@ describe('khách và Manager dùng chung phiếu', () => {
   it('Manager yêu cầu bổ sung thì khách thấy ngay, ghi chú nội bộ thì không', async () => {
     let user = open('/staff/quan-ly-phieu/S8-020')
     const review = screen.queryByRole('button', { name: 'Mở xem xét' })
-    if (review) await user.click(review)
+    if (review) {
+      await user.click(review)
+      await confirm(user, 'Xem xét')
+    }
     await click(user, 'Tiếp nhận')
     await confirm(user, 'Tiếp nhận')
     expect(screen.getByRole('heading', { name: 'Lập kế hoạch bay' })).toBeTruthy()
@@ -108,7 +111,10 @@ describe('lập kế hoạch', () => {
   it('đi hết bốn bước rồi đưa lên lịch', async () => {
     let user = open('/staff/quan-ly-phieu/S8-020')
     const review = screen.queryByRole('button', { name: 'Mở xem xét' })
-    if (review) await user.click(review)
+    if (review) {
+      await user.click(review)
+      await confirm(user, 'Xem xét')
+    }
     await click(user, 'Tiếp nhận')
     await confirm(user, 'Tiếp nhận')
     user = open('/staff/lap-ke-hoach/S8-020')

@@ -60,6 +60,7 @@ import { missionArea, returnedLog, slotText } from '../planning'
 import { useDroneResources } from '../useDroneResources'
 
 type Dialog =
+  | 'review'
   | 'accept'
   | 'reject'
   | 'ask'
@@ -97,7 +98,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
   const [problem, setProblem] = useState('')
   const { sending, send } = useSending()
   /** Thao tác bấm thẳng, không qua hộp thoại nên câu lỗi hiện ngay dưới thẻ trạng thái. */
-  const start = (command: ReturnType<typeof reviewMission>, success: string) =>
+  const start = (command: ReturnType<typeof restartMission>, success: string) =>
     send(
       () => act(command, success),
       (failure) => setProblem(failure ?? ''),
@@ -141,11 +142,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
                 )}
               </>
             ) : actions.review ? (
-              <Button
-                icon="visibility"
-                disabled={sending}
-                onClick={() => start(reviewMission(code), 'Đã nhận xem xét phiếu.')}
-              >
+              <Button icon="visibility" onClick={() => setDialog('review')}>
                 Mở xem xét
               </Button>
             ) : actions.accept ? (
@@ -414,14 +411,19 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
         />
       </div>
 
+      {dialog === 'review' && (
+        <ConfirmDialog
+          title={`Xem xét phiếu ${ticket.code}?`}
+          description="Bạn sẽ là người chịu trách nhiệm phụ trách phiếu này."
+          confirm="Xem xét"
+          onClose={close}
+          onConfirm={() => act(reviewMission(code), 'Đã nhận xem xét phiếu.')}
+        />
+      )}
       {dialog === 'accept' && (
         <ConfirmDialog
           title={`Tiếp nhận phiếu ${ticket.code}?`}
-          description={
-            remote
-              ? 'Bạn sẽ là Manager phụ trách phiếu này.'
-              : 'Bạn sẽ là Manager phụ trách và chuyển sang bước lập kế hoạch bay.'
-          }
+          description="Bạn chắc chắn tiếp nhận phiếu?"
           confirm="Tiếp nhận"
           onClose={close}
           onConfirm={() =>
