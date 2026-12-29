@@ -147,6 +147,8 @@ export function submitFieldTicket(data: RequestsData, actor: Actor, code: string
   ticket.status = 'SUBMITTED'
   ticket.assignee = null
   ticket.submittedAt = actor.now
+  // Gửi thẳng thì phiếu chưa từng là bản nháp.
+  if (!code) ticket.history = []
   log(ticket, actor, 'Khách gửi phiếu')
   return savedCode
 }

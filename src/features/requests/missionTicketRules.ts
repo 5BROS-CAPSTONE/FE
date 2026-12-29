@@ -140,6 +140,8 @@ export function submitMissionTicket(data: RequestsData, actor: Actor, code: stri
   ticket.assignee = 'manager'
   ticket.submittedAt = actor.now
   ticket.sent = [sentNow(ticket, actor.now)]
+  // Gửi thẳng thì phiếu chưa từng là bản nháp.
+  if (!code) ticket.history = []
   log(ticket, actor, 'Khách gửi phiếu')
   return savedCode
 }
