@@ -178,6 +178,7 @@ function ChangeConfirm({ ticket, change }: { ticket: MissionTicket; change: Miss
       )}
       {dialog === 'revise' && (
         <RevisionDialog
+          proposedDate={change.terms.date}
           onClose={() => setDialog(null)}
           onConfirm={(revision) =>
             act(requestRevision(ticket.code, change.version, revision), 'Đã gửi yêu cầu điều chỉnh.')
@@ -189,9 +190,12 @@ function ChangeConfirm({ ticket, change }: { ticket: MissionTicket; change: Miss
 }
 
 function RevisionDialog({
+  proposedDate,
   onClose,
   onConfirm,
 }: {
+  /** Khách không chọn ngày khác thì khung giờ tính theo ngày trong đề xuất. */
+  proposedDate: string
   onClose: () => void
   onConfirm: (revision: ChangeRevision) => string | null | Promise<string | null>
 }) {
@@ -247,7 +251,7 @@ function RevisionDialog({
       <Field label="Khung giờ" htmlFor="revision-shift">
         <ShiftPicker
           name="revision-shift"
-          date={revision.date}
+          date={revision.date || proposedDate}
           value={revision.shift}
           onChange={(shift) => set({ shift })}
         />

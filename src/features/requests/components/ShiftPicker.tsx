@@ -1,18 +1,19 @@
 import Segmented from '@/components/ui/Segmented'
-import { endedShifts } from '../dates'
+import { closedShiftNotice, closedShifts } from '../dates'
 import { shiftLabels } from '../labels'
 import type { Shift } from '../types'
 
 interface ShiftPickerProps {
   name: string
-  /** Ngày đang chọn, YYYY-MM-DD; là hôm nay thì ca đã hết giờ bị khóa. */
+  /** Ngày đang chọn, YYYY-MM-DD; là hôm nay thì ca đã quá giờ nhận đặt bị khóa. */
   date: string
   value: Shift | null
   onChange: (shift: Shift) => void
 }
 
 export default function ShiftPicker({ name, date, value, onChange }: ShiftPickerProps) {
-  const ended = endedShifts(date)
+  const closed = closedShifts(date)
+  const notice = closedShiftNotice(date)
   return (
     <>
       <Segmented
@@ -21,14 +22,14 @@ export default function ShiftPicker({ name, date, value, onChange }: ShiftPicker
         options={(Object.keys(shiftLabels) as Shift[]).map((shift) => ({
           value: shift,
           label: shiftLabels[shift],
-          disabled: ended.includes(shift),
+          disabled: closed.includes(shift),
         }))}
         value={value}
         onChange={onChange}
       />
-      {ended.length > 0 && (
+      {notice && (
         <span role="status" className="font-label-sm text-label-sm text-secondary">
-          {ended.length > 1 ? 'Hôm nay đã hết cả hai ca. Hãy chọn ngày khác.' : 'Ca sáng hôm nay đã qua.'}
+          {notice}
         </span>
       )}
     </>

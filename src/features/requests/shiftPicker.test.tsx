@@ -6,7 +6,7 @@ import { demoAccounts } from '@/auth/demoAccounts'
 import ProposeDialog from '@/features/manager/components/ProposeDialog'
 import { customerRoute } from '@/portals/customer/routes'
 import { installLocalStorage, installMatchMedia, renderWorkspace } from '@/test/dom'
-import { endedShifts, pastSlotProblem } from './dates'
+import { closedShifts, pastSlotProblem } from './dates'
 import type { MissionTicket } from './types'
 
 vi.mock('@/motion/PageTransition', () => ({
@@ -29,14 +29,17 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-describe('ca đã qua của hôm nay', () => {
-  it('tính theo giờ kết thúc ca, chỉ với hôm nay', () => {
-    const at = (time: string) => endedShifts('2026-12-28', new Date(`2026-12-28T${time}:00+07:00`))
-    expect(at('10:59')).toEqual([])
-    expect(at('11:00')).toEqual(['MORNING'])
-    expect(at('18:00')).toEqual(['MORNING', 'AFTERNOON'])
-    expect(endedShifts('2026-12-29')).toEqual([])
-    expect(pastSlotProblem('2026-12-28', null, new Date('2026-12-28T18:00:00+07:00'))).toContain('hết cả hai ca')
+describe('ca hôm nay đã quá giờ nhận đặt', () => {
+  it('ca sáng khóa từ 07:30, ca chiều từ 14:00, chỉ với hôm nay', () => {
+    const at = (time: string) => closedShifts('2026-12-28', new Date(`2026-12-28T${time}:00+07:00`))
+    expect(at('07:29')).toEqual([])
+    expect(at('07:30')).toEqual(['MORNING'])
+    expect(at('13:59')).toEqual(['MORNING'])
+    expect(at('14:00')).toEqual(['MORNING', 'AFTERNOON'])
+    expect(closedShifts('2026-12-29')).toEqual([])
+    expect(pastSlotProblem('2026-12-28', null, new Date('2026-12-28T14:00:00+07:00'))).toContain(
+      'hết giờ nhận đặt cả hai ca',
+    )
   })
 
   it('form đặt nhiệm vụ: khóa ca sáng, bỏ ca đang chọn; đổi ngày khác thì mở lại', () => {
@@ -46,19 +49,30 @@ describe('ca đã qua của hôm nay', () => {
     pickDate(/Ngày mong muốn/, '2026-12-28')
     expect(shift(/Ca sáng/)).toMatchObject({ checked: false, disabled: true })
     expect(shift(/Ca chiều/).disabled).toBe(false)
-    expect(screen.getByText('Ca sáng hôm nay đã qua.')).toBeTruthy()
+    expect(screen.getByText('Ca sáng hôm nay chỉ nhận đặt trước 07:30.')).toBeTruthy()
     pickDate(/Ngày mong muốn/, '2026-12-29')
     expect(shift(/Ca sáng/).disabled).toBe(false)
-    expect(screen.queryByText('Ca sáng hôm nay đã qua.')).toBeNull()
+    expect(screen.queryByText('Ca sáng hôm nay chỉ nhận đặt trước 07:30.')).toBeNull()
   })
 
-  it('sau 18:00 khóa cả hai ca và nhắc chọn ngày khác', () => {
-    clock('18:00')
+  it('từ 14:00 khóa cả hai ca và nhắc chọn ngày khác', () => {
+    clock('14:00')
     openCustomer('/customer/quan-ly-phieu/moi')
     pickDate(/Ngày mong muốn/, '2026-12-28')
     expect(shift(/Ca sáng/).disabled).toBe(true)
     expect(shift(/Ca chiều/).disabled).toBe(true)
-    expect(screen.getByText('Hôm nay đã hết cả hai ca. Hãy chọn ngày khác.')).toBeTruthy()
+    expect(screen.getByText('Hôm nay đã hết giờ nhận đặt cả hai ca. Hãy chọn ngày khác.')).toBeTruthy()
+  })
+
+  it('mở form trước 07:30 nhưng tới 07:30 mới gửi thì vẫn bị chặn', () => {
+    clock('07:29')
+    openCustomer('/customer/quan-ly-phieu/moi')
+    pickDate(/Ngày mong muốn/, '2026-12-28')
+    fireEvent.click(shift(/Ca sáng/))
+    expect(shift(/Ca sáng/)).toMatchObject({ checked: true, disabled: false })
+    clock('07:30')
+    fireEvent.click(screen.getByRole('button', { name: /Rà soát và gửi/ }))
+    expect(screen.getByText(/chỉ nhận đặt trước 07:30\. Hãy chọn/)).toBeTruthy()
   })
 
   it('khách yêu cầu chỉnh lại đề xuất', () => {
