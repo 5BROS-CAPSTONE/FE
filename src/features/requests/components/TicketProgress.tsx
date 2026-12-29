@@ -17,7 +17,7 @@ function stageOf(status: TicketStatus, accepted: boolean) {
 }
 
 /** Phiếu đang ở đâu trên cả chặng. Phiếu bị từ chối hoặc hủy thì không còn chặng để theo. */
-function TicketSteps({ status, accepted }: { status: TicketStatus; accepted: boolean }) {
+export function TicketSteps({ status, accepted }: { status: TicketStatus; accepted: boolean }) {
   if (status === 'REJECTED' || status === 'CANCELLED') return null
   const current = stageOf(status, accepted)
   return (
@@ -38,18 +38,16 @@ function TicketSteps({ status, accepted }: { status: TicketStatus; accepted: boo
 
 interface TicketStatusCardProps {
   status: TicketStatus
-  accepted: boolean
   step: NextStep
   /** Lý do Manager từ chối, chỉ hiện khi phiếu bị từ chối. */
   rejectReason?: string
   children?: ReactNode
 }
 
-/** Thẻ đầu trang chi tiết: phiếu đang ở đâu và giờ phải làm gì, kèm luôn nút hoặc ô nhập để làm. */
-export function TicketStatusCard({ status, accepted, step, rejectReason, children }: TicketStatusCardProps) {
+/** Thẻ đầu trang chi tiết: giờ phải làm gì, kèm luôn nút hoặc ô nhập để làm. */
+export function TicketStatusCard({ status, step, rejectReason, children }: TicketStatusCardProps) {
   return (
     <section className="next-step" data-action={step.needsYou} aria-label="Bước tiếp theo">
-      <TicketSteps status={status} accepted={accepted} />
       <div className="next-step-body">
         <h2>{step.title}</h2>
         {step.detail && <p className="mt-1 whitespace-pre-line break-words text-body-md">{step.detail}</p>}

@@ -17,12 +17,22 @@ interface DataTableProps<T> {
   unit?: string
   /** Đổi bộ lọc thì về trang đầu. */
   resetKey?: string
+  /** Bấm chỗ nào trên dòng cũng theo đường dẫn ở cột đầu. Dòng không được có nút khác. */
+  linkedRows?: boolean
 }
 
 const pageSizes = [10, 20, 50]
 
 /** Bảng nhiều cột; khung hẹp thì mỗi dòng thành một thẻ, tên cột đứng trước giá trị. */
-export default function DataTable<T>({ label, columns, rows, keyOf, unit, resetKey = '' }: DataTableProps<T>) {
+export default function DataTable<T>({
+  label,
+  columns,
+  rows,
+  keyOf,
+  unit,
+  resetKey = '',
+  linkedRows,
+}: DataTableProps<T>) {
   const [size, setSize] = useState(pageSizes[0])
   const [position, setPosition] = useState({ page: 0, of: resetKey })
   const pages = Math.max(1, Math.ceil(rows.length / size))
@@ -31,7 +41,7 @@ export default function DataTable<T>({ label, columns, rows, keyOf, unit, resetK
   const start = unit ? page * size : 0
   const shown = unit ? rows.slice(start, start + size) : rows
   return (
-    <div className="data-table" data-many={columns.length > 5 || undefined}>
+    <div className="data-table" data-many={columns.length > 5 || undefined} data-linked={linkedRows}>
       <div className="data-table-scroll">
         <table aria-label={label}>
           <thead>

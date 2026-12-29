@@ -32,10 +32,6 @@ const status: Column<StaffItem> = {
 const customer: Column<StaffItem> = { label: 'Khách hàng', cell: (item) => item.customer }
 const holder: Column<StaffItem> = { label: 'Người xử lý hiện tại', cell: (item) => item.holder }
 const updated: Column<StaffItem> = { label: 'Cập nhật', cell: (item) => formatMoment(item.updatedAt) }
-const action: Column<StaffItem> = {
-  label: 'Thao tác',
-  cell: (item) => <Link to={item.step.to}>{(item.step.needsYou && item.step.cta) || 'Chi tiết'}</Link>,
-}
 
 const columns: Record<TicketKind, Column<StaffItem>[]> = {
   mission: [
@@ -46,7 +42,6 @@ const columns: Record<TicketKind, Column<StaffItem>[]> = {
     { label: 'Manager phụ trách', cell: (item) => item.manager },
     holder,
     updated,
-    action,
   ],
   field: [
     title,
@@ -61,7 +56,6 @@ const columns: Record<TicketKind, Column<StaffItem>[]> = {
     { label: 'Ngày gửi', cell: (item) => (item.submittedAt ? formatMoment(item.submittedAt) : 'Chưa gửi') },
     holder,
     updated,
-    action,
   ],
 }
 
@@ -198,6 +192,7 @@ export default function StaffTicketListPage({ kind }: { kind: TicketKind }) {
             rows={items}
             keyOf={(item) => item.code}
             unit="phiếu"
+            linkedRows
             resetKey={params.toString()}
           />
         </div>

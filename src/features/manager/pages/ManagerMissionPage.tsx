@@ -18,7 +18,7 @@ import {
 } from '@/features/requests/components/TicketParts'
 import ResultText from '@/features/requests/components/ResultText'
 import SentVersions from '@/features/requests/components/SentVersions'
-import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
+import { TicketStatusCard, TicketSteps } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatDay, formatMoment } from '@/features/requests/dates'
 import { shiftLabels } from '@/features/requests/labels'
@@ -120,10 +120,11 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
         title={ticket.title}
         subtitle={`Khách hàng: ${customerContact(data, ticket.customerId)}`}
         badge={<TicketBadge status={ticket.status} step={step} />}
+        steps={<TicketSteps status={ticket.status} accepted={ticket.accepted} />}
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
+          <TicketStatusCard status={ticket.status} step={step}>
             {actions.decideCancel ? (
               <>
                 <p className="mb-3 text-body-sm">

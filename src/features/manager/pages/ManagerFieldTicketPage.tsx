@@ -7,7 +7,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { ConfirmDialog, Conversation, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
 import SentVersions from '@/features/requests/components/SentVersions'
-import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
+import { TicketStatusCard, TicketSteps } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
 import { fieldActionLabels } from '@/features/requests/labels'
@@ -96,10 +96,11 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
         title={ticket.title}
         subtitle={`Khách hàng: ${customerContact(data, ticket.customerId)}`}
         badge={<TicketBadge status={ticket.status} step={step} />}
+        steps={<TicketSteps status={ticket.status} accepted={ticket.accepted} />}
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
+          <TicketStatusCard status={ticket.status} step={step}>
             {actions.edit ? (
               <Button icon="edit" onClick={() => navigate(staffPaths.editFieldTicket(ticket.code))}>
                 Viết tiếp và gửi

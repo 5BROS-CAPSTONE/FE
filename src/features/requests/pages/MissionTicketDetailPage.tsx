@@ -14,7 +14,7 @@ import SentVersions from '../components/SentVersions'
 import SharedFlights from '../components/SharedFlights'
 import TicketFiles from '../components/TicketFiles'
 import { ConfirmDialog, Conversation, Facts, ReasonDialog, TicketBadge } from '../components/TicketParts'
-import { TicketStatusCard } from '../components/TicketProgress'
+import { TicketStatusCard, TicketSteps } from '../components/TicketProgress'
 import TicketSidePanel from '../components/TicketSidePanel'
 import { formatMoment } from '../dates'
 import { changeStatusLabels } from '../labels'
@@ -70,15 +70,11 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
         crumbs={[{ label: 'Phiếu nhiệm vụ', to: '/quan-ly-phieu' }, { label: ticket.code }]}
         title={ticket.title}
         badge={<TicketBadge status={ticket.status} step={step} />}
+        steps={<TicketSteps status={ticket.status} accepted={ticket.accepted} />}
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard
-            status={ticket.status}
-            accepted={ticket.accepted}
-            step={step}
-            rejectReason={ticket.cancelReason}
-          >
+          <TicketStatusCard status={ticket.status} step={step} rejectReason={ticket.cancelReason}>
             {actions.supplement ? (
               <form
                 onSubmit={(event) => {
