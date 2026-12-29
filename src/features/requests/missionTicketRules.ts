@@ -1,4 +1,4 @@
-import { formatDay, pastSlotProblem } from './dates'
+import { formatDay, pastSlotProblem, vnDate } from './dates'
 import { addDocuments } from './documentRules'
 import { messageLabels } from './labels'
 import { nextCode, notifyStaff, ownFields, requireOwn, requireStatus, requireText, RuleError } from './ticketRules'
@@ -251,7 +251,11 @@ export function requestChangeRevision(
   const content = revision.content.trim()
   if (!revision.date && !revision.shift && !content)
     throw new RuleError('Hãy cho biết ngày, khung giờ hoặc nội dung bạn muốn đổi')
-  const past = revision.date && pastSlotProblem(revision.date, revision.shift, new Date(actor.now))
+  const now = new Date(actor.now)
+  // Chỉ đổi khung giờ thì vẫn là ngày trong đề xuất; nếu ngày đó là hôm nay thì cũng phải còn giờ nhận đặt.
+  const keepsToday = revision.shift && change.terms.date === vnDate(now)
+  const day = revision.date || (keepsToday ? change.terms.date : '')
+  const past = day && pastSlotProblem(day, revision.shift, now)
   if (past) throw new RuleError(past)
   const reason = requireText(revision.reason, 'Vui lòng nhập lý do cần điều chỉnh')
   const wishes = [

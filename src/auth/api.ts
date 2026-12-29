@@ -45,7 +45,8 @@ const errorMessages: Record<string, string> = {
   ACCESS_DENIED: 'Bạn không có quyền thực hiện thao tác này.',
   CANCELLATION_PENDING: 'Khách đang xin hủy phiếu này. Cần quyết định yêu cầu hủy trước.',
   FLIGHT_IN_PROGRESS: 'Còn chuyến đang bay. Hãy chờ chuyến kết thúc rồi hủy phiếu.',
-  MISSION_DATE_IN_PAST: 'Ngày hoặc khung giờ này đã qua. Hãy chọn ngày hoặc khung giờ khác.',
+  MISSION_DATE_IN_PAST:
+    'Ngày hoặc khung giờ này không còn nhận đặt. Ca sáng hôm nay chỉ nhận trước 07:30, ca chiều trước 14:00.',
   TICKET_NOT_RESPONSIBLE: 'Chỉ Manager đã tiếp nhận được thu hồi về mình.',
   INVALID_TIME_SLOT: 'Chọn một ngày và một khung giờ: 06:00–11:00 hoặc 13:00–18:00.',
   WEATHER_UNAVAILABLE: 'Dịch vụ thời tiết đang không trả lời. Hãy thử lại sau ít phút.',

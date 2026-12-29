@@ -14,23 +14,38 @@ const shiftEnds: Record<Shift, string> = { MORNING: '11:00', AFTERNOON: '18:00' 
 export const shiftStart = (date: string, shift: Shift) => Date.parse(`${date}T${shiftStarts[shift]}:00+07:00`)
 export const shiftEnd = (date: string, shift: Shift) => Date.parse(`${date}T${shiftEnds[shift]}:00+07:00`)
 
-/** Các ca đã hết giờ của ngày đang chọn; chỉ có khi ngày đó là hôm nay. */
-export function endedShifts(date: string, now = new Date()): Shift[] {
-  if (date !== vnDate(now)) return []
-  return (Object.keys(shiftEnds) as Shift[]).filter((shift) => now.getTime() >= shiftEnd(date, shift))
+/** Giờ chót nhận đặt cho chính hôm nay (BR-27): từ đúng giờ này thì không chọn hay gửi ca đó được nữa. */
+const shiftCutoffs: Record<Shift, string> = { MORNING: '07:30', AFTERNOON: '14:00' }
+const cutoffNotices: Record<Shift, string> = {
+  MORNING: `Ca sáng hôm nay chỉ nhận đặt trước ${shiftCutoffs.MORNING}.`,
+  AFTERNOON: `Ca chiều hôm nay chỉ nhận đặt trước ${shiftCutoffs.AFTERNOON}.`,
 }
 
-/** Đổi ngày thì bỏ ca đang chọn nếu ca đó của ngày mới đã hết giờ. */
-export const shiftAfterDate = (date: string, shift: Shift | null) =>
-  shift && endedShifts(date).includes(shift) ? null : shift
+/** Các ca đã quá giờ nhận đặt của ngày đang chọn; chỉ có khi ngày đó là hôm nay. */
+export function closedShifts(date: string, now = new Date()): Shift[] {
+  if (date !== vnDate(now)) return []
+  return (Object.keys(shiftCutoffs) as Shift[]).filter(
+    (shift) => now.getTime() >= Date.parse(`${date}T${shiftCutoffs[shift]}:00+07:00`),
+  )
+}
 
-/** Chỉ chặn ngày hoặc khung giờ đã qua; hôm nay vẫn đặt được khi khung giờ chưa hết. */
+/** Câu báo dưới ô chọn ca; không ca nào bị khóa thì trả null. */
+export function closedShiftNotice(date: string, now = new Date()) {
+  const closed = closedShifts(date, now)
+  if (closed.length > 1) return 'Hôm nay đã hết giờ nhận đặt cả hai ca. Hãy chọn ngày khác.'
+  return closed.length ? cutoffNotices[closed[0]] : null
+}
+
+/** Đổi ngày thì bỏ ca đang chọn nếu ca đó của ngày mới đã quá giờ nhận đặt. */
+export const shiftAfterDate = (date: string, shift: Shift | null) =>
+  shift && closedShifts(date).includes(shift) ? null : shift
+
+/** Chặn ngày đã qua và ca hôm nay đã quá giờ nhận đặt. */
 export function pastSlotProblem(date: string, shift: Shift | null, now = new Date()) {
-  const today = vnDate(now)
-  if (date < today) return 'Ngày này đã qua. Hãy chọn từ hôm nay trở đi.'
-  const ended = endedShifts(date, now)
-  if (ended.length > 1) return 'Hôm nay đã hết cả hai ca. Hãy chọn ngày khác.'
-  return shift && ended.includes(shift) ? 'Khung giờ này của hôm nay đã qua. Hãy chọn khung giờ hoặc ngày khác.' : null
+  if (date < vnDate(now)) return 'Ngày này đã qua. Hãy chọn từ hôm nay trở đi.'
+  const closed = closedShifts(date, now)
+  if (closed.length > 1) return closedShiftNotice(date, now)
+  return shift && closed.includes(shift) ? `${cutoffNotices[shift]} Hãy chọn khung giờ hoặc ngày khác.` : null
 }
 
 /** YYYY-MM-DD thành DD/MM/YYYY; rỗng thì trả gạch ngang. */
