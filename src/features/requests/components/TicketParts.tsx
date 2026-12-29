@@ -76,10 +76,17 @@ export function Conversation({
         <ul className="space-y-2">
           {messages.map((message, index) => (
             <li key={index} className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2">
-              <p className="text-xs text-on-surface-variant">
-                <strong className="font-semibold text-on-surface">{message.actor}</strong> · {formatMoment(message.at)}
-                {message.label && ` · ${message.label}`}
-                {message.internal && ' · Nội bộ'}
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-on-surface-variant">
+                <strong className="break-words font-semibold text-on-surface">{message.actor}</strong>
+                {message.label && (
+                  <span className="rounded-full bg-primary/10 px-2 py-1 font-semibold text-primary">
+                    {message.label}
+                  </span>
+                )}
+                <span>
+                  · {formatMoment(message.at)}
+                  {message.internal && ' · Nội bộ, khách không thấy'}
+                </span>
               </p>
               <p className="mt-1 whitespace-pre-line break-words text-sm">{message.text}</p>
             </li>
@@ -131,6 +138,7 @@ export function Conversation({
 }
 
 interface ReasonDialogProps {
+  disableEmptySubmit?: boolean
   title: string
   description?: string
   label: string
@@ -146,6 +154,7 @@ interface ReasonDialogProps {
 
 /** Hộp thoại bắt buộc nhập nội dung trước khi làm thao tác. */
 export function ReasonDialog({
+  disableEmptySubmit = false,
   title,
   description,
   label,
@@ -172,7 +181,7 @@ export function ReasonDialog({
           </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
-            disabled={sending}
+            disabled={sending || (disableEmptySubmit && !text.trim())}
             onClick={() =>
               send(
                 () => onConfirm(text),

@@ -1,3 +1,4 @@
+import { messageLabels } from '@/features/requests/labels'
 import {
   emptyProposal,
   fieldTicketErrors,
@@ -78,6 +79,13 @@ export function rejectFieldTicket(data: RequestsData, actor: Actor, code: string
 
 function sendToCustomer(data: RequestsData, ticket: FieldTicket, actor: Actor, phase: 'pre' | 'post', text: string) {
   ticket.needs = requireText(text, 'Vui lòng nhập nội dung gửi khách')
+  if (phase === 'pre')
+    ticket.messages.push({
+      at: actor.now,
+      actor: actor.name,
+      text: ticket.needs,
+      label: messageLabels.REQUEST_INFORMATION,
+    })
   ticket.needPhase = phase
   ticket.status = 'NEEDS_INFO'
   ticket.assignee = 'customer'

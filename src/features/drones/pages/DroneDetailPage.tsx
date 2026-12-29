@@ -60,6 +60,12 @@ function DroneDetail({ drone }: { drone: Drone }) {
   const tickets = fleet.maintenance.filter((ticket) => ticket.droneId === drone.id)
   const open = openTicket(fleet, drone.id)
   const missing = freeSlots(fleet, drone).length
+  const viewerHint =
+    open || drone.unavailableKind === 'MAINTENANCE'
+      ? 'Drone chưa thể dùng cho nhiệm vụ. Vui lòng chờ Kỹ thuật viên ghi kết quả bảo trì.'
+      : missing
+        ? `Drone còn thiếu ${missing} pin. Vui lòng chờ Kỹ thuật viên gắn pin và mở lại drone.`
+        : 'Drone chưa thể dùng cho nhiệm vụ cho đến khi Kỹ thuật viên mở lại.'
   const startMaintenance = () =>
     maintenanceProblem(fleet, drone, flying) ? setAction('maintenance') : navigate(fleetPaths.newMaintenance(drone.id))
   return (
@@ -111,13 +117,15 @@ function DroneDetail({ drone }: { drone: Drone }) {
           )
         }
         next={
-          open
-            ? 'Xong việc thì ghi kết quả, drone đủ pin sẽ tự về Sẵn sàng.'
-            : missing
-              ? batteryEditable
-                ? `Còn thiếu ${missing} pin. Gắn đủ pin rồi mở lại drone.`
-                : `Còn thiếu ${missing} pin. Bạn không có quyền gắn pin, hãy nhờ người phụ trách pin.`
-              : 'Pin đã đủ. Xử lý xong thì mở lại để Manager chọn được drone.'
+          !editable
+            ? viewerHint
+            : open
+              ? 'Xong việc thì ghi kết quả, drone đủ pin sẽ tự về Sẵn sàng.'
+              : missing
+                ? batteryEditable
+                  ? `Còn thiếu ${missing} pin. Gắn đủ pin rồi mở lại drone.`
+                  : `Còn thiếu ${missing} pin. Bạn không có quyền gắn pin, hãy nhờ người phụ trách pin.`
+                : 'Pin đã đủ. Xử lý xong thì mở lại để Manager chọn được drone.'
         }
       />
       <Tabs
@@ -263,12 +271,10 @@ function NextStep({
   if (drone.status !== 'unavailable') return null
   return (
     <Notice tone="warning" title={drone.unavailableReason ?? 'Không khả dụng'}>
-      {editable && (
-        <span className="mt-1 flex flex-wrap items-center justify-between gap-3">
-          <span>{next}</span>
-          {actions}
-        </span>
-      )}
+      <span className="mt-1 flex flex-wrap items-center justify-between gap-3">
+        <span>{next}</span>
+        {editable && actions}
+      </span>
     </Notice>
   )
 }

@@ -449,6 +449,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
       )}
       {dialog === 'ask' && (
         <ReasonDialog
+          disableEmptySubmit
           title="Yêu cầu khách bổ sung"
           description="Phiếu chuyển sang khách và quay lại bạn khi khách trả lời."
           label="Thông tin cần bổ sung"
