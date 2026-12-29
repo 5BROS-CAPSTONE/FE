@@ -9,10 +9,10 @@ export default function MissionTicketListPage() {
     <TicketListView
       kind="mission"
       subtitle="Yêu cầu phun, tưới cây hoặc khảo sát trên cánh đồng của bạn."
-      empty="Đặt nhiệm vụ đầu tiên để đội vận hành tiếp nhận."
+      empty="Tạo nhiệm vụ đầu tiên để đội vận hành tiếp nhận."
       action={
         <Button icon="add" onClick={() => navigate(requestPaths.newMissionTicket())}>
-          Đặt nhiệm vụ mới
+          Tạo nhiệm vụ mới
         </Button>
       }
     />

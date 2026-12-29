@@ -40,7 +40,7 @@ export default function CustomerHomePage() {
         </div>
         <Link to={requestPaths.newMissionTicket()} className="site-button site-button--lime">
           <Icon name="add" size={20} />
-          Đặt nhiệm vụ mới
+          Tạo nhiệm vụ mới
         </Link>
       </section>
       <section className="home-metrics" aria-label="Số liệu nhanh">
