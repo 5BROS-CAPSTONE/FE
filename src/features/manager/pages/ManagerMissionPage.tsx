@@ -17,6 +17,7 @@ import {
   TicketBadge,
 } from '@/features/requests/components/TicketParts'
 import ResultText from '@/features/requests/components/ResultText'
+import SentVersions from '@/features/requests/components/SentVersions'
 import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatDay, formatMoment } from '@/features/requests/dates'
@@ -24,6 +25,7 @@ import { shiftLabels } from '@/features/requests/labels'
 import TicketFiles from '@/features/requests/components/TicketFiles'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
+import { missionVersions } from '@/features/requests/sentVersions'
 import type { MissionTicket } from '@/features/requests/types'
 import { useSending } from '@/features/requests/useSending'
 import { customerContact, staffMissionTickets } from '../common'
@@ -209,6 +211,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
               {cancelRequest.response && <span className="mt-1 block">Phản hồi: {cancelRequest.response}</span>}
             </Notice>
           )}
+          <SentVersions title="Các lần khách gửi" versions={missionVersions(ticket, data.fields)} />
           <Panel title="Chi tiết phiếu">
             <div className="p-5">
               <Tabs

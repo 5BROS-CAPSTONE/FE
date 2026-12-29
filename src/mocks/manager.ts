@@ -30,7 +30,7 @@ export const flightLog = (
   ...value,
 })
 
-const titles: Record<MissionType, string> = { SPRAY: 'Phun thuốc', FERTILIZE: 'Bón phân', SURVEY: 'Khảo sát' }
+const titles: Record<MissionType, string> = { SPRAY: 'Phun thuốc', IRRIGATE: 'Tưới cây', SURVEY: 'Khảo sát' }
 const fieldNames: Record<string, string> = { 'CD-005': 'Tân Lập A', 'CD-007': 'Lô 2 Phước Thiền' }
 
 const fieldAreas: Record<string, number> = { 'CD-005': 6.3, 'CD-007': 9.4 }
@@ -46,8 +46,8 @@ const executed = (type: MissionType, areaHa: number, minutes: number, extra: Par
     material:
       type === 'SPRAY'
         ? `${Math.round(areaHa * 12)} L dung dịch`
-        : type === 'FERTILIZE'
-          ? `${Math.round(areaHa * 16)} kg phân`
+        : type === 'IRRIGATE'
+          ? `${Math.round(areaHa * 16)} L nước`
           : '',
     evidence: 'Ảnh sau bay và nhật ký bay',
     ...extra,
@@ -103,9 +103,10 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
       date: vnDate(now, flown),
       shift: 'MORNING',
       crop: type === 'SURVEY' ? '' : 'Lúa',
-      purpose: type === 'SPRAY' ? 'Phòng rầy nâu' : type === 'FERTILIZE' ? 'Bón thúc' : 'Ghi nhận tình trạng cây trồng',
+      purpose:
+        type === 'SPRAY' ? 'Phòng rầy nâu' : type === 'IRRIGATE' ? 'Giữ ẩm cho lúa' : 'Ghi nhận tình trạng cây trồng',
       sprayVolumeL: type === 'SPRAY' ? '100' : '',
-      fertilizerMassKg: type === 'FERTILIZE' ? '150' : '',
+      waterVolumeL: type === 'IRRIGATE' ? '150' : '',
       output: type === 'SURVEY' ? 'Ảnh tổng quan vùng' : '',
       summary: `${titles[type]} trên ${fieldNames[fieldId]}.`,
     }
@@ -203,17 +204,17 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
       'Ruộng sát hàng cây và khu dân cư. Nhờ anh/chị xem có cần thu hẹp vùng phun hay giới hạn tốc độ không.',
     ),
     consulted(
-      build('S8-029', 'FERTILIZE', farmer, 'IN_PROGRESS', [-3, 5]),
-      'Khách muốn bón 150 kg trong một buổi. Nhờ xem chia mấy chuyến thì an toàn.',
+      build('S8-029', 'IRRIGATE', farmer, 'IN_PROGRESS', [-3, 5]),
+      'Khách muốn tưới 150 lít trong một buổi. Nhờ xem chia mấy chuyến thì an toàn.',
       'Nên chia ít nhất 9 lượt với T20P để tải mỗi lượt dưới 90% tải tối đa.',
     ),
-    build('S8-028', 'FERTILIZE', farmer, 'IN_PROGRESS', [-4, 1], {
+    build('S8-028', 'IRRIGATE', farmer, 'IN_PROGRESS', [-4, 1], {
       logs: [log(1, { operator, droneId: 'd-t20p-1', start: '07:10', end: '08:40', status: 'PLANNED' })],
     }),
     build('S8-027', 'SURVEY', cooperative, 'IN_PROGRESS', [-5, 0], {
       logs: [log(0, { operator, droneId: 'd-t20p-2', start: '09:20', end: '10:35', status: 'PLANNED' })],
     }),
-    build('S8-020', 'FERTILIZE', cooperative, 'UNDER_REVIEW', [-1, 6]),
+    build('S8-020', 'IRRIGATE', cooperative, 'UNDER_REVIEW', [-1, 6]),
     build('S8-017', 'SPRAY', farmer, 'IN_PROGRESS', [-6, 0], {
       logs: [log(0, { operator: operators[1], droneId: 'd-t25-1', start: '06:00', end: '07:20', status: 'IN_FLIGHT' })],
     }),
@@ -271,7 +272,7 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
         }),
       ],
     }),
-    build('S8-015', 'FERTILIZE', farmer, 'IN_PROGRESS', [-7, 4], {
+    build('S8-015', 'IRRIGATE', farmer, 'IN_PROGRESS', [-7, 4], {
       logs: [
         log(4, {
           operator: operators[2],
@@ -320,8 +321,8 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
     build('S8-012', 'SPRAY', farmer, 'CLOSED', [-13, -9], {
       logs: flown(-9, operators[1], 'd-t20p-1', 'SPRAY', fieldAreas['CD-005']),
     }),
-    build('S8-011', 'FERTILIZE', cooperative, 'CLOSED', [-15, -11], {
-      logs: flown(-11, operators[0], 'd-t20p-2', 'FERTILIZE', fieldAreas['CD-007']),
+    build('S8-011', 'IRRIGATE', cooperative, 'CLOSED', [-15, -11], {
+      logs: flown(-11, operators[0], 'd-t20p-2', 'IRRIGATE', fieldAreas['CD-007']),
     }),
     build('S8-010', 'SPRAY', cooperative, 'CANCELLED', [-17, -12]),
     build('S8-009', 'SURVEY', farmer, 'CLOSED', [-19, -15], {
@@ -349,8 +350,8 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
         ...flown(-17, operators[1], 'd-t25-1', 'SPRAY', 3.9, { number: 2 }),
       ],
     }),
-    build('S8-007', 'FERTILIZE', cooperative, 'CLOSED', [-24, -20], {
-      logs: flown(-20, operators[3], 'd-t20p-1', 'FERTILIZE', fieldAreas['CD-007']),
+    build('S8-007', 'IRRIGATE', cooperative, 'CLOSED', [-24, -20], {
+      logs: flown(-20, operators[3], 'd-t20p-1', 'IRRIGATE', fieldAreas['CD-007']),
     }),
     build('S8-006', 'SURVEY', cooperative, 'REJECTED', [-26, -21]),
     build('S8-005', 'SPRAY', farmer, 'CLOSED', [-29, -25], {
@@ -359,8 +360,8 @@ export function moreMissions({ now, manager, operator, expert, customers }: Miss
     build('S8-004', 'SPRAY', cooperative, 'CLOSED', [-31, -27], {
       logs: flown(-27, operators[0], 'd-t20p-1', 'SPRAY', fieldAreas['CD-007']),
     }),
-    build('S8-003', 'FERTILIZE', farmer, 'CLOSED', [-34, -30], {
-      logs: flown(-30, operators[2], 'd-t20p-3', 'FERTILIZE', fieldAreas['CD-005']),
+    build('S8-003', 'IRRIGATE', farmer, 'CLOSED', [-34, -30], {
+      logs: flown(-30, operators[2], 'd-t20p-3', 'IRRIGATE', fieldAreas['CD-005']),
     }),
     build('S8-002', 'SURVEY', cooperative, 'CLOSED', [-37, -33], {
       logs: flown(-33, operators[1], 'd-t20p-2', 'SURVEY', fieldAreas['CD-007']),
@@ -470,7 +471,7 @@ export const seedOverrides = (): OverrideCase[] => [
   },
   {
     code: 'DSS-0027',
-    type: 'FERTILIZE',
+    type: 'IRRIGATE',
     fieldName: 'Lô 2 Phước Thiền',
     day: '2026-11-28',
     kind: 'OVERRIDE',

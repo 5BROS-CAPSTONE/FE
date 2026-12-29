@@ -26,6 +26,7 @@ export const requiredFieldOptions = [
   { key: 'material', label: 'Vật tư sử dụng' },
   { key: 'note', label: 'Ghi chú cho đội bay' },
   { key: 'sprayVolumeL', label: 'Tổng dung dịch phun (lít)' },
+  { key: 'waterVolumeL', label: 'Tổng lượng nước tưới (lít)' },
   { key: 'fertilizerMassKg', label: 'Tổng khối lượng phân (kg)' },
   { key: 'purpose', label: 'Mục đích' },
   { key: 'expectedOutput', label: 'Kết quả mong muốn' },

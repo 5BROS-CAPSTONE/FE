@@ -112,6 +112,8 @@ export interface TicketEvent {
     requestedDate?: string
     requestedSlot?: 'MORNING' | 'AFTERNOON'
     action?: ServerFieldAction
+    /** Nội dung phiếu lúc khách bấm gửi hoặc gửi bổ sung. */
+    submitted?: { title: string; mission?: MissionBody; field?: NonNullable<TicketDetail['field']> }
   } | null
 }
 

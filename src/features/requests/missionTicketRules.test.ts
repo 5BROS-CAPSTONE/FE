@@ -63,7 +63,7 @@ describe('kiểm tra phiếu nhiệm vụ', () => {
 
   it('mỗi loại nhiệm vụ đòi đúng ô của nó', () => {
     expect(Object.keys(missionErrors(spray({ sprayVolumeL: '0' }), true, now))).toEqual(['sprayVolumeL'])
-    expect(Object.keys(missionErrors(spray({ type: 'FERTILIZE' }), true, now))).toEqual(['fertilizerMassKg'])
+    expect(Object.keys(missionErrors(spray({ type: 'IRRIGATE' }), true, now))).toEqual(['waterVolumeL'])
     expect(Object.keys(missionErrors(spray({ type: 'SURVEY', crop: '' }), true, now))).toEqual(['output'])
   })
 

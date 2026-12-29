@@ -176,7 +176,7 @@ export function seedPolicy(expert = experts[0]): SafetyPolicy {
   }
 }
 
-const types: MissionType[] = ['SPRAY', 'FERTILIZE', 'SURVEY', 'SPRAY']
+const types: MissionType[] = ['SPRAY', 'IRRIGATE', 'SURVEY', 'SPRAY']
 const profiles = ['p-t20p', 'p-t25', 'p-t20p', 'p-t30', 'p-t20p']
 
 /** Các lần đánh giá cũ để chạy thử luật. Số dựng theo công thức nên lần nào mở cũng như nhau. */

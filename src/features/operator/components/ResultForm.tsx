@@ -12,7 +12,7 @@ import type { FlightDrone } from '../preflight'
 
 const materials: Partial<Record<MissionType, { label: string; unit: string }>> = {
   SPRAY: { label: 'Dung dịch đã phun', unit: 'L' },
-  FERTILIZE: { label: 'Phân đã bón', unit: 'kg' },
+  IRRIGATE: { label: 'Nước đã tưới', unit: 'L' },
 }
 
 interface ResultFormProps {

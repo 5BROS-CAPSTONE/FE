@@ -115,7 +115,7 @@ function termsOf(body: MissionBody, summary: TicketSummary, types: MissionTypeOp
     crop: text('cropType'),
     purpose: text('purpose'),
     sprayVolumeL: text('sprayVolumeL'),
-    fertilizerMassKg: text('fertilizerMassKg'),
+    waterVolumeL: text('waterVolumeL'),
     output: text('expectedOutput'),
     summary: body.objective ?? '',
     areaHa: text('areaHa'),
@@ -313,6 +313,9 @@ function changesOf(record: TicketRecord, types: MissionTypeOption[], name: Retur
   return { changes, version: applied, terms: terms(applied) }
 }
 
+const sentEvents = (events: TicketEvent[] = []) =>
+  events.flatMap(({ occurredAt, details }) => (details?.submitted ? [{ at: occurredAt, ...details.submitted }] : []))
+
 function missionOf(record: TicketRecord, me: Me, types: MissionTypeOption[]): MissionTicket {
   const { summary, events = [] } = record
   const name = nameFor(me)
@@ -339,6 +342,9 @@ function missionOf(record: TicketRecord, me: Me, types: MissionTypeOption[]): Mi
   return {
     ...baseOf(record, me),
     terms: detailed.terms ?? listed,
+    sent: sentEvents(events).flatMap(({ at, title, mission }) =>
+      mission ? [{ at, title, terms: termsOf(mission, summary, types) }] : [],
+    ),
     version: detailed.version,
     pending: summary.status === 'NEEDS_INFO' ? (summary.customerTask === 'CHANGE' ? 'change' : 'supplement') : null,
     requested:
@@ -417,6 +423,21 @@ function fieldTicketOf(record: TicketRecord, me: Me): FieldTicket {
     action: action && fieldActions[action],
     fieldId: detail?.field?.targetFieldId ?? detail?.field?.createdFieldId ?? summary.fieldId,
     proposal: proposalOf(record),
+    sent: sentEvents(events).flatMap(({ at, title, field }) =>
+      field
+        ? [
+            {
+              at,
+              title,
+              name: field.name ?? '',
+              address: field.address ?? '',
+              areaHa: hectares(field.areaM2),
+              polygon: polygonOf(field.boundary),
+              reason: field.deactivationReason ?? '',
+            },
+          ]
+        : [],
+    ),
     ...(status === 'DRAFT' && me.viewer === 'MANAGER' && { createdBy: me.name }),
     ...(post && { pendingProposal: pendingFieldProposal(record) }),
     needPhase: status === 'NEEDS_INFO' ? (post ? 'post' : 'pre') : null,

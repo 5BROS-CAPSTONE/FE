@@ -37,7 +37,7 @@ export const ticketGroupLabels: Record<TicketGroup, string> = {
 
 export const missionIcons: Record<MissionType, string> = {
   SPRAY: 'water_drop',
-  FERTILIZE: 'compost',
+  IRRIGATE: 'shower',
   SURVEY: 'photo_camera',
 }
 export const fieldIcons: Record<FieldAction, string> = {

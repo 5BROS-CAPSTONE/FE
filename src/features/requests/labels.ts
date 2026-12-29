@@ -37,7 +37,7 @@ export const fieldActionLabels: Record<FieldAction, string> = {
 
 export const missionTypeLabels: Record<MissionType, string> = {
   SPRAY: 'Phun bảo vệ thực vật',
-  FERTILIZE: 'Bón phân',
+  IRRIGATE: 'Tưới cây',
   SURVEY: 'Khảo sát cánh đồng',
 }
 

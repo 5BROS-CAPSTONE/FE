@@ -6,12 +6,14 @@ import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { ConfirmDialog, Conversation, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
+import SentVersions from '@/features/requests/components/SentVersions'
 import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
 import { fieldActionLabels } from '@/features/requests/labels'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests } from '@/features/requests/requestsContext'
+import { fieldVersions } from '@/features/requests/sentVersions'
 import type { FieldTicket } from '@/features/requests/types'
 import { useSending } from '@/features/requests/useSending'
 import { customerContact, staffFieldTickets } from '../common'
@@ -172,6 +174,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
             </Notice>
           )}
           <FieldProposalPanel ticket={ticket} field={field} />
+          <SentVersions title="Các lần khách gửi" versions={fieldVersions(ticket)} />
           {ticket.result && (
             <Panel title="Kết quả đã gửi khách" aside={`Phiên bản ${ticket.resultVersion}`}>
               <p className="whitespace-pre-line break-words p-5 text-body-md">{ticket.result}</p>

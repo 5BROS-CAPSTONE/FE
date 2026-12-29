@@ -10,7 +10,7 @@ export interface ProfileVersion {
   specs: ProfileSpecs
 }
 
-/** Việc drone làm được, trùng ba loại nhiệm vụ. */
+/** Việc drone làm được theo tài liệu của hãng; không trùng danh sách loại nhiệm vụ. */
 export type Capability = 'SPRAY' | 'FERTILIZE' | 'SURVEY'
 
 /** Technical fields of a UAV Profile, taken from the manufacturer's datasheet. */
