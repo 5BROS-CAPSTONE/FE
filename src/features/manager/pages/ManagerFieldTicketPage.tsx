@@ -7,7 +7,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { ConfirmDialog, Conversation, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
 import SentVersions from '@/features/requests/components/SentVersions'
-import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
+import { TicketStatusCard, TicketSteps } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
 import { fieldActionLabels } from '@/features/requests/labels'
@@ -43,6 +43,7 @@ import { managerFieldStep } from '../managerSteps'
 import { staffPaths } from '../paths'
 
 type Dialog =
+  | 'review'
   | 'accept'
   | 'reject'
   | 'askInfo'
@@ -77,7 +78,7 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
   const [problem, setProblem] = useState('')
   const { sending, send } = useSending()
   /** Thao tác bấm thẳng, không qua hộp thoại nên câu lỗi hiện ngay dưới thẻ trạng thái. */
-  const start = (command: ReturnType<typeof reviewField>, success: string) =>
+  const start = (command: ReturnType<typeof restartField>, success: string) =>
     send(
       () => act(command, success),
       (failure) => setProblem(failure ?? ''),
@@ -95,20 +96,17 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
         title={ticket.title}
         subtitle={`Khách hàng: ${customerContact(data, ticket.customerId)}`}
         badge={<TicketBadge status={ticket.status} step={step} />}
+        steps={<TicketSteps status={ticket.status} accepted={ticket.accepted} />}
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
+          <TicketStatusCard status={ticket.status} step={step}>
             {actions.edit ? (
               <Button icon="edit" onClick={() => navigate(staffPaths.editFieldTicket(ticket.code))}>
                 Viết tiếp và gửi
               </Button>
             ) : actions.review ? (
-              <Button
-                icon="visibility"
-                disabled={sending}
-                onClick={() => start(reviewField(code), 'Đã nhận xem xét phiếu.')}
-              >
+              <Button icon="visibility" onClick={() => setDialog('review')}>
                 Mở xem xét
               </Button>
             ) : actions.accept ? (
@@ -239,10 +237,19 @@ function FieldTicketDetail({ ticket }: { ticket: FieldTicket }) {
           }
         />
       </div>
+      {dialog === 'review' && (
+        <ConfirmDialog
+          title={`Xem xét phiếu ${ticket.code}?`}
+          description="Bạn sẽ là người chịu trách nhiệm phụ trách phiếu này."
+          confirm="Xem xét"
+          onClose={close}
+          onConfirm={() => act(reviewField(code), 'Đã nhận xem xét phiếu.')}
+        />
+      )}
       {dialog === 'accept' && (
         <ConfirmDialog
           title={`Tiếp nhận phiếu ${ticket.code}?`}
-          description="Bạn sẽ là Manager xử lý phiếu này."
+          description="Bạn chắc chắn tiếp nhận phiếu?"
           confirm="Tiếp nhận"
           onClose={close}
           onConfirm={() => act(acceptField(code), 'Đã tiếp nhận phiếu.')}

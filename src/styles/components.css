@@ -794,6 +794,21 @@ button.ui-metric[aria-pressed='true'] {
 .data-table td :is(a:not(.ui-icon-button), .table-link):hover {
   text-decoration: underline;
 }
+.data-table[data-linked] tbody tr {
+  position: relative;
+}
+:is(.workspace, .ui-dialog) .data-table[data-linked] tbody tr:hover {
+  background: var(--surface-subtle);
+}
+.data-table[data-linked] td:first-child a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.data-table[data-linked] tr:has(a:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
 .data-table .table-link {
   text-align: left;
 }

@@ -18,7 +18,7 @@ import {
 } from '@/features/requests/components/TicketParts'
 import ResultText from '@/features/requests/components/ResultText'
 import SentVersions from '@/features/requests/components/SentVersions'
-import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
+import { TicketStatusCard, TicketSteps } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatDay, formatMoment } from '@/features/requests/dates'
 import { shiftLabels } from '@/features/requests/labels'
@@ -60,6 +60,7 @@ import { missionArea, returnedLog, slotText } from '../planning'
 import { useDroneResources } from '../useDroneResources'
 
 type Dialog =
+  | 'review'
   | 'accept'
   | 'reject'
   | 'ask'
@@ -97,7 +98,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
   const [problem, setProblem] = useState('')
   const { sending, send } = useSending()
   /** Thao tác bấm thẳng, không qua hộp thoại nên câu lỗi hiện ngay dưới thẻ trạng thái. */
-  const start = (command: ReturnType<typeof reviewMission>, success: string) =>
+  const start = (command: ReturnType<typeof restartMission>, success: string) =>
     send(
       () => act(command, success),
       (failure) => setProblem(failure ?? ''),
@@ -119,10 +120,11 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
         title={ticket.title}
         subtitle={`Khách hàng: ${customerContact(data, ticket.customerId)}`}
         badge={<TicketBadge status={ticket.status} step={step} />}
+        steps={<TicketSteps status={ticket.status} accepted={ticket.accepted} />}
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
+          <TicketStatusCard status={ticket.status} step={step}>
             {actions.decideCancel ? (
               <>
                 <p className="mb-3 text-body-sm">
@@ -141,11 +143,7 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
                 )}
               </>
             ) : actions.review ? (
-              <Button
-                icon="visibility"
-                disabled={sending}
-                onClick={() => start(reviewMission(code), 'Đã nhận xem xét phiếu.')}
-              >
+              <Button icon="visibility" onClick={() => setDialog('review')}>
                 Mở xem xét
               </Button>
             ) : actions.accept ? (
@@ -414,14 +412,19 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
         />
       </div>
 
+      {dialog === 'review' && (
+        <ConfirmDialog
+          title={`Xem xét phiếu ${ticket.code}?`}
+          description="Bạn sẽ là người chịu trách nhiệm phụ trách phiếu này."
+          confirm="Xem xét"
+          onClose={close}
+          onConfirm={() => act(reviewMission(code), 'Đã nhận xem xét phiếu.')}
+        />
+      )}
       {dialog === 'accept' && (
         <ConfirmDialog
           title={`Tiếp nhận phiếu ${ticket.code}?`}
-          description={
-            remote
-              ? 'Bạn sẽ là Manager phụ trách phiếu này.'
-              : 'Bạn sẽ là Manager phụ trách và chuyển sang bước lập kế hoạch bay.'
-          }
+          description="Bạn chắc chắn tiếp nhận phiếu?"
           confirm="Tiếp nhận"
           onClose={close}
           onConfirm={() =>

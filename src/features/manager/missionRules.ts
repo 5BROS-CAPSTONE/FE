@@ -1,4 +1,5 @@
 import { pastSlotProblem } from '@/features/requests/dates'
+import { messageLabels } from '@/features/requests/labels'
 import type { Actor } from '@/features/requests/ticketRules'
 import { closedStatuses, notifyStaff, requireText, RuleError } from '@/features/requests/ticketRules'
 import type { MissionTicket, RequestsData, Shift } from '@/features/requests/types'
@@ -102,6 +103,12 @@ export function askMission(data: RequestsData, actor: Actor, code: string, reque
   const ticket = find(data, code)
   allow(ticket, actor, 'ask')
   ticket.requested = requireText(request, 'Vui lòng nhập thông tin cần bổ sung')
+  ticket.messages.push({
+    at: actor.now,
+    actor: actor.name,
+    text: ticket.requested,
+    label: messageLabels.REQUEST_INFORMATION,
+  })
   ticket.pending = 'supplement'
   ticket.status = 'NEEDS_INFO'
   ticket.assignee = 'customer'

@@ -9,7 +9,7 @@ import FieldProposalPanel from '@/features/manager/components/FieldProposalPanel
 import FieldMap from '@/features/requests/components/FieldMap'
 import MissionTermsFacts from '@/features/requests/components/MissionTermsFacts'
 import { Conversation, Facts, ReasonDialog, TicketBadge } from '@/features/requests/components/TicketParts'
-import { TicketStatusCard } from '@/features/requests/components/TicketProgress'
+import { TicketStatusCard, TicketSteps } from '@/features/requests/components/TicketProgress'
 import TicketSidePanel from '@/features/requests/components/TicketSidePanel'
 import { formatMoment } from '@/features/requests/dates'
 import { ticketStatusLabels } from '@/features/requests/labels'
@@ -38,10 +38,11 @@ export default function ExpertTicketPage() {
         title={ticket.title}
         subtitle={`Khách hàng: ${customerName(data, ticket.customerId)}`}
         badge={<TicketBadge status={ticket.status} step={step} />}
+        steps={<TicketSteps status={ticket.status} accepted={ticket.accepted} />}
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
+          <TicketStatusCard status={ticket.status} step={step}>
             {waiting && (
               <Button icon="send" onClick={() => setAnswering(true)}>
                 Gửi ý kiến và trả Manager

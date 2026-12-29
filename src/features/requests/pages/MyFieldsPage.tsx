@@ -96,10 +96,10 @@ export default function MyFieldsPage() {
                             <Button
                               icon="add"
                               className="col-span-2"
-                              aria-label={`Đặt nhiệm vụ cho ${field.name}`}
+                              aria-label={`Tạo nhiệm vụ cho ${field.name}`}
                               onClick={() => navigate(requestPaths.newMissionTicket(field.id))}
                             >
-                              Đặt nhiệm vụ
+                              Tạo nhiệm vụ
                             </Button>
                             <Button
                               variant="outline"

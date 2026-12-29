@@ -168,7 +168,7 @@ function MissionTicketForm({ ticket, fields, presetField, revising }: MissionTic
     )
   }
 
-  const crumbs = [{ label: 'Phiếu nhiệm vụ', to: '/quan-ly-phieu' }, { label: ticket ? ticket.code : 'Đặt nhiệm vụ' }]
+  const crumbs = [{ label: 'Phiếu nhiệm vụ', to: '/quan-ly-phieu' }, { label: ticket ? ticket.code : 'Tạo nhiệm vụ' }]
   if (reviewing)
     return (
       <>
@@ -221,7 +221,7 @@ function MissionTicketForm({ ticket, fields, presetField, revising }: MissionTic
     <>
       <PageHeading
         crumbs={crumbs}
-        title={revising ? 'Bổ sung thông tin phiếu' : ticket ? 'Sửa bản nháp' : 'Đặt nhiệm vụ mới'}
+        title={revising ? 'Bổ sung thông tin phiếu' : ticket ? 'Sửa bản nháp' : 'Tạo nhiệm vụ mới'}
         subtitle={
           revising
             ? 'Sửa các ô cần đổi rồi gửi lại. Nội dung bạn đã gửi trước đó vẫn được lưu.'

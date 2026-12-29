@@ -312,7 +312,36 @@ describe('Manager', () => {
     const server = serve({ tickets: [summary()] })
     open('MANAGER', '/staff/quan-ly-phieu/NV-001')
     await click(/Mở xem xét/)
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Xem xét' }))
     await waitFor(() => expect(server.writes()).toEqual([action({ action: 'START_REVIEW' })]))
+  })
+
+  it.each([
+    ['MISSION_REQUEST', 'quan-ly-phieu', {}],
+    ['FIELD_REQUEST', 'phieu-canh-dong', { fieldAction: 'ADD' }],
+  ] as const)('%s: hỏi lại trước khi nhận xem xét', async (kind, path, more) => {
+    const server = serve({ tickets: [summary({ kind, ...more })] })
+    open('MANAGER', `/staff/${path}/NV-001`)
+    await click(/Mở xem xét/)
+    const asking = await dialog()
+    expect(asking.getByText('Xem xét phiếu NV-001?')).toBeTruthy()
+    expect(asking.getByText('Bạn sẽ là người chịu trách nhiệm phụ trách phiếu này.')).toBeTruthy()
+    await userEvent.click(asking.getByRole('button', { name: 'Quay lại' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(server.writes()).toEqual([])
+    await click(/Mở xem xét/)
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Xem xét' }))
+    await waitFor(() => expect(server.writes()).toEqual([action({ action: 'START_REVIEW' })]))
+  })
+
+  it.each([
+    ['MISSION_REQUEST', 'quan-ly-phieu', {}],
+    ['FIELD_REQUEST', 'phieu-canh-dong', { fieldAction: 'ADD' }],
+  ] as const)('%s: popup tiếp nhận hỏi chắc chắn chưa', async (kind, path, more) => {
+    serve({ tickets: [heldBy('manager', { kind, acceptedAt: null, status: 'UNDER_REVIEW', ...more })] })
+    open('MANAGER', `/staff/${path}/NV-001`)
+    await click('Tiếp nhận')
+    expect((await dialog()).getByText('Bạn chắc chắn tiếp nhận phiếu?')).toBeTruthy()
   })
 
   it('không mở thay phiếu khách vừa bổ sung cho Manager khác', async () => {
@@ -400,6 +429,7 @@ describe('Manager', () => {
     })
     open('MANAGER', '/staff/quan-ly-phieu/NV-001')
     await click(/Mở xem xét/)
+    await userEvent.click((await dialog()).getByRole('button', { name: 'Xem xét' }))
     expect(await screen.findByText(/vừa được người khác sửa/)).toBeTruthy()
     expect(server.writes()).toHaveLength(1)
   })

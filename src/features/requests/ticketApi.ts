@@ -23,6 +23,8 @@ export interface TicketSummary {
   currentAssigneeId: string | null
   acceptedAt: string | null
   submittedAt: string | null
+  /** Lần gửi kết quả gần nhất, vẫn còn khi khách yêu cầu làm lại. */
+  resolvedAt?: string | null
   resolutionReason: string | null
   version: number
   customerName: string | null

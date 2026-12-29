@@ -78,7 +78,8 @@ export function Conversation({
             <li key={index} className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2">
               <p className="text-xs text-on-surface-variant">
                 <strong className="font-semibold text-on-surface">{message.actor}</strong> · {formatMoment(message.at)}
-                {message.internal && ' · Nội bộ, khách không thấy'}
+                {message.label && ` · ${message.label}`}
+                {message.internal && ' · Nội bộ'}
               </p>
               <p className="mt-1 whitespace-pre-line break-words text-sm">{message.text}</p>
             </li>

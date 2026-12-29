@@ -30,6 +30,8 @@ export interface Message {
   at: string
   actor: string
   text: string
+  /** Câu gửi kèm một thao tác thì ghi rõ đó là gì, ví dụ yêu cầu bổ sung. */
+  label?: string
   /** Trao đổi nội bộ giữa nhân viên, không hiện cho khách. */
   internal?: boolean
 }
@@ -360,6 +362,8 @@ export interface MissionTicket extends TicketBase {
   results: MissionResult[]
   /** Tên các tài liệu khách gửi kèm. */
   attachments?: string[]
+  /** Lần gửi kết quả gần nhất từ máy chủ, có cả ở danh sách. */
+  resolvedAt?: string | null
   logs: FlightLog[]
   planDraft: PlanDraft | null
 }
