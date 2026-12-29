@@ -15,6 +15,7 @@ interface FieldMapProps {
   title: string
   shapes: MapShape[]
   /** Có hàm này thì bấm vào bản đồ để đặt đỉnh ranh giới. */
+  onCloseBoundary?: () => void
   onAddPoint?: (point: Point) => void
   /** Ranh giới đang vẽ; không làm bản đồ tự đổi tỉ lệ giữa chừng. */
   draft?: Point[]
@@ -60,6 +61,7 @@ function projection(points: Point[]) {
 export default function FieldMap({
   title,
   shapes,
+  onCloseBoundary,
   onAddPoint,
   draft = [],
   legend,
@@ -126,7 +128,10 @@ export default function FieldMap({
             </g>
           )
         })}
-        {draft.length > 1 && (
+        {onCloseBoundary && draft.length > 1 && (
+          <polyline points={path(draft)} fill="none" stroke="var(--forest)" strokeWidth="2" />
+        )}
+        {!onCloseBoundary && draft.length > 1 && (
           <polygon
             points={path(draft)}
             fill="var(--lime)"
@@ -136,10 +141,6 @@ export default function FieldMap({
             strokeDasharray={draft.length < 3 ? '4 4' : undefined}
           />
         )}
-        {draft.map((point, index) => {
-          const [x, y] = view.toScreen(point)
-          return <circle key={index} cx={x} cy={y} r="5" fill="var(--paper)" stroke="var(--forest)" strokeWidth="2" />
-        })}
         {/* Nhãn vẽ sau cùng để không bị ranh giới đang vẽ che mất. */}
         {shapes.map((shape) => {
           const screen = (shape.polygon.length ? shape.polygon : shape.pin ? [shape.pin] : []).map(view.toScreen)
@@ -159,6 +160,53 @@ export default function FieldMap({
             >
               {shape.label}
             </text>
+          )
+        })}
+        {draft.map((point, index) => {
+          const [x, y] = view.toScreen(point)
+          if (!onCloseBoundary) {
+            return <circle key={index} cx={x} cy={y} r="5" fill="var(--paper)" stroke="var(--forest)" strokeWidth="2" />
+          }
+          const first = index === 0
+          return (
+            <g
+              key={index}
+              transform={`translate(${x},${y})`}
+              role={first ? 'button' : undefined}
+              aria-label={first ? 'Điểm 1, khép ranh giới' : undefined}
+              tabIndex={first ? 0 : undefined}
+              className={first ? 'cursor-pointer' : undefined}
+              onClick={(event) => {
+                event.stopPropagation()
+                if (first) onCloseBoundary()
+              }}
+              onKeyDown={
+                first
+                  ? (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        onCloseBoundary()
+                      }
+                    }
+                  : undefined
+              }
+            >
+              <circle
+                r={first ? 14 : 11}
+                fill={first ? 'var(--forest)' : 'var(--paper)'}
+                stroke="var(--forest)"
+                strokeWidth="2"
+              />
+              <text
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={index >= 99 ? 10 : 13}
+                fontWeight="bold"
+                fill={first ? 'var(--paper)' : 'var(--forest)'}
+              >
+                {index + 1}
+              </text>
+            </g>
           )
         })}
       </svg>

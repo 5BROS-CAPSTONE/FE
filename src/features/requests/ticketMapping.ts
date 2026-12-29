@@ -457,6 +457,7 @@ function fieldTicketOf(record: TicketRecord, me: Me): FieldTicket {
           .join('\n')
       : '',
     resultVersion: results.length,
+    createOnClose: last?.details?.outcome === 'COMPLETED',
     done: executed ? doneText(executed, summary) : '',
   }
 }

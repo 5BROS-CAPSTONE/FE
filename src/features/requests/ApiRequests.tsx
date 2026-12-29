@@ -30,8 +30,10 @@ interface ApiRequestsProps {
 
 /** Phiếu, cánh đồng và thông báo lấy từ máy chủ. Mỗi lần đổi trang hoặc lưu xong thì tải lại. */
 export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProps) {
-  const { pathname } = useLocation()
-  const [loaded, setLoaded] = useState<{ snapshot: TicketSnapshot; pathname: string }>()
+  const { pathname, search } = useLocation()
+  const code = pathname.includes('/khu-vuc-canh-tac/') ? new URLSearchParams(search).get('phieu') : codeIn(pathname)
+  const locationKey = JSON.stringify([pathname, code])
+  const [loaded, setLoaded] = useState<{ snapshot: TicketSnapshot; locationKey: string }>()
   const [problem, setProblem] = useState('')
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -51,9 +53,9 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
   const load = useCallback(
     async (signal: AbortSignal) => {
       try {
-        const snapshot = await loadTickets(token, viewer, session.user.id, readFields, codeIn(pathname), signal)
+        const snapshot = await loadTickets(token, viewer, session.user.id, readFields, code, signal)
         if (signal.aborted) return
-        setLoaded({ snapshot, pathname })
+        setLoaded({ snapshot, locationKey })
         setProblem('')
       } catch (error) {
         if (signal.aborted) return
@@ -67,7 +69,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
       writing.current = false
       setPending(false)
     },
-    [token, viewer, session.user.id, readFields, pathname],
+    [token, viewer, session.user.id, readFields, code, locationKey],
   )
   useEffect(() => {
     const controller = new AbortController()
@@ -141,7 +143,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
   }
 
   // Các trang danh sách hiện bản cũ trong lúc tải.
-  const waiting = !loaded || (needsLatest(pathname) && loaded.pathname !== pathname)
+  const waiting = !loaded || (needsLatest(pathname) && loaded.locationKey !== locationKey)
   const retry = () => {
     setProblem('')
     setRound((value) => value + 1)

@@ -37,6 +37,7 @@ export default function FieldTicketDetailPage() {
   if (!ticket) return <TicketNotFound backTo={requestPaths.fieldTickets} />
   if (ticket.status === 'DRAFT') return <Navigate to={requestPaths.editFieldTicket(ticket.code)} replace />
 
+  const createOnClose = ticket.action === 'ADD_FIELD' && !ticket.fieldId && ticket.createOnClose
   const proposal = ticket.pendingProposal ?? ticket.proposal
   const field = ownFields(data, customerId).find((item) => item.id === ticket.fieldId)
   const originalArea = proposedArea(ticket.proposal)
@@ -52,7 +53,7 @@ export default function FieldTicketDetailPage() {
       ? [
           {
             id: 'proposal',
-            label: ticket.pendingProposal ? 'Manager đề xuất' : 'Đề xuất của bạn',
+            label: ticket.pendingProposal ? 'Manager đề xuất' : 'Ranh giới trên phiếu',
             polygon: proposal.polygon,
             tone: 'proposal' as const,
           },
@@ -105,7 +106,7 @@ export default function FieldTicketDetailPage() {
             ) : ticket.status === 'RESOLVED' ? (
               <div className="flex flex-wrap gap-3">
                 <Button icon="check_circle" onClick={() => setDialog('close')}>
-                  Đồng ý và đóng phiếu
+                  {createOnClose ? 'Đồng ý tạo cánh đồng và đóng phiếu' : 'Đồng ý và đóng phiếu'}
                 </Button>
                 <Button variant="outline" icon="undo" onClick={() => setDialog('reopen')}>
                   Yêu cầu xử lý lại
@@ -143,11 +144,18 @@ export default function FieldTicketDetailPage() {
           )}
           {ticket.result && (
             <Panel title="Kết quả xử lý">
+              {createOnClose && ticket.status === 'RESOLVED' && (
+                <p className="px-5 pt-5">
+                  Hãy kiểm tra tên, địa chỉ và diện tích bên dưới. Cánh đồng chỉ được tạo khi bạn đồng ý và đóng phiếu.
+                </p>
+              )}
               <p className="whitespace-pre-line p-5 text-body-md">{ticket.result}</p>
             </Panel>
           )}
           <Panel
-            title={stopping ? 'Cánh đồng đề nghị ngưng' : field ? 'Thay đổi bạn đề xuất' : 'Cánh đồng bạn đề xuất'}
+            title={
+              stopping ? 'Cánh đồng đề nghị ngưng' : field ? 'Thay đổi bạn đề xuất' : 'Thông tin cánh đồng trên phiếu'
+            }
           >
             <div className="space-y-5 p-5">
               {shapes.length > 0 && <FieldMap title="Vị trí cánh đồng trên phiếu" shapes={shapes} />}
@@ -279,8 +287,12 @@ export default function FieldTicketDetailPage() {
       {dialog === 'close' && (
         <ConfirmDialog
           title="Đồng ý kết quả và đóng phiếu?"
-          description="Phiếu đã đóng không mở lại được. Nếu kết quả chưa đúng, hãy chọn Yêu cầu xử lý lại."
-          confirm="Đồng ý và đóng phiếu"
+          description={
+            createOnClose
+              ? `Khi bạn đồng ý, hệ thống sẽ thêm cánh đồng “${proposal.name}” vào danh sách của bạn và đóng phiếu.`
+              : 'Phiếu đã đóng không mở lại được. Nếu kết quả chưa đúng, hãy chọn Yêu cầu xử lý lại.'
+          }
+          confirm={createOnClose ? 'Đồng ý tạo cánh đồng và đóng phiếu' : 'Đồng ý và đóng phiếu'}
           onClose={close}
           onConfirm={() => act(closeField(ticket.code), 'Đã đóng phiếu.')}
         />
