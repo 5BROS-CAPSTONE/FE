@@ -73,7 +73,12 @@ function MissionTicketDetail({ ticket }: { ticket: MissionTicket }) {
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
+          <TicketStatusCard
+            status={ticket.status}
+            accepted={ticket.accepted}
+            step={step}
+            rejectReason={ticket.cancelReason}
+          >
             {actions.supplement ? (
               <form
                 onSubmit={(event) => {

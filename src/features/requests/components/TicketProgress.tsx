@@ -40,17 +40,24 @@ interface TicketStatusCardProps {
   status: TicketStatus
   accepted: boolean
   step: NextStep
+  /** Lý do Manager từ chối, chỉ hiện khi phiếu bị từ chối. */
+  rejectReason?: string
   children?: ReactNode
 }
 
 /** Thẻ đầu trang chi tiết: phiếu đang ở đâu và giờ phải làm gì, kèm luôn nút hoặc ô nhập để làm. */
-export function TicketStatusCard({ status, accepted, step, children }: TicketStatusCardProps) {
+export function TicketStatusCard({ status, accepted, step, rejectReason, children }: TicketStatusCardProps) {
   return (
     <section className="next-step" data-action={step.needsYou} aria-label="Bước tiếp theo">
       <TicketSteps status={status} accepted={accepted} />
       <div className="next-step-body">
         <h2>{step.title}</h2>
         {step.detail && <p className="mt-1 whitespace-pre-line break-words text-body-md">{step.detail}</p>}
+        {status === 'REJECTED' && rejectReason && (
+          <p className="mt-2 whitespace-pre-line break-words text-body-md">
+            <strong>Lý do từ chối:</strong> {rejectReason}
+          </p>
+        )}
         {children && <div className="mt-4">{children}</div>}
       </div>
     </section>

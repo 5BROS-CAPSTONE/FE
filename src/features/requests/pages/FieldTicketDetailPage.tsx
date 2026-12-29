@@ -74,7 +74,12 @@ export default function FieldTicketDetailPage() {
       />
       <div className="ticket-layout">
         <div className="min-w-0 space-y-5">
-          <TicketStatusCard status={ticket.status} accepted={ticket.accepted} step={step}>
+          <TicketStatusCard
+            status={ticket.status}
+            accepted={ticket.accepted}
+            step={step}
+            rejectReason={ticket.decisionReason}
+          >
             {ticket.status === 'NEEDS_INFO' && ticket.needPhase === 'pre' ? (
               <Button
                 icon="send"
@@ -121,8 +126,8 @@ export default function FieldTicketDetailPage() {
               {ticket.reopenReason}
             </Notice>
           )}
-          {(ticket.status === 'REJECTED' || ticket.status === 'CANCELLED') && (
-            <Notice tone="error" className="" title={ticket.status === 'REJECTED' ? 'Lý do từ chối' : 'Lý do hủy'}>
+          {ticket.status === 'CANCELLED' && (
+            <Notice tone="error" className="" title="Lý do hủy">
               {ticket.decisionReason || 'Không có ghi chú.'}
             </Notice>
           )}
