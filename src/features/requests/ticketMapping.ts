@@ -547,7 +547,9 @@ function noticeOf(notice: TicketNotice, records: TicketRecord[], me: Me): AppNot
 export function ticketData(snapshot: TicketSnapshot, me: Me): TicketData {
   const { records } = snapshot
   const missionTypes = snapshot.missionTypes.map(missionTypeOption)
-  const fields = ticketFields(records, snapshot.fields.map(fieldRecordOf))
+  const savedFields = snapshot.fields.map(fieldRecordOf)
+  // Khách chỉ thấy cánh đồng từ /me/fields. Thông tin trên phiếu có thể là đề xuất đang chờ duyệt.
+  const fields = me.viewer === 'CUSTOMER' ? savedFields : ticketFields(records, savedFields)
   const customers = new Map(fields.map((field) => [field.customerId, unnamed]))
   for (const { summary } of records) customers.set(summary.customerId, summary.customerName ?? unnamed)
   const contacts = new Map(snapshot.owners?.map((person) => [person.id, person]))
