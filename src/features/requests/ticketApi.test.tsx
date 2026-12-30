@@ -120,6 +120,7 @@ const missionDetail: Partial<TicketDetail> = {
 }
 
 interface Server {
+  fields?: (typeof field)[]
   tickets?: TicketSummary[]
   detail?: Partial<TicketDetail>
   events?: TicketEvent[]
@@ -129,7 +130,14 @@ interface Server {
 }
 
 /** Máy chủ giả: đọc thì trả dữ liệu cho sẵn, đường dẫn lạ thì làm test đỏ. */
-function serve({ tickets = [], detail = missionDetail, events = [], notices = [], writes = {} }: Server) {
+function serve({
+  fields = [field],
+  tickets = [],
+  detail = missionDetail,
+  events = [],
+  notices = [],
+  writes = {},
+}: Server) {
   const calls: { method: string; path: string; query: string; body: unknown }[] = []
   const server = vi.fn(async (input: string, options: RequestInit = {}) => {
     const url = new URL(input)
@@ -144,7 +152,7 @@ function serve({ tickets = [], detail = missionDetail, events = [], notices = []
     })
     if (method !== 'GET') return writes[`${method} ${path}`]?.() ?? new Response(null, { status: 204 })
     if (path === '/tickets') return Response.json(page(tickets))
-    if (path === '/fields' || path === '/me/fields') return Response.json(page([field]))
+    if (path === '/fields' || path === '/me/fields') return Response.json(page(fields))
     if (path === '/mission-types/available')
       return Response.json([
         {
@@ -211,6 +219,60 @@ afterEach(() => {
 })
 
 describe('khách hàng', () => {
+  it('danh sách cánh đồng trống khi khách chỉ có phiếu thêm đang chờ xử lý', async () => {
+    serve({
+      fields: [],
+      tickets: [
+        summary({ kind: 'FIELD_REQUEST', fieldAction: 'ADD', fieldId: 'pending-id', fieldName: 'Ruộng chờ duyệt' }),
+      ],
+    })
+    open('CUSTOMER', '/customer/khu-vuc-canh-tac')
+    expect(await screen.findByText('Bạn chưa có cánh đồng nào')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'Bản đồ các cánh đồng của tôi' })).toBeNull()
+  })
+
+  it('chỉ lấy cánh đồng đã lưu của khách, kể cả khi có phiếu thêm, sửa và ngưng đang xử lý', async () => {
+    const server = serve({
+      tickets: [
+        summary({
+          id: 'new',
+          code: 'CD-010',
+          kind: 'FIELD_REQUEST',
+          fieldAction: 'ADD',
+          fieldId: 'pending-id',
+          fieldName: 'Ruộng chờ duyệt',
+          status: 'SUBMITTED',
+        }),
+        summary({
+          id: 'working',
+          code: 'CD-011',
+          kind: 'FIELD_REQUEST',
+          fieldAction: 'ADD',
+          fieldId: 'working-id',
+          fieldName: 'Ruộng đang xử lý',
+          status: 'IN_PROGRESS',
+        }),
+        summary({
+          id: 'edit',
+          code: 'CD-012',
+          kind: 'FIELD_REQUEST',
+          fieldAction: 'UPDATE',
+          fieldName: 'Tên đề xuất mới',
+          status: 'IN_PROGRESS',
+        }),
+        summary({ id: 'stop', code: 'CD-013', kind: 'FIELD_REQUEST', fieldAction: 'DEACTIVATE', status: 'SUBMITTED' }),
+      ],
+    })
+    open('CUSTOMER', '/customer/khu-vuc-canh-tac')
+    const list = within(await screen.findByRole('list', { name: 'Danh sách cánh đồng' }))
+    expect(server.reads()).toContain('/me/fields')
+    expect(list.queryAllByText(/Ruộng chờ duyệt|Ruộng đang xử lý|Tên đề xuất mới/)).toHaveLength(0)
+    expect(screen.getByText(/1 cánh đồng đang sử dụng/)).toBeTruthy()
+    expect(list.getByText('Ruộng lúa A')).toBeTruthy()
+    const map = screen.getByRole('img', { name: 'Bản đồ các cánh đồng của tôi' })
+    expect(map.textContent).not.toMatch(/Ruộng chờ duyệt|Ruộng đang xử lý|Tên đề xuất mới/)
+  })
+
   it('khách xem bản cuối và đồng ý tạo qua thao tác đóng phiếu', async () => {
     const server = serve({
       tickets: [
