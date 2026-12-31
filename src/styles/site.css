@@ -2520,39 +2520,178 @@
   color: var(--muted);
   font-size: 13px;
 }
-.field-list {
-  min-width: 0;
+/* Cánh đồng của tôi: mỗi ruộng một thẻ có ảnh vệ tinh, bấm vào ảnh mới mở bản đồ lớn */
+.field-cards {
+  display: grid;
+  gap: 20px;
+}
+@media (min-width: 640px) {
+  .field-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .field-cards[data-many='true'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.field-card {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--paper);
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out);
+  animation: field-card-in 0.45s var(--ease-out) backwards;
 }
-.field-list > li + li {
-  border-top: 1px solid var(--line);
+.field-card:nth-child(2) {
+  animation-delay: 0.08s;
 }
-.field-list > li[data-selected='true'] {
-  box-shadow: inset 4px 0 0 var(--forest);
+.field-card:nth-child(n + 3) {
+  animation-delay: 0.16s;
 }
-.field-list > li > button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 72px;
-  padding: 14px 20px;
-  text-align: left;
+.field-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-menu);
 }
-.field-list > li > button:hover {
-  background: var(--surface-subtle);
+@keyframes field-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }
-.field-list > li > button strong {
+.field-card-photo {
+  position: relative;
   display: block;
-  font-size: 16px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--map-ground);
+}
+.field-card-photo:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: -3px;
+}
+.field-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s var(--ease-out);
+}
+.field-photo--empty {
+  display: grid;
+  place-items: center;
+}
+.field-card-photo:hover .field-photo {
+  transform: scale(1.05);
+}
+.field-photo > :is(polygon, circle) {
+  fill: var(--lime);
+  fill-opacity: 0.3;
+  stroke: var(--lime);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.field-photo > circle {
+  fill: var(--warning);
+  fill-opacity: 1;
+  stroke: var(--paper);
+}
+.field-card[data-inactive='true'] .field-photo {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.field-card-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--forest);
+  font-size: 13px;
   font-weight: 600;
 }
-.field-list > li > button small {
+.field-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 18px 20px;
+}
+.field-card-body h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 600;
+}
+.field-card-body p {
+  margin-top: 4px;
   color: var(--muted);
   font-size: 14px;
+}
+.field-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+.field-card-actions > button:not(.ui-button) {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 8px;
+  color: var(--forest);
+  font-size: 14px;
+  font-weight: 600;
+}
+.field-card-actions > button:not(.ui-button):hover {
+  background: var(--surface-subtle);
+}
+.field-browser-map {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: clamp(280px, 52vh, 480px);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--map-ground);
+}
+.field-browser-live {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+.field-browser-layers {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1;
+}
+.field-browser-layers .ui-segmented {
+  grid-auto-flow: column;
+  border: 0;
+  box-shadow: var(--shadow-menu);
+}
+.field-browser-layers .ui-segmented > label {
+  padding-inline: 14px;
+  border: 0;
+}
+.field-browser-error {
+  position: absolute;
+  inset: auto 12px 64px;
+  z-index: 1;
+  border-radius: 8px;
+  background: var(--paper);
 }
 .compare-table {
   width: 100%;
@@ -2633,145 +2772,6 @@
 .ticket-steps > li[data-state='current'] > span:first-child {
   border: 7px solid var(--forest);
 }
-.next-step {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-}
-.next-step-body {
-  padding: 20px;
-}
-.next-step[data-action='true'] > .next-step-body {
-  background: #f3f9e4;
-}
-.next-step h2 {
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.ticket-timeline > li {
-  position: relative;
-  padding: 0 0 16px 22px;
-  font-size: 14px;
-}
-.ticket-timeline > li::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  left: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--line-strong);
-}
-.ticket-timeline > li:first-child::before {
-  background: var(--forest);
-}
-.ticket-timeline > li:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: 18px;
-  bottom: -4px;
-  left: 4px;
-  width: 2px;
-  background: var(--line);
-}
-.ticket-timeline > li:last-child {
-  padding-bottom: 0;
-}
-.ticket-timeline small {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-}
-.ticket-rows > * + * {
-  border-top: 1px solid var(--line);
-}
-.ticket-row,
-.ticket-row-head {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 150px 110px 170px 20px;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 20px;
-}
-.ticket-row {
-  min-height: 72px;
-}
-.ticket-rows--staff > * {
-  grid-template-columns: 40px minmax(0, 1fr) 160px 130px 180px 20px;
-}
-.ticket-rows--fleet > * {
-  grid-template-columns: 40px minmax(0, 1fr) 190px 130px 220px 40px;
-}
-/* Cả dòng bấm được, riêng nút thao tác nằm trên đường dẫn. */
-.ticket-row--linked {
-  position: relative;
-}
-.ticket-row--linked > * {
-  min-width: 0;
-}
-.ticket-row--linked .ticket-row-main > a {
-  display: block;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.ticket-row--linked .ticket-row-main > a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-.ticket-row--linked > :last-child {
-  z-index: 1;
-  justify-self: end;
-}
-.ticket-row--linked > .ticket-row-arrow {
-  z-index: auto;
-}
-.ticket-row--linked:has(a:focus-visible) {
-  outline: 2px solid var(--forest);
-  outline-offset: -2px;
-}
-.ticket-row--linked :is(.ticket-row-fact, .ticket-row-status) > small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.pick-list {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.pick-list > label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 10px 16px;
-  cursor: pointer;
-}
-.pick-list > label + label {
-  border-top: 1px solid var(--line);
-}
-.pick-list > label:hover,
-.pick-list > label:has(:checked) {
-  background: var(--surface-subtle);
-}
-.pick-list > label:has(:focus-visible) {
-  outline: 2px solid var(--forest);
-  outline-offset: -2px;
-}
-.pick-list > label:has(:disabled) {
-  background: none;
-  color: var(--muted);
-  cursor: not-allowed;
-}
-.pick-list strong {
-  display: block;
 /* Tiến độ phiếu: thanh năm mốc hoặc sơ đồ khối 3D, đổi bằng nút trong cùng khung. */
 .ticket-flow {
   container-type: inline-size;
@@ -3014,6 +3014,145 @@
   fill: var(--forest);
   font-weight: 600;
 }
+.next-step {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.next-step-body {
+  padding: 20px;
+}
+.next-step[data-action='true'] > .next-step-body {
+  background: #f3f9e4;
+}
+.next-step h2 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ticket-timeline > li {
+  position: relative;
+  padding: 0 0 16px 22px;
+  font-size: 14px;
+}
+.ticket-timeline > li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.ticket-timeline > li:first-child::before {
+  background: var(--forest);
+}
+.ticket-timeline > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: -4px;
+  left: 4px;
+  width: 2px;
+  background: var(--line);
+}
+.ticket-timeline > li:last-child {
+  padding-bottom: 0;
+}
+.ticket-timeline small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ticket-rows > * + * {
+  border-top: 1px solid var(--line);
+}
+.ticket-row,
+.ticket-row-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 150px 110px 170px 20px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+}
+.ticket-row {
+  min-height: 72px;
+}
+.ticket-rows--staff > * {
+  grid-template-columns: 40px minmax(0, 1fr) 160px 130px 180px 20px;
+}
+.ticket-rows--fleet > * {
+  grid-template-columns: 40px minmax(0, 1fr) 190px 130px 220px 40px;
+}
+/* Cả dòng bấm được, riêng nút thao tác nằm trên đường dẫn. */
+.ticket-row--linked {
+  position: relative;
+}
+.ticket-row--linked > * {
+  min-width: 0;
+}
+.ticket-row--linked .ticket-row-main > a {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ticket-row--linked .ticket-row-main > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.ticket-row--linked > :last-child {
+  z-index: 1;
+  justify-self: end;
+}
+.ticket-row--linked > .ticket-row-arrow {
+  z-index: auto;
+}
+.ticket-row--linked:has(a:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
+.ticket-row--linked :is(.ticket-row-fact, .ticket-row-status) > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pick-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pick-list > label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.pick-list > label + label {
+  border-top: 1px solid var(--line);
+}
+.pick-list > label:hover,
+.pick-list > label:has(:checked) {
+  background: var(--surface-subtle);
+}
+.pick-list > label:has(:focus-visible) {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
+.pick-list > label:has(:disabled) {
+  background: none;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.pick-list strong {
+  display: block;
   font-size: 15px;
   font-weight: 600;
 }

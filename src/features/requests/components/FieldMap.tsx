@@ -22,6 +22,8 @@ export interface FieldMapProps {
   /** Ranh giới đang vẽ; không làm bản đồ tự đổi tỉ lệ giữa chừng. */
   draft?: Point[]
   legend?: boolean
+  /** Chỉ để xem các cánh đồng có sẵn: bản đồ lấp đầy khung chứa, nút nằm đè lên bản đồ, không có ô tìm địa chỉ. */
+  browse?: boolean
   selectedId?: string | null
   /** Bấm vào một hình để chọn; danh sách bên cạnh lo phần bàn phím. */
   onSelect?: (id: string) => void
@@ -70,7 +72,40 @@ const layers = [
 export default function FieldMap(props: FieldMapProps) {
   const name = useId()
   const [target, setTarget] = useState<Point | null>(null)
-  const [layer, setLayer] = useState<(typeof layers)[number]['value']>('grid')
+  const [layer, setLayer] = useState<(typeof layers)[number]['value']>(props.browse ? 'satellite' : 'grid')
+  const map =
+    layer === 'grid' ? (
+      <Diagram {...props} />
+    ) : (
+      <Suspense fallback={<p className="p-4">Đang mở bản đồ…</p>}>
+        <LiveMap
+          {...props}
+          layer={layer}
+          center={defaultCenter}
+          target={target}
+          onClearTarget={() => setTarget(null)}
+        />
+      </Suspense>
+    )
+  const switcher = (
+    <Segmented
+      name={name}
+      label="Nền bản đồ"
+      options={[...layers]}
+      value={layer}
+      onChange={(value) => {
+        if (value === 'grid') setTarget(null)
+        setLayer(value)
+      }}
+    />
+  )
+  if (props.browse)
+    return (
+      <figure className="field-browser-map">
+        {map}
+        <div className="field-browser-layers">{switcher}</div>
+      </figure>
+    )
   return (
     <figure className="overflow-hidden rounded-lg border border-outline-variant bg-surface">
       <FieldSearch
@@ -79,31 +114,8 @@ export default function FieldMap(props: FieldMapProps) {
           if (point && layer === 'grid') setLayer('satellite')
         }}
       />
-      <div className="p-2 [&_.ui-segmented]:!grid-flow-col">
-        <Segmented
-          name={name}
-          label="Nền bản đồ"
-          options={[...layers]}
-          value={layer}
-          onChange={(value) => {
-            if (value === 'grid') setTarget(null)
-            setLayer(value)
-          }}
-        />
-      </div>
-      {layer === 'grid' ? (
-        <Diagram {...props} />
-      ) : (
-        <Suspense fallback={<p className="p-4">Đang mở bản đồ…</p>}>
-          <LiveMap
-            {...props}
-            layer={layer}
-            center={defaultCenter}
-            target={target}
-            onClearTarget={() => setTarget(null)}
-          />
-        </Suspense>
-      )}
+      <div className="p-2 [&_.ui-segmented]:!grid-flow-col">{switcher}</div>
+      {map}
       {props.legend && (
         <figcaption className="flex flex-wrap gap-4 border-t border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-sm text-on-surface-variant">
           <span className="inline-flex items-center gap-1.5">
@@ -120,7 +132,20 @@ export default function FieldMap(props: FieldMapProps) {
   )
 }
 
-function Diagram({ title, shapes, onCloseBoundary, onAddPoint, draft = [], selectedId, onSelect }: FieldMapProps) {
+function Diagram({
+  title,
+  shapes,
+  onCloseBoundary,
+  onAddPoint,
+  draft = [],
+  selectedId,
+  onSelect,
+  browse,
+}: FieldMapProps) {
+  // Khung xem cao hơn sơ đồ, nên nền kẻ ô phải tràn ra ngoài để không hở hai đầu.
+  const ground = browse
+    ? { x: -width, y: -height * 2, width: width * 3, height: height * 5 }
+    : { x: 0, y: 0, width, height }
   const gridId = useId().replaceAll(':', '')
   const [start] = useState(draft)
   const diagram = useRef<SVGSVGElement>(null)
@@ -172,7 +197,7 @@ function Diagram({ title, shapes, onCloseBoundary, onAddPoint, draft = [], selec
       viewBox={[frame.x, frame.y, width / frame.scale, height / frame.scale].join(' ')}
       role="img"
       aria-label={title}
-      className={`mx-auto block w-full max-w-3xl ${onAddPoint ? 'cursor-crosshair' : ''}`}
+      className={`block w-full ${browse ? 'overflow-visible' : 'mx-auto max-w-3xl'} ${onAddPoint ? 'cursor-crosshair' : ''}`}
       onClick={addPoint}
     >
       <defs>
@@ -180,8 +205,8 @@ function Diagram({ title, shapes, onCloseBoundary, onAddPoint, draft = [], selec
           <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--map-grid)" />
         </pattern>
       </defs>
-      <rect width={width} height={height} fill="var(--map-ground)" />
-      <rect width={width} height={height} fill={`url(#${gridId})`} />
+      <rect {...ground} fill="var(--map-ground)" />
+      <rect {...ground} fill={`url(#${gridId})`} />
       {shapes.map((shape) => {
         const style = styles[shape.tone ?? 'current']
         const anchor = shape.polygon.length ? shape.polygon : shape.pin ? [shape.pin] : []

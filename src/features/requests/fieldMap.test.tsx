@@ -15,24 +15,28 @@ beforeEach(() => {
   installLocalStorage()
 })
 
-it('hiện cả hai ranh giới khi chọn trên bản đồ và bỏ chọn trong danh sách', async () => {
+it('hiện cả hai ranh giới khi chọn trên bản đồ và đóng bản đồ thì về lại danh sách', async () => {
   const user = userEvent.setup()
   render(renderWorkspace(<Router />, { portal: 'customer', route: '/customer/khu-vuc-canh-tac', user: customer }))
-  const map = screen.getByRole('img', { name: 'Bản đồ các cánh đồng của tôi' })
   const list = within(screen.getByRole('list', { name: 'Danh sách cánh đồng' }))
-  const first = list.getByRole('button', { name: /^Cánh đồng số 3/ })
-  const second = list.getByRole('button', { name: /^Cánh đồng số 5/ })
-  const boundaries = () => Array.from(map.querySelectorAll('polygon'), (shape) => shape.getAttribute('points'))
-  const original = boundaries()
+  const open = async (name: string) => {
+    await user.click(list.getByRole('button', { name: `Xem bản đồ ${name}` }))
+    await user.click(screen.getByRole('radio', { name: 'Sơ đồ' }))
+    return screen.getByRole('img', { name: 'Bản đồ các cánh đồng của tôi' })
+  }
+  const map = await open('Cánh đồng số 3')
+  const boundaries = (of: HTMLElement) =>
+    Array.from(of.querySelectorAll('polygon'), (shape) => shape.getAttribute('points'))
+  const original = boundaries(map)
   expect(original).toHaveLength(2)
-  expect(first.getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByRole('dialog', { name: 'Cánh đồng số 3' })).toBeTruthy()
   await user.click(map.querySelectorAll('polygon')[1])
-  expect(first.getAttribute('aria-expanded')).toBe('false')
-  expect(second.getAttribute('aria-expanded')).toBe('true')
-  expect(boundaries()).toEqual(original)
-  await user.click(second)
-  expect(second.getAttribute('aria-expanded')).toBe('false')
-  expect(boundaries()).toEqual(original)
+  expect(screen.queryByRole('dialog', { name: 'Cánh đồng số 3' })).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Cánh đồng số 5' })).toBeTruthy()
+  expect(boundaries(map)).toEqual(original)
+  await user.click(screen.getAllByRole('button', { name: 'Đóng' })[0])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(boundaries(await open('Cánh đồng số 5'))).toEqual(original)
 })
 
 it('gỡ giao điểm giữa cạnh đầu và cạnh thứ ba, giữ nguyên hình lõm hợp lệ', () => {
