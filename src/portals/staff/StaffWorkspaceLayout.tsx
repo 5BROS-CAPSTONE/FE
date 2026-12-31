@@ -10,7 +10,9 @@ import { useRequests } from '@/features/requests/requestsContext'
 import { staffNotifications } from '@/features/requests/ticketRules'
 import type { AppNotification } from '@/features/requests/types'
 import { staffWeatherPath, weatherNote } from '@/features/weather/paths'
+import { useNow } from '@/features/operator/useNow'
 import { useFleet } from '@/store/fleetContext'
+import { staffCounts } from './staffCounts'
 
 const remoteNote =
   'Phiếu, cánh đồng, đội drone và pin lấy từ máy chủ. Lịch bay chưa nối; chính sách an toàn, rà soát DSS vẫn là dữ liệu mẫu.'
@@ -20,13 +22,14 @@ export default function StaffWorkspaceLayout() {
   const { data, userName, toast, remote } = useRequests()
   const fleet = useFleet()
   const { pathname } = useLocation()
+  const now = useNow()
   const roles = session?.user.roles ?? []
   const manager = roles.includes('MANAGER')
   const expert = roles.includes('EXPERT')
   const technician = roles.includes('TECHNICIAN')
   const notifications = [
     ...staffNotifications(data, userName),
-    ...(technician ? technicianNotifications(fleet.data, new Date(), can) : []),
+    ...(technician ? technicianNotifications(fleet.data, now, can) : []),
   ]
   const pathOf = (item: AppNotification) => {
     if (item.to) return item.to
@@ -40,6 +43,7 @@ export default function StaffWorkspaceLayout() {
     <AppLayout
       portal="staff"
       toast={toast ?? fleet.toast}
+      counts={staffCounts({ roles, data, me: userName, fleet: fleet.data, now, can })}
       headerActions={
         (manager || expert || technician || roles.includes('OPERATOR')) && (
           <NotificationBell notifications={notifications} pathOf={pathOf} />

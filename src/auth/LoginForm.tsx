@@ -6,7 +6,7 @@ import { authMode, errorMessage } from '@/auth/api'
 import { demoAccounts, demoPassword } from '@/auth/demoAccounts'
 import MaintenanceNotice from '@/settings/MaintenanceNotice'
 import SupportContact from '@/settings/SupportContact'
-import { canUsePortal, returnPathAfterLogin, roleLabels, type Portal } from '@/auth/model'
+import { canUsePortal, landingAfterLogin, roleLabels, type Portal } from '@/auth/model'
 
 export default function LoginForm({ portal }: { portal: Portal }) {
   const { notice, login } = useAuth()
@@ -29,7 +29,7 @@ export default function LoginForm({ portal }: { portal: Portal }) {
     try {
       const next = await login(email, password, portal)
       const from = (location.state as { from?: unknown } | null)?.from
-      navigate(returnPathAfterLogin(from, next.portal), { replace: true })
+      navigate(landingAfterLogin(from, next.portal), { replace: true })
     } catch (failure) {
       setError(errorMessage(failure))
     } finally {

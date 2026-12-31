@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
-import PageHeading from '@/components/ui/PageHeading'
+import PageHeading, { type PageHeadingProps } from '@/components/ui/PageHeading'
 
 export function PageIntro({
   title,
   description,
   actions,
+  scene,
 }: {
   title: string
   description?: string
   actions?: ReactNode
+  scene?: PageHeadingProps['scene']
 }) {
-  return <PageHeading title={title} subtitle={description} actions={actions} />
+  return <PageHeading title={title} subtitle={description} actions={actions} scene={scene} />
 }
 
 export const inputClass =

@@ -12,6 +12,8 @@ export interface TechnicianItem {
   /** Lúc drone ngừng bay được; bỏ trống khi không có thời điểm chính xác. */
   at?: string
   step: NextStep
+  /** Mục trên thanh bên chứa việc này. */
+  menu: string
 }
 
 /**
@@ -43,6 +45,7 @@ export function technicianItems(
         code: drone.serial,
         title: drone.name,
         at: drone.history.find((item) => item.to === 'unavailable')?.at,
+        menu: ticket ? fleetPaths.maintenanceList : fleetPaths.drones,
         icon: ticket ? 'build' : missing ? 'battery_alert' : 'flight',
         step: ticket
           ? act(
@@ -62,6 +65,7 @@ export function technicianItems(
       code: 'Pin',
       title: battery.code,
       icon: 'monitor_heart',
+      menu: fleetPaths.batteries,
       step: act(
         `SoH đo từ ${formatDay(currentSoh(battery).date)}, cần đo lại`,
         '',

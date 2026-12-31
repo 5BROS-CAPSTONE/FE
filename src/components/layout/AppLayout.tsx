@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
+import type { NavCounts } from '@/app/navigation'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import Icon from '@/components/ui/Icon'
@@ -9,6 +10,7 @@ import type { Portal } from '@/auth/model'
 import { useAuth } from '@/auth/authContext'
 import PageTransition from '@/motion/PageTransition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useStoredFlag } from '@/hooks/useStoredFlag'
 import MaintenanceNotice from '@/settings/MaintenanceNotice'
 
 const documentTitles: Record<Portal, string> = {
@@ -17,6 +19,8 @@ const documentTitles: Record<Portal, string> = {
   customer: 'Không gian khách hàng',
 }
 
+const noCounts: NavCounts = {}
+
 interface AppLayoutProps {
   portal: Portal
   /** Thông báo của kho dữ liệu riêng của cổng; bỏ trống thì dùng của đội bay. */
@@ -24,6 +28,8 @@ interface AppLayoutProps {
   note?: string
   headerActions?: ReactNode
   bottomNav?: ReactNode
+  /** Số việc cần làm hiện cạnh từng mục trên thanh bên. */
+  counts?: NavCounts
 }
 
 /** Khung dùng chung cho mọi cổng: thanh bên, thanh trên và vùng nội dung. */
@@ -33,9 +39,13 @@ export default function AppLayout({
   note = 'Dữ liệu nghiệp vụ trong không gian này là dữ liệu trải nghiệm.',
   headerActions,
   bottomNav,
+  counts = noCounts,
 }: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const desktop = useMediaQuery('(min-width: 1024px)')
+  const [collapsed, setCollapsed] = useStoredFlag('smartdronehub-sidebar-collapsed')
+  /** Máy tính: thanh bên thu lại chỉ còn biểu tượng. Điện thoại vẫn dùng ngăn kéo như cũ. */
+  const rail = desktop && collapsed
   const drawerRef = useRef<HTMLElement>(null)
   const openerRef = useRef<HTMLButtonElement | null>(null)
   const fleet = useFleet()
@@ -92,10 +102,11 @@ export default function AppLayout({
         ref={drawerRef}
         inert={!desktop && !menuOpen}
         aria-hidden={!desktop && !menuOpen}
+        data-rail={rail || undefined}
         role={desktop ? 'complementary' : 'dialog'}
         aria-label="Điều hướng không gian làm việc"
         aria-modal={!desktop && menuOpen ? true : undefined}
-        className={`workspace-sidebar fixed left-0 top-0 z-50 flex h-full w-64 flex-col bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-transform lg:translate-x-0 ${
+        className={`workspace-sidebar fixed left-0 top-0 z-50 flex h-full w-64 flex-col bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-[transform,width] duration-200 lg:translate-x-0 ${rail ? 'lg:w-20' : ''} ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -105,14 +116,25 @@ export default function AppLayout({
             <Icon name="close" />
           </button>
         </div>
-        <Sidebar portal={portal} onNavigate={() => setMenuOpen(false)} />
+        <Sidebar
+          portal={portal}
+          rail={rail}
+          counts={counts}
+          onExpand={() => setCollapsed(false)}
+          onNavigate={() => setMenuOpen(false)}
+        />
       </aside>
 
-      <div className="lg:pl-64" inert={!desktop && menuOpen}>
+      <div
+        className={`min-w-0 transition-[padding] duration-200 ${rail ? 'lg:pl-20' : 'lg:pl-64'}`}
+        inert={!desktop && menuOpen}
+      >
         <Header
           portal={portal}
           actions={headerActions}
           menuOpen={menuOpen}
+          rail={rail}
+          onToggleRail={() => setCollapsed(!rail)}
           onOpenMenu={(button) => {
             openerRef.current = button
             setMenuOpen(true)
