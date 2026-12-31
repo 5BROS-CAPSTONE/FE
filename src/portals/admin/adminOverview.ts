@@ -120,7 +120,7 @@ export interface LiveState<T> {
 }
 
 /**
- * Lấy dữ liệu rồi tự lấy lại sau mỗi intervalMs. BE chưa có kênh đẩy (WebSocket/SSE), nên "thời gian thực"
+ * Lấy dữ liệu rồi tự lấy lại sau mỗi intervalMs. Kênh báo tin của BE mới có cho phiếu, nên "thời gian thực"
  * ở đây là hỏi lại định kỳ. Tab bị ẩn thì ngừng hỏi để đỡ tải máy chủ, mở lại tab thì lấy ngay.
  */
 export function useLiveData<T>(load: () => Promise<T>, intervalMs: number): LiveState<T> {

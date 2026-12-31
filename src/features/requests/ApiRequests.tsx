@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ApiError, apiRequest, errorMessage } from '@/auth/api'
+import { listenForChanges } from '@/auth/liveUpdates'
 import type { AuthSession } from '@/auth/model'
 import { useSampleStore } from '@/store/useSampleStore'
 import { RequestsContext, type RequestsStore } from './requestsContext'
@@ -17,6 +18,17 @@ const codeIn = (pathname: string) => {
 /** Trang của một phiếu và form cánh đồng phải mở từ bản mới nhất, để không ghi đè việc người khác vừa làm. */
 const needsLatest = (pathname: string) => codeIn(pathname) !== null || /\/khu-vuc-canh-tac\/[^/]+/.test(pathname)
 
+/**
+ * Trang đang nhập nội dung. Bản mới không được thay vào giữa chừng: form sẽ gửi kèm số phiên bản mới và đè lên
+ * thay đổi của người khác mà không ai biết.
+ */
+const isForm = (pathname: string) =>
+  /\/(?:moi|sua|thay-doi)\/?$/.test(pathname) || /\/khu-vuc-canh-tac\/[^/]+/.test(pathname)
+const dialogOpen = () => document.querySelector('[aria-modal="true"]') !== null
+/** Nhiều tin đến sát nhau thì tải lại một lần. */
+const settleMs = 400
+const busyRetryMs = 1_000
+
 const noTickets = { customers: [], fields: [], fieldTickets: [], missionTickets: [], notifications: [] }
 const complete = (saved: RequestsData) => Array.isArray(saved.overrides) && Array.isArray(saved.policy?.rules)
 
@@ -28,7 +40,7 @@ interface ApiRequestsProps {
   children: ReactNode
 }
 
-/** Phiếu, cánh đồng và thông báo lấy từ máy chủ. Mỗi lần đổi trang hoặc lưu xong thì tải lại. */
+/** Phiếu, cánh đồng và thông báo lấy từ máy chủ. Đổi trang, lưu xong hoặc máy chủ báo có thay đổi thì tải lại. */
 export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProps) {
   const { pathname, search } = useLocation()
   const code = pathname.includes('/khu-vuc-canh-tac/') ? new URLSearchParams(search).get('phieu') : codeIn(pathname)
@@ -41,6 +53,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
   const writing = useRef(false)
   /** Vừa ghi xong hay vừa ghi lỗi, để lần tải lại kế tiếp báo đúng chuyện. */
   const outcome = useRef<'saved' | 'failed' | null>(null)
+  const onChange = useRef<() => void>(() => undefined)
   const sample = useSampleStore(
     `smartdronehub-policy-v1:${session.user.id}`,
     () => ({ ...seed(), ...noTickets }),
@@ -78,6 +91,43 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
     })
     return () => controller.abort()
   }, [load, round])
+  // Tải ngầm khi có tin: không hiện màn chờ, lỗi thì giữ bản đang xem.
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer = 0
+    let latest = 0
+    const later = (ms: number) => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => void refresh(), ms)
+    }
+    const busy = () => writing.current || dialogOpen()
+    const refresh = async () => {
+      if (busy()) return later(busyRetryMs)
+      const turn = ++latest
+      try {
+        const snapshot = await loadTickets(token, viewer, session.user.id, readFields, code, controller.signal)
+        // Lần tải sau đã bắt đầu thì bỏ bản này, kẻo bản cũ về muộn đè lên bản mới.
+        if (controller.signal.aborted || turn !== latest) return
+        if (busy()) return later(busyRetryMs)
+        setLoaded((current) =>
+          current && isForm(pathname)
+            ? { ...current, snapshot: { ...current.snapshot, notices: snapshot.notices } }
+            : { snapshot, locationKey },
+        )
+        setProblem('')
+      } catch {
+        // Lần báo tin hoặc lần đổi trang sau sẽ tải lại.
+      }
+    }
+    onChange.current = () => later(settleMs)
+    return () => {
+      onChange.current = () => undefined
+      controller.abort()
+      window.clearTimeout(timer)
+    }
+  }, [token, viewer, session.user.id, readFields, code, locationKey, pathname])
+  // Một đường nối cho cả phiên, đổi trang không phải nối lại.
+  useEffect(() => listenForChanges(token, () => onChange.current()), [token])
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(null), 3500)
