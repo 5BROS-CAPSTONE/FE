@@ -171,8 +171,10 @@ it('khách sửa dữ liệu trước khi gửi bổ sung, dùng phiên bản sa
   await userEvent.type(name, 'Ruộng B')
   await userEvent.type(note, 'Đã sửa tên')
   await userEvent.click(screen.getByRole('button', { name: /Gửi bổ sung/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Đồng ý và gửi' }))
   await waitFor(() =>
     expect(writes).toMatchObject([
+      { path: '/me/consents', body: { agreed: true, items: ['FIELD_ADDRESS'] } },
       { path: '/tickets/ticket-id/draft', body: { version: 7, field: { name: 'Ruộng B' } } },
       {
         path: '/tickets/ticket-id/actions',

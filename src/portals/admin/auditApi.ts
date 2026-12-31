@@ -75,6 +75,8 @@ export const accountActionCodes = [
   'ASSIGN_ROLES',
   'RESET_PASSWORD',
   'ISSUE_ACTIVATION_LINK',
+  'CONSENT_GIVEN',
+  'CONSENT_DECLINED',
 ]
 
 export interface AuditPage {
@@ -149,6 +151,9 @@ export const auditActionLabels: Record<string, string> = {
   COMMENT: 'Bình luận',
   UPLOAD_DOCUMENT: 'Tải tài liệu lên',
   REMOVE_DOCUMENT: 'Gỡ tài liệu',
+  DOWNLOAD_DOCUMENT: 'Mở tài liệu',
+  CONSENT_GIVEN: 'Đồng ý cung cấp thông tin',
+  CONSENT_DECLINED: 'Không đồng ý cung cấp thông tin',
   DRONE_STATUS_CHANGE: 'Đổi trạng thái drone',
   MAINTENANCE_START: 'Bắt đầu bảo trì',
   MAINTENANCE_CLOSE: 'Kết thúc bảo trì',
@@ -207,6 +212,8 @@ export const auditFieldLabels: Record<string, string> = {
   savedMission: 'Có lưu yêu cầu nhiệm vụ',
   commentId: 'Mã bình luận',
   attachmentId: 'Mã tài liệu',
+  consentItems: 'Thông tin được hỏi',
+  fileCount: 'Số file',
   sizeBytes: 'Dung lượng (byte)',
   organizationName: 'Tên đơn vị',
   contactPhone: 'Số điện thoại liên hệ',
@@ -299,6 +306,12 @@ export const auditValueLabels: Record<string, string> = {
   INITIAL: 'Khởi tạo',
   MANUAL: 'Nhập tay',
   IMPORT: 'Nhập từ file',
+  FILE: 'File',
+  FIELD_ADDRESS: 'Địa chỉ cánh đồng',
+  FIELD_LOCATION: 'Vị trí và ranh giới cánh đồng',
+  FULL_NAME: 'Họ và tên',
+  DISPLAY_NAME: 'Tên khách hàng',
+  PHONE: 'Số điện thoại',
 }
 
 export const actionLabel = (code: string) => auditActionLabels[code] ?? code

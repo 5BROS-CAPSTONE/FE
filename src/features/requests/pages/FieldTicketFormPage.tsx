@@ -60,6 +60,7 @@ export default function FieldTicketFormPage() {
       ticket={ticket}
       initial={initial}
       fields={fields}
+      needsConsent
       title={supplement ? 'Bổ sung phiếu cánh đồng' : ticket ? 'Sửa bản nháp' : 'Tạo phiếu cánh đồng'}
       subtitle={supplement ? ticket.needs : 'Mỗi phiếu chỉ một hành động trên một cánh đồng.'}
       sendNote="Đội vận hành sẽ xác minh trước khi cập nhật cánh đồng của bạn."

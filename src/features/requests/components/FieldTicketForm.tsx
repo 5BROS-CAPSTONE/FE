@@ -6,6 +6,7 @@ import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
+import { useConsent } from '@/hooks/useConsent'
 import AreaEditor from './AreaEditor'
 import DocumentPicker from './DocumentPicker'
 import FieldMap from './FieldMap'
@@ -21,6 +22,7 @@ import {
 import { mergeFiles } from '../documentRules'
 import { fieldActionLabels } from '../labels'
 import { useRequests } from '../requestsContext'
+import { fieldConsent } from '../ticketConsent'
 import type { FieldAction, FieldProposal, FieldRecord, FieldTicket, FieldTicketInput } from '../types'
 import { useSending } from '../useSending'
 
@@ -53,6 +55,8 @@ interface FieldTicketFormProps {
   sendNote: string
   /** Phần chọn khách, chỉ có khi nhân viên lập phiếu thay. */
   changeRequest?: boolean
+  /** Khách tự lập phiếu thì phải đồng ý trước khi thông tin được gửi đi. */
+  needsConsent?: boolean
   owner?: ReactNode
 }
 
@@ -67,6 +71,7 @@ export default function FieldTicketForm({
   subtitle,
   sendNote,
   changeRequest = false,
+  needsConsent = false,
   owner,
 }: FieldTicketFormProps) {
   const { remote } = useRequests()
@@ -75,6 +80,7 @@ export default function FieldTicketForm({
   const [errors, setErrors] = useState<FieldTicketErrors>({})
   const [problem, setProblem] = useState('')
   const { sending, send } = useSending()
+  const { ask, popup } = useConsent()
   const { action, proposal } = input
   const field = fields.find((item) => item.id === input.fieldId)
   // Máy chủ giữ nguyên hành động và cánh đồng của phiếu từ lần lưu đầu tiên.
@@ -134,9 +140,11 @@ export default function FieldTicketForm({
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
-    send(
-      () => onSave(input, submit, files),
-      (failure) => setProblem(failure ?? ''),
+    ask(needsConsent ? fieldConsent(input, submit) : null, () =>
+      send(
+        () => onSave(input, submit, files),
+        (failure) => setProblem(failure ?? ''),
+      ),
     )
   }
 
@@ -365,6 +373,7 @@ export default function FieldTicketForm({
           </Panel>
         </aside>
       </form>
+      {popup}
     </>
   )
 }
