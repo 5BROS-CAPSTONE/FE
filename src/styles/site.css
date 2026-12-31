@@ -1644,24 +1644,6 @@
   padding-top: 104px;
   padding-bottom: 48px;
 }
-.workspace-demo-note {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: #6a7a5b;
-  font-size: 11px;
-  margin-bottom: 24px;
-  line-height: 1.75;
-}
-.workspace-demo-note > span {
-  font-size: 10px;
-  padding: 4px 8px;
-  border: 1px solid #d5dfc9;
-  border-radius: 5px;
-  color: #60784b;
-  background: #f4f7ed;
-}
 .workspace h1 {
   font-size: 28px;
   font-weight: 600;
@@ -2384,6 +2366,24 @@
   .ticket-layout {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
+  /* Đứng yên dưới thanh trên khi cuộn trang; lịch sử dài thì cuộn riêng để thẻ luôn vừa màn hình. */
+  .operation-panel.ticket-side {
+    position: sticky;
+    top: calc(var(--topbar-height) + 20px);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--topbar-height) - 72px);
+    overflow-y: auto;
+  }
+  .ticket-side > * {
+    flex-shrink: 0;
+  }
+  .ticket-side > .ticket-side-history {
+    flex: 0 1 auto;
+    min-height: 180px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
 }
 .home-metrics {
   display: grid;
@@ -2502,39 +2502,129 @@
   color: var(--muted);
   font-size: 13px;
 }
-.field-list {
-  min-width: 0;
+/* Cánh đồng của tôi: mỗi ruộng một thẻ có bản đồ riêng */
+/* Thẻ mở danh sách phiếu thì các thẻ bên cạnh không dài theo. */
+.field-cards {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+}
+@media (min-width: 640px) {
+  .field-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .field-cards[data-many='true'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.field-card {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--paper);
+  animation: field-card-in 0.45s var(--ease-out) backwards;
 }
-.field-list > li + li {
-  border-top: 1px solid var(--line);
+.field-card:nth-child(2) {
+  animation-delay: 0.08s;
 }
-.field-list > li[data-selected='true'] {
-  box-shadow: inset 4px 0 0 var(--forest);
+.field-card:nth-child(n + 3) {
+  animation-delay: 0.16s;
 }
-.field-list > li > button {
+@keyframes field-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.field-card-map {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 320px;
+  overflow: hidden;
+  background: var(--map-ground);
+}
+.field-card[data-inactive='true'] .leaflet-tile-pane {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.field-layers {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 14px;
+}
+.field-layers .ui-segmented {
+  grid-auto-flow: column;
+}
+.field-layers .ui-segmented > label {
+  padding-inline: 18px;
+}
+.field-layers .ui-segmented > label + label {
+  border-top: 0;
+  border-left: 1px solid var(--line-strong);
+}
+.field-card-tickets {
+  margin-top: 12px;
+}
+.field-card-tickets > summary {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 72px;
-  padding: 14px 20px;
-  text-align: left;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
 }
-.field-list > li > button:hover {
-  background: var(--surface-subtle);
+.field-card-tickets > summary::-webkit-details-marker {
+  display: none;
 }
-.field-list > li > button strong {
-  display: block;
-  font-size: 16px;
+.field-card-tickets > summary > :last-child {
+  margin-left: auto;
+  transition: transform 0.2s var(--ease-out);
+}
+.field-card-tickets[open] > summary > :last-child {
+  transform: rotate(180deg);
+}
+.field-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 18px 20px;
+}
+.field-card-body h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
   font-weight: 600;
 }
-.field-list > li > button small {
+.field-card-body p {
+  margin-top: 4px;
   color: var(--muted);
   font-size: 14px;
+}
+.field-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+.field-card-actions > button:not(.ui-button) {
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 8px;
+  color: var(--forest);
+  font-size: 14px;
+  font-weight: 600;
+}
+.field-card-actions > button:not(.ui-button):hover {
+  background: var(--surface-subtle);
 }
 .compare-table {
   width: 100%;
@@ -2614,6 +2704,248 @@
 }
 .ticket-steps > li[data-state='current'] > span:first-child {
   border: 7px solid var(--forest);
+}
+/* Tiến độ phiếu: thanh năm mốc hoặc sơ đồ khối 3D, đổi bằng nút trong cùng khung. */
+.ticket-flow {
+  container-type: inline-size;
+  position: relative;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.ticket-flow > .ticket-steps {
+  margin: 0;
+  border: 0;
+  background: none;
+}
+.ticket-flow-switch {
+  padding: 0 12px 12px;
+}
+.ticket-flow-switch .ui-segmented {
+  grid-auto-flow: column;
+  width: 196px;
+  margin-inline: auto;
+}
+.ticket-flow-art {
+  display: block;
+  width: 100%;
+  font-family: var(--font-ui);
+}
+.ticket-flow-art--wide {
+  display: none;
+}
+.ticket-flow-art--tall {
+  max-width: 400px;
+  margin-inline: auto;
+}
+@container (min-width: 820px) {
+  .ticket-flow > .ticket-steps {
+    margin-right: 208px;
+  }
+  .ticket-flow-switch {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    padding: 0 16px 0 0;
+    transform: translateY(-50%);
+  }
+  [data-view='diagram'] > .ticket-flow-switch {
+    top: 12px;
+    transform: none;
+  }
+  .ticket-flow-art--wide {
+    display: block;
+    max-width: 1120px;
+    margin-inline: auto;
+    padding: 20px 0 12px;
+  }
+  .ticket-flow-art--tall {
+    display: none;
+  }
+}
+.flow-grid {
+  fill: none;
+  stroke: var(--map-grid);
+  stroke-width: 0.75;
+}
+.flow-block {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  animation: flow-rise 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.flow-body {
+  transition: transform 0.25s var(--ease-out);
+}
+.flow-stage:hover .flow-body {
+  transform: translateY(-5px);
+}
+.flow-shadow {
+  fill: var(--forest-dark);
+  opacity: 0.16;
+  filter: blur(7px);
+  transform: translateY(9px);
+  animation: flow-appear 0.5s ease both;
+}
+.flow-ring {
+  fill: none;
+  stroke: var(--forest);
+  stroke-width: 1.5;
+  opacity: 0;
+  animation: flow-ring 2.6s 0.9s ease-out infinite;
+}
+.flow-light {
+  stroke: none;
+}
+.flow-top {
+  fill: var(--paper);
+}
+.flow-side-left {
+  fill: var(--surface-subtle);
+}
+.flow-side-right {
+  fill: var(--line);
+}
+.flow-icon {
+  fill: var(--subtle);
+  stroke: none;
+}
+[data-state='done'] .flow-body {
+  stroke: var(--forest-dark);
+}
+[data-state='done'] .flow-body > .flow-top {
+  fill: var(--success);
+}
+[data-state='done'] .flow-body > .flow-side-left {
+  fill: var(--forest);
+}
+[data-state='done'] .flow-body > .flow-side-right {
+  fill: var(--forest-dark);
+}
+[data-state='done'] .flow-icon {
+  fill: var(--paper);
+}
+[data-state='done'] .flow-plate > .flow-top {
+  fill: var(--lime);
+}
+[data-state='current'] .flow-block {
+  stroke: var(--forest);
+  stroke-width: 1.25;
+}
+[data-state='current'] .flow-body {
+  animation: flow-float 2.6s 0.9s ease-in-out infinite;
+}
+[data-state='current'] .flow-body > .flow-top {
+  fill: var(--lime);
+}
+[data-state='current'] .flow-side-left {
+  fill: #c3dc8f;
+}
+[data-state='current'] .flow-side-right {
+  fill: #a5c36c;
+}
+[data-state='current'] .flow-icon {
+  fill: var(--forest);
+}
+@keyframes flow-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@keyframes flow-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes flow-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@keyframes flow-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes flow-pulse {
+  from {
+    stroke-dashoffset: 18;
+  }
+  45%,
+  to {
+    stroke-dashoffset: -105;
+  }
+}
+@keyframes flow-march {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+.flow-tag {
+  fill: #f3f9e4;
+  stroke: var(--forest);
+  stroke-width: 1.25;
+}
+.flow-title {
+  fill: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.flow-note {
+  fill: var(--muted);
+  font-size: 13.5px;
+}
+.flow-link {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+  animation: flow-appear 0.4s ease both;
+}
+.flow-link > .flow-pulse {
+  stroke: #b9d97a;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 14 200;
+  stroke-dashoffset: -105;
+  animation: flow-pulse 2.6s linear infinite;
+}
+.flow-link > path {
+  fill: var(--line-strong);
+  stroke: none;
+}
+.flow-link[data-passed='true'] {
+  stroke: var(--forest);
+}
+.flow-link[data-passed='true'] > path {
+  fill: var(--forest);
+}
+.flow-loop-line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  stroke-linejoin: round;
+}
+.flow-loop-head {
+  fill: var(--line-strong);
+}
+.flow-loop[data-active='true'] > .flow-loop-line {
+  stroke: var(--forest);
+  stroke-width: 2;
+  animation: flow-march 1s linear infinite;
+}
+.flow-loop[data-active='true'] > .flow-loop-head {
+  fill: var(--forest);
+}
+.flow-loop[data-active='true'] > .flow-note {
+  fill: var(--forest);
+  font-weight: 600;
 }
 .next-step {
   overflow: hidden;
@@ -3461,13 +3793,6 @@
   }
   .workspace h1 {
     font-size: 26px;
-  }
-  .workspace-demo-note {
-    font-size: 10px;
-    margin-bottom: 20px;
-  }
-  .workspace-demo-note > span {
-    font-size: 10px;
   }
   :is(.workspace, .ui-dialog) .operation-panel > div:first-child {
     min-height: 60px;

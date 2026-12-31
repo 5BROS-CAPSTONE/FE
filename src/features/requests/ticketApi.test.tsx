@@ -269,8 +269,8 @@ describe('khách hàng', () => {
     expect(list.queryAllByText(/Ruộng chờ duyệt|Ruộng đang xử lý|Tên đề xuất mới/)).toHaveLength(0)
     expect(screen.getByText(/1 cánh đồng đang sử dụng/)).toBeTruthy()
     expect(list.getByText('Ruộng lúa A')).toBeTruthy()
-    const map = screen.getByRole('img', { name: 'Bản đồ các cánh đồng của tôi' })
-    expect(map.textContent).not.toMatch(/Ruộng chờ duyệt|Ruộng đang xử lý|Tên đề xuất mới/)
+    expect(await list.findByRole('region', { name: 'Bản đồ Ruộng lúa A' })).toBeTruthy()
+    expect(list.getAllByRole('region')).toHaveLength(1)
   })
 
   it('khách xem bản cuối và đồng ý tạo qua thao tác đóng phiếu', async () => {

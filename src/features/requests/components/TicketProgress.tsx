@@ -1,38 +1,48 @@
 import type { ReactNode } from 'react'
 import Icon from '@/components/ui/Icon'
+import Segmented from '@/components/ui/Segmented'
+import { useStoredFlag } from '@/hooks/useStoredFlag'
 import { formatMoment } from '../dates'
 import { ticketStatusLabels } from '../labels'
 import type { NextStep } from '../nextStep'
+import { stageOf, ticketStages } from '../ticketStages'
 import type { HistoryEntry, TicketStatus } from '../types'
-
-const stages = ['Gửi phiếu', 'Xem xét', 'Xử lý', 'Có kết quả', 'Hoàn tất']
-
-/** Mốc đang diễn ra; bằng số mốc nghĩa là đã xong hết. */
-function stageOf(status: TicketStatus, accepted: boolean) {
-  if (status === 'DRAFT') return 0
-  if (status === 'CLOSED') return stages.length
-  if (status === 'RESOLVED') return 3
-  if (status === 'IN_PROGRESS' || status === 'RE_OPEN' || accepted) return 2
-  return 1
-}
+import TicketFlowDiagram from './TicketFlowDiagram'
 
 /** Phiếu đang ở đâu trên cả chặng. Phiếu bị từ chối hoặc hủy thì không còn chặng để theo. */
 export function TicketSteps({ status, accepted }: { status: TicketStatus; accepted: boolean }) {
+  const [diagram, setDiagram] = useStoredFlag('sdh-ticket-diagram')
   if (status === 'REJECTED' || status === 'CANCELLED') return null
   const current = stageOf(status, accepted)
+  const loop = status === 'RE_OPEN' ? 'redo' : status === 'NEEDS_INFO' && !accepted ? 'supplement' : null
   return (
-    <ol className="ticket-steps" aria-label="Tiến độ phiếu">
-      {stages.map((stage, index) => {
-        const state = index < current ? 'done' : index === current ? 'current' : 'next'
-        return (
-          <li key={stage} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
-            <span aria-hidden="true">{state === 'done' && <Icon name="check" size={16} />}</span>
-            {stage}
-            {state === 'done' && <span className="sr-only"> (đã xong)</span>}
-          </li>
-        )
-      })}
-    </ol>
+    <div className="ticket-flow" data-view={diagram ? 'diagram' : 'bar'}>
+      <ol className={diagram ? 'sr-only' : 'ticket-steps'} aria-label="Tiến độ phiếu">
+        {ticketStages.map(({ title }, index) => {
+          const state = index < current ? 'done' : index === current ? 'current' : 'next'
+          return (
+            <li key={title} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
+              <span aria-hidden="true">{state === 'done' && <Icon name="check" size={16} />}</span>
+              {title}
+              {state === 'done' && <span className="sr-only"> (đã xong)</span>}
+            </li>
+          )
+        })}
+      </ol>
+      {diagram && <TicketFlowDiagram stages={ticketStages} current={current} loop={loop} />}
+      <div className="ticket-flow-switch">
+        <Segmented
+          name="ticket-view"
+          label="Cách xem tiến độ"
+          options={[
+            { value: 'bar', label: 'Thanh' },
+            { value: 'diagram', label: 'Sơ đồ 3D' },
+          ]}
+          value={diagram ? 'diagram' : 'bar'}
+          onChange={(view) => setDiagram(view === 'diagram')}
+        />
+      </div>
+    </div>
   )
 }
 

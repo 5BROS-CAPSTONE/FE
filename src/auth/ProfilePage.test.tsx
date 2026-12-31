@@ -38,8 +38,10 @@ describe('Tự sửa hồ sơ', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '0901234567' } })
     fireEvent.click(screen.getByRole('button', { name: 'Lưu hồ sơ' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    fireEvent.click(screen.getByRole('button', { name: 'Đồng ý và lưu' }))
+    // Lần gọi đầu là ghi nhật ký đồng ý, lần sau mới lưu hồ sơ.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
     expect(JSON.parse(String(init.body)).customerProfile).toEqual({ displayName: 'HTX', phone: '0901234567' })
   })
 })

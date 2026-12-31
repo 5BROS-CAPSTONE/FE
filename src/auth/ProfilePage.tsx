@@ -5,6 +5,7 @@ import { apiRequest, errorMessage } from './api'
 import { roleLabels, loginPath, type AuthSession, type AuthUser } from './model'
 import { LabeledValue, Panel, inputClass, labelClass, Notice, PageIntro } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
+import { useConsent } from '@/hooks/useConsent'
 import SupportContact from '@/settings/SupportContact'
 
 /** Cùng luật với PhoneNumber bên BE. */
@@ -19,12 +20,30 @@ function ProfileForm({ session, onClose }: { session: AuthSession; onClose: (mes
   const [phone, setPhone] = useState(profile?.phone ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const submit = async (event: FormEvent) => {
+  const { ask, popup } = useConsent()
+  const submit = (event: FormEvent) => {
     event.preventDefault()
     if (busy) return
     if (!fullName.trim()) return setError('Vui lòng nhập họ và tên.')
     if (profile && !displayName.trim()) return setError('Vui lòng nhập tên khách hàng.')
     if (profile && phone.trim() && !phonePattern.test(phone.trim())) return setError('Số điện thoại chưa đúng.')
+    // Chỉ hỏi khách hàng; nhân viên sửa họ tên của mình thì lưu luôn.
+    ask(
+      profile && {
+        items: [
+          `Họ và tên: ${fullName.trim()}`,
+          `Tên khách hàng: ${displayName.trim()}`,
+          ...(phone.trim() ? [`Số điện thoại: ${phone.trim()}`] : []),
+        ],
+        kinds: ['FULL_NAME', 'DISPLAY_NAME', ...(phone.trim() ? (['PHONE'] as const) : [])],
+        purpose: 'Liên hệ với bạn và xử lý các phiếu của bạn',
+        viewers: 'Bạn, nhân viên đội vận hành và quản trị viên',
+        confirm: 'Đồng ý và lưu',
+      },
+      () => void save(),
+    )
+  }
+  const save = async () => {
     setBusy(true)
     setError('')
     try {
@@ -53,37 +72,40 @@ function ProfileForm({ session, onClose }: { session: AuthSession; onClose: (mes
       : []),
   ]
   return (
-    <form className="space-y-4 p-5" onSubmit={submit}>
-      {fields.map((field) => (
-        <div key={field.id}>
-          <label htmlFor={field.id} className={labelClass}>
-            {field.label}
-          </label>
-          <input
-            id={field.id}
-            className={inputClass}
-            maxLength={field.max}
-            disabled={busy}
-            value={field.value}
-            onChange={(event) => field.setter(event.target.value)}
-          />
+    <>
+      <form className="space-y-4 p-5" onSubmit={submit}>
+        {fields.map((field) => (
+          <div key={field.id}>
+            <label htmlFor={field.id} className={labelClass}>
+              {field.label}
+            </label>
+            <input
+              id={field.id}
+              className={inputClass}
+              maxLength={field.max}
+              disabled={busy}
+              value={field.value}
+              onChange={(event) => field.setter(event.target.value)}
+            />
+          </div>
+        ))}
+        <p className="text-xs text-on-surface-variant">Muốn đổi email hoặc vai trò, vui lòng liên hệ quản trị viên.</p>
+        {error && (
+          <p role="alert" className="text-sm text-error">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-3">
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => onClose()}>
+            Hủy
+          </Button>
         </div>
-      ))}
-      <p className="text-xs text-on-surface-variant">Muốn đổi email hoặc vai trò, vui lòng liên hệ quản trị viên.</p>
-      {error && (
-        <p role="alert" className="text-sm text-error">
-          {error}
-        </p>
-      )}
-      <div className="flex gap-3">
-        <Button type="submit" disabled={busy}>
-          {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
-        </Button>
-        <Button variant="outline" disabled={busy} onClick={() => onClose()}>
-          Hủy
-        </Button>
-      </div>
-    </form>
+      </form>
+      {popup}
+    </>
   )
 }
 

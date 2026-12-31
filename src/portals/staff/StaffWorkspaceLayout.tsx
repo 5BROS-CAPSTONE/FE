@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import AppLayout from '@/components/layout/AppLayout'
 import { expertPaths } from '@/features/expert/paths'
@@ -9,19 +8,14 @@ import NotificationBell from '@/features/requests/components/NotificationBell'
 import { useRequests } from '@/features/requests/requestsContext'
 import { staffNotifications } from '@/features/requests/ticketRules'
 import type { AppNotification } from '@/features/requests/types'
-import { staffWeatherPath, weatherNote } from '@/features/weather/paths'
 import { useNow } from '@/features/operator/useNow'
 import { useFleet } from '@/store/fleetContext'
 import { staffCounts } from './staffCounts'
 
-const remoteNote =
-  'Phiếu, cánh đồng, đội drone và pin lấy từ máy chủ. Lịch bay chưa nối; chính sách an toàn, rà soát DSS vẫn là dữ liệu mẫu.'
-
 export default function StaffWorkspaceLayout() {
   const { session, can } = useAuth()
-  const { data, userName, toast, remote } = useRequests()
+  const { data, userName, toast } = useRequests()
   const fleet = useFleet()
-  const { pathname } = useLocation()
   const now = useNow()
   const roles = session?.user.roles ?? []
   const manager = roles.includes('MANAGER')
@@ -48,15 +42,6 @@ export default function StaffWorkspaceLayout() {
         (manager || expert || technician || roles.includes('OPERATOR')) && (
           <NotificationBell notifications={notifications} pathOf={pathOf} />
         )
-      }
-      note={
-        session?.mode === 'api' && pathname === staffWeatherPath
-          ? weatherNote
-          : session?.mode === 'api'
-            ? remote
-              ? remoteNote
-              : 'Đội drone và pin lấy từ máy chủ. Phiếu, lịch bay và chính sách an toàn vẫn dùng dữ liệu mẫu.'
-            : 'Phiếu, lịch bay, đội drone và chính sách an toàn là dữ liệu mẫu, chỉ lưu trên trình duyệt này.'
       }
     />
   )

@@ -23,6 +23,8 @@ const layers = {
 }
 
 interface LiveProps extends FieldMapProps {
+  /** Bản đồ nhỏ trên thẻ: lấp đầy khung chứa, không hiện tên và không giành thao tác cuộn trang. */
+  card?: boolean
   layer: keyof typeof layers
   center: Point
   target?: Point | null
@@ -42,20 +44,34 @@ function overview(map: L.Map, { shapes, draft = [], center }: LiveProps) {
 
 export default function LiveFieldMap(props: LiveProps) {
   const { title, layer, shapes, draft = [], onSelect, onAddPoint, onCloseBoundary, selectedId } = props
-  const { target, onClearTarget } = props
+  const { card, target, onClearTarget } = props
   const container = useRef<HTMLDivElement>(null)
   const instance = useRef<L.Map | null>(null)
   const initial = useRef(props)
   const previous = useRef(selectedId)
 
+  const [moved, setMoved] = useState(false)
   const [failed, setFailed] = useState<LiveProps['layer'] | null>(null)
 
   useEffect(() => {
     const element = container.current!
-    const map = L.map(element, { maxZoom: 20, doubleClickZoom: false, scrollWheelZoom: true, zoomSnap: 0.25 })
+    const small = !!initial.current.card
+    const map = L.map(element, {
+      maxZoom: 20,
+      doubleClickZoom: false,
+      scrollWheelZoom: !small,
+      // Trên điện thoại một ngón để cuộn trang, hai ngón để phóng bản đồ.
+      dragging: !small || !L.Browser.mobile,
+      zoomSnap: 0.25,
+    })
     instance.current = map
     overview(map, initial.current)
-    L.control.scale({ imperial: false }).addTo(map)
+    if (small) {
+      // Bấm vào bản đồ rồi mới lăn chuột để phóng, rời chuột ra thì trả lại cuộn trang.
+      map.on('click', () => map.scrollWheelZoom.enable())
+      map.on('mouseout', () => map.scrollWheelZoom.disable())
+      map.on('dragstart zoomstart', () => setMoved(true))
+    } else L.control.scale({ imperial: false }).addTo(map)
     const observer = new ResizeObserver(() => map.invalidateSize())
     observer.observe(element)
     return () => {
@@ -139,12 +155,13 @@ export default function LiveFieldMap(props: LiveProps) {
       feature.addTo(group)
       const label = document.createElement('span')
       label.textContent = shape.label
-      feature.bindTooltip(label, {
-        permanent: !onAddPoint && (active || !onSelect),
-        direction: shape.polygon.length ? 'center' : 'top',
-        className: 'field-map-label',
-        opacity: 1,
-      })
+      if (!card)
+        feature.bindTooltip(label, {
+          permanent: !onAddPoint && (active || !onSelect),
+          direction: shape.polygon.length ? 'center' : 'top',
+          className: 'field-map-label',
+          opacity: 1,
+        })
       if (interactive) feature.on('click', () => onSelect?.(shape.id))
       if (active) feature.bringToFront()
     }
@@ -184,26 +201,31 @@ export default function LiveFieldMap(props: LiveProps) {
       map.off('click', click)
       group.remove()
     }
-  }, [draft, onAddPoint, onCloseBoundary, onSelect, selectedId, shapes])
+  }, [card, draft, onAddPoint, onCloseBoundary, onSelect, selectedId, shapes])
 
   return (
     <>
-      <div className="relative isolate">
-        <div ref={container} aria-label={title} role="region" className="h-96 w-full" />
+      <div className={card ? 'absolute inset-0 isolate' : 'relative isolate'}>
+        <div ref={container} aria-label={title} role="region" className={card ? 'h-full w-full' : 'h-96 w-full'} />
         <button
           type="button"
+          hidden={card && !moved}
           className="absolute right-3 top-3 z-[1000] rounded-md bg-surface px-3 py-2 text-sm font-semibold text-primary shadow"
           onClick={() => {
             onClearTarget?.()
             overview(instance.current!, props)
+            setMoved(false)
           }}
         >
-          Xem tất cả
+          {card ? 'Về cánh đồng' : 'Xem tất cả'}
         </button>
       </div>
       {failed === layer && (
-        <p role="alert" className="p-2 text-sm text-error">
-          Không tải được nền bản đồ. Hãy đổi lớp nền hoặc trở về sơ đồ.
+        <p
+          role="alert"
+          className={`p-2 text-sm text-error ${card ? 'absolute inset-x-3 bottom-8 rounded-md bg-surface' : ''}`}
+        >
+          Không tải được nền bản đồ. Hãy đổi lớp nền{!card && ' hoặc trở về sơ đồ'}.
         </p>
       )}
     </>

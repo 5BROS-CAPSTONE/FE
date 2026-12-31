@@ -154,5 +154,36 @@ async function send<T>(
   }
 }
 
+/**
+ * Đọc luồng sự kiện (SSE) cho tới khi máy chủ đóng. Dùng fetch chứ không dùng EventSource, vì EventSource không gửi
+ * được header Authorization và để token trên đường dẫn thì token lọt vào nhật ký truy cập.
+ */
+export async function openEventStream(
+  path: string,
+  token: string,
+  signal: AbortSignal,
+  onData: () => void,
+  onEvent: (name: string) => void,
+): Promise<void> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    signal,
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
+  })
+  if (!response.ok || !response.body) throw new ApiError('Không nghe được máy chủ.', response.status)
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let rest = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return
+    onData()
+    const lines = (rest + decoder.decode(value, { stream: true })).split(/\r?\n/)
+    rest = lines.pop() ?? ''
+    for (const line of lines) if (line.startsWith('event:')) onEvent(line.slice('event:'.length).trim())
+  }
+}
+
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Đã xảy ra lỗi. Vui lòng thử lại.'

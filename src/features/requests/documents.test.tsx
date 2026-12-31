@@ -113,6 +113,7 @@ describe('giấy tờ đất', () => {
       file('nham.pdf'),
       file('bang.xlsx', 'x', 'application/vnd.ms-excel'),
     ])
+    await user.click(await screen.findByRole('button', { name: 'Đồng ý và thêm file' }))
     expect(await screen.findByText(/bang.xlsx: chỉ nhận PDF/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Bỏ file nham.pdf' }))
     expect(screen.queryByText('nham.pdf')).toBeNull()
@@ -128,6 +129,7 @@ describe('tài liệu phiếu nhiệm vụ', () => {
     const step = within(screen.getByRole('region', { name: 'Bước tiếp theo' }))
     await user.type(step.getByLabelText(/Nội dung bổ sung/), 'Vào từ QL51')
     await user.upload(step.getByLabelText(/Tài liệu gửi thêm/), file('loi-vao.pdf'))
+    await user.click(await screen.findByRole('button', { name: 'Đồng ý và thêm file' }))
     expect(await step.findByText('loi-vao.pdf')).toBeTruthy()
     await user.click(step.getByRole('button', { name: 'Gửi bổ sung' }))
     expect(step.getByText('Đang chờ tiếp nhận')).toBeTruthy()
@@ -138,6 +140,7 @@ describe('tài liệu phiếu nhiệm vụ', () => {
     const user = open('/customer/quan-ly-phieu/moi')
     await user.selectOptions(screen.getByLabelText(/^Loại nhiệm vụ/), 'Tưới cây')
     await user.upload(screen.getByLabelText(/Tài liệu đính kèm/), file('so-do.pdf'))
+    await user.click(await screen.findByRole('button', { name: 'Đồng ý và thêm file' }))
     await screen.findByText('so-do.pdf')
     await user.click(screen.getByRole('button', { name: 'Lưu nháp' }))
     expect(await screen.findByRole('heading', { name: 'Sửa bản nháp' })).toBeTruthy()
