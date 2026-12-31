@@ -2384,6 +2384,24 @@
   .ticket-layout {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
+  /* Đứng yên dưới thanh trên khi cuộn trang; lịch sử dài thì cuộn riêng để thẻ luôn vừa màn hình. */
+  .operation-panel.ticket-side {
+    position: sticky;
+    top: calc(var(--topbar-height) + 20px);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--topbar-height) - 72px);
+    overflow-y: auto;
+  }
+  .ticket-side > * {
+    flex-shrink: 0;
+  }
+  .ticket-side > .ticket-side-history {
+    flex: 0 1 auto;
+    min-height: 180px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
 }
 .home-metrics {
   display: grid;
@@ -2754,6 +2772,248 @@
 }
 .pick-list strong {
   display: block;
+/* Tiến độ phiếu: thanh năm mốc hoặc sơ đồ khối 3D, đổi bằng nút trong cùng khung. */
+.ticket-flow {
+  container-type: inline-size;
+  position: relative;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.ticket-flow > .ticket-steps {
+  margin: 0;
+  border: 0;
+  background: none;
+}
+.ticket-flow-switch {
+  padding: 0 12px 12px;
+}
+.ticket-flow-switch .ui-segmented {
+  grid-auto-flow: column;
+  width: 196px;
+  margin-inline: auto;
+}
+.ticket-flow-art {
+  display: block;
+  width: 100%;
+  font-family: var(--font-ui);
+}
+.ticket-flow-art--wide {
+  display: none;
+}
+.ticket-flow-art--tall {
+  max-width: 400px;
+  margin-inline: auto;
+}
+@container (min-width: 820px) {
+  .ticket-flow > .ticket-steps {
+    margin-right: 208px;
+  }
+  .ticket-flow-switch {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    padding: 0 16px 0 0;
+    transform: translateY(-50%);
+  }
+  [data-view='diagram'] > .ticket-flow-switch {
+    top: 12px;
+    transform: none;
+  }
+  .ticket-flow-art--wide {
+    display: block;
+    max-width: 1120px;
+    margin-inline: auto;
+    padding: 20px 0 12px;
+  }
+  .ticket-flow-art--tall {
+    display: none;
+  }
+}
+.flow-grid {
+  fill: none;
+  stroke: var(--map-grid);
+  stroke-width: 0.75;
+}
+.flow-block {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  animation: flow-rise 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.flow-body {
+  transition: transform 0.25s var(--ease-out);
+}
+.flow-stage:hover .flow-body {
+  transform: translateY(-5px);
+}
+.flow-shadow {
+  fill: var(--forest-dark);
+  opacity: 0.16;
+  filter: blur(7px);
+  transform: translateY(9px);
+  animation: flow-appear 0.5s ease both;
+}
+.flow-ring {
+  fill: none;
+  stroke: var(--forest);
+  stroke-width: 1.5;
+  opacity: 0;
+  animation: flow-ring 2.6s 0.9s ease-out infinite;
+}
+.flow-light {
+  stroke: none;
+}
+.flow-top {
+  fill: var(--paper);
+}
+.flow-side-left {
+  fill: var(--surface-subtle);
+}
+.flow-side-right {
+  fill: var(--line);
+}
+.flow-icon {
+  fill: var(--subtle);
+  stroke: none;
+}
+[data-state='done'] .flow-body {
+  stroke: var(--forest-dark);
+}
+[data-state='done'] .flow-body > .flow-top {
+  fill: var(--success);
+}
+[data-state='done'] .flow-body > .flow-side-left {
+  fill: var(--forest);
+}
+[data-state='done'] .flow-body > .flow-side-right {
+  fill: var(--forest-dark);
+}
+[data-state='done'] .flow-icon {
+  fill: var(--paper);
+}
+[data-state='done'] .flow-plate > .flow-top {
+  fill: var(--lime);
+}
+[data-state='current'] .flow-block {
+  stroke: var(--forest);
+  stroke-width: 1.25;
+}
+[data-state='current'] .flow-body {
+  animation: flow-float 2.6s 0.9s ease-in-out infinite;
+}
+[data-state='current'] .flow-body > .flow-top {
+  fill: var(--lime);
+}
+[data-state='current'] .flow-side-left {
+  fill: #c3dc8f;
+}
+[data-state='current'] .flow-side-right {
+  fill: #a5c36c;
+}
+[data-state='current'] .flow-icon {
+  fill: var(--forest);
+}
+@keyframes flow-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+@keyframes flow-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes flow-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+@keyframes flow-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes flow-pulse {
+  from {
+    stroke-dashoffset: 18;
+  }
+  45%,
+  to {
+    stroke-dashoffset: -105;
+  }
+}
+@keyframes flow-march {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+.flow-tag {
+  fill: #f3f9e4;
+  stroke: var(--forest);
+  stroke-width: 1.25;
+}
+.flow-title {
+  fill: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.flow-note {
+  fill: var(--muted);
+  font-size: 13.5px;
+}
+.flow-link {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+  animation: flow-appear 0.4s ease both;
+}
+.flow-link > .flow-pulse {
+  stroke: #b9d97a;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 14 200;
+  stroke-dashoffset: -105;
+  animation: flow-pulse 2.6s linear infinite;
+}
+.flow-link > path {
+  fill: var(--line-strong);
+  stroke: none;
+}
+.flow-link[data-passed='true'] {
+  stroke: var(--forest);
+}
+.flow-link[data-passed='true'] > path {
+  fill: var(--forest);
+}
+.flow-loop-line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  stroke-linejoin: round;
+}
+.flow-loop-head {
+  fill: var(--line-strong);
+}
+.flow-loop[data-active='true'] > .flow-loop-line {
+  stroke: var(--forest);
+  stroke-width: 2;
+  animation: flow-march 1s linear infinite;
+}
+.flow-loop[data-active='true'] > .flow-loop-head {
+  fill: var(--forest);
+}
+.flow-loop[data-active='true'] > .flow-note {
+  fill: var(--forest);
+  font-weight: 600;
+}
   font-size: 15px;
   font-weight: 600;
 }

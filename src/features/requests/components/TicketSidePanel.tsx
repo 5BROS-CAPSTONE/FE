@@ -12,14 +12,14 @@ interface TicketSidePanelProps {
   action?: ReactNode
 }
 
-/** Cột bên của trang chi tiết: thông tin phụ và lịch sử gộp một thẻ. */
+/** Cột bên của trang chi tiết: thông tin phụ và lịch sử gộp một thẻ, đứng yên khi cuộn trang. */
 export default function TicketSidePanel({ facts, history, showStatus, action }: TicketSidePanelProps) {
   return (
-    <Panel title="Thông tin phiếu">
+    <Panel title="Thông tin phiếu" className="ticket-side">
       <div className="p-5">
         <FactRows items={facts} />
       </div>
-      <div className="border-t border-outline-variant p-5">
+      <div className="ticket-side-history border-t border-outline-variant p-5">
         <h3 className="mb-3 text-sm font-semibold">Lịch sử</h3>
         <TicketTimeline entries={history} showStatus={showStatus} />
       </div>
