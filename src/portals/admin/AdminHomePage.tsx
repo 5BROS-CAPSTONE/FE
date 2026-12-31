@@ -7,6 +7,7 @@ import { isGroup } from '@/app/navigation'
 import { Notice, Panel } from '@/features/operations/OperationUi'
 import Icon from '@/components/ui/Icon'
 import { backendRoles, listAllAccounts } from './accountsApi'
+import { adminAttention } from './adminAttention'
 import { adminNavigation } from './navigation'
 import { Badge } from '@/components/ui/Badge'
 import { formatDuration, formatRelative, initials } from './adminHelpers'
@@ -47,12 +48,6 @@ interface Overview {
     recentTotal: number
     auditUnavailable: boolean
   }
-}
-
-interface Attention {
-  to: string
-  text: string
-  tone: 'danger' | 'warning' | 'info'
 }
 
 export default function AdminHomePage() {
@@ -104,47 +99,7 @@ export default function AdminHomePage() {
   const config = data?.config
   const connected = !live.error
 
-  const attention: Attention[] = [
-    accounts &&
-      accounts.activeAdmins <= 1 && {
-        to: '/admin/tai-khoan',
-        tone: 'danger' as const,
-        text:
-          accounts.activeAdmins === 1
-            ? 'Chỉ còn 1 quản trị viên đang hoạt động. Nên cấp thêm một người dự phòng.'
-            : 'Không có quản trị viên nào đang hoạt động.',
-      },
-    accounts &&
-      accounts.pendingActivation > 0 && {
-        to: '/admin/tai-khoan',
-        tone: 'warning' as const,
-        text: `${accounts.pendingActivation} khách hàng chưa kích hoạt tài khoản.`,
-      },
-    accounts &&
-      accounts.disabled > 0 && {
-        to: '/admin/tai-khoan',
-        tone: 'info' as const,
-        text: `${accounts.disabled} tài khoản đang bị khóa.`,
-      },
-    config &&
-      !config.activeConfig && {
-        to: '/admin/thiet-lap',
-        tone: 'warning' as const,
-        text: 'Expert chưa nhập thiết lập vận hành.',
-      },
-    config &&
-      !config.missionTypes && {
-        to: '/admin/loai-nhiem-vu',
-        tone: 'warning' as const,
-        text: 'Chưa có loại nhiệm vụ đang dùng cho khách đặt.',
-      },
-    config &&
-      config.waitingReview > 0 && {
-        to: '/admin/model',
-        tone: 'info' as const,
-        text: `${config.waitingReview} cấu hình model đang chờ Expert rà soát.`,
-      },
-  ].filter((item): item is Attention => !!item)
+  const attention = adminAttention(accounts, config)
 
   const readiness = config
     ? [

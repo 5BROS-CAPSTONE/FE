@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Outlet } from 'react-router-dom'
+import type { NavCounts } from '@/app/navigation'
 import Header from '@/components/layout/Header'
 import Sidebar from '@/components/layout/Sidebar'
 import Icon from '@/components/ui/Icon'
@@ -18,6 +19,8 @@ const documentTitles: Record<Portal, string> = {
   customer: 'Không gian khách hàng',
 }
 
+const noCounts: NavCounts = {}
+
 interface AppLayoutProps {
   portal: Portal
   /** Thông báo của kho dữ liệu riêng của cổng; bỏ trống thì dùng của đội bay. */
@@ -25,6 +28,8 @@ interface AppLayoutProps {
   note?: string
   headerActions?: ReactNode
   bottomNav?: ReactNode
+  /** Số việc cần làm hiện cạnh từng mục trên thanh bên. */
+  counts?: NavCounts
 }
 
 /** Khung dùng chung cho mọi cổng: thanh bên, thanh trên và vùng nội dung. */
@@ -34,6 +39,7 @@ export default function AppLayout({
   note = 'Dữ liệu nghiệp vụ trong không gian này là dữ liệu trải nghiệm.',
   headerActions,
   bottomNav,
+  counts = noCounts,
 }: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const desktop = useMediaQuery('(min-width: 1024px)')
@@ -113,6 +119,7 @@ export default function AppLayout({
         <Sidebar
           portal={portal}
           rail={rail}
+          counts={counts}
           onExpand={() => setCollapsed(false)}
           onNavigate={() => setMenuOpen(false)}
         />

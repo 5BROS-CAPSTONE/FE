@@ -2296,6 +2296,31 @@
   background: var(--lime);
   color: var(--forest-dark);
 }
+/* Số việc cần làm, cùng màu với số trên chuông. */
+.workspace-nav-count {
+  flex: none;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--error);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.workspace-sidebar[data-rail] nav :is(a, button) {
+  position: relative;
+}
+.workspace-sidebar[data-rail] .workspace-nav-count {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+}
 /* Nhóm có mục con: kẻ một đường phía trên để thấy nhóm bắt đầu ở đâu. */
 .workspace-sidebar nav > div {
   margin-top: 8px;

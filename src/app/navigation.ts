@@ -21,6 +21,9 @@ export interface NavGroup {
 
 export type NavItem = NavLeaf | NavGroup
 
+/** Số việc đang chờ người dùng, theo đường dẫn của mục trên thanh bên. */
+export type NavCounts = Partial<Record<string, number>>
+
 export const isGroup = (item: NavItem): item is NavGroup => 'children' in item
 
 export const flattenNavigation = (items: NavItem[]) => items.flatMap((item) => (isGroup(item) ? item.children : [item]))
