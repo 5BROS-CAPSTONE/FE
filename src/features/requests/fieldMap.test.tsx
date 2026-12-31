@@ -15,28 +15,26 @@ beforeEach(() => {
   installLocalStorage()
 })
 
-it('hiện cả hai ranh giới khi chọn trên bản đồ và đóng bản đồ thì về lại danh sách', async () => {
-  const user = userEvent.setup()
+it('mỗi thẻ vẽ đúng ranh giới của ruộng mình, ruộng chưa có ranh giới thì chỉ có điểm', async () => {
+  // jsdom không tính kích thước, mà Leaflet cần khung thật mới vẽ được hình.
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+  const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(320)
   render(renderWorkspace(<Router />, { portal: 'customer', route: '/customer/khu-vuc-canh-tac', user: customer }))
-  const list = within(screen.getByRole('list', { name: 'Danh sách cánh đồng' }))
-  const open = async (name: string) => {
-    await user.click(list.getByRole('button', { name: `Xem bản đồ ${name}` }))
-    await user.click(screen.getByRole('radio', { name: 'Sơ đồ' }))
-    return screen.getByRole('img', { name: 'Bản đồ các cánh đồng của tôi' })
+  const shape = async (name: string) => {
+    const map = await screen.findByRole('region', { name: `Bản đồ ${name}` })
+    const paths = map.querySelectorAll('.leaflet-overlay-pane path')
+    expect(paths).toHaveLength(1)
+    return paths[0].getAttribute('d') ?? ''
   }
-  const map = await open('Cánh đồng số 3')
-  const boundaries = (of: HTMLElement) =>
-    Array.from(of.querySelectorAll('polygon'), (shape) => shape.getAttribute('points'))
-  const original = boundaries(map)
-  expect(original).toHaveLength(2)
-  expect(screen.getByRole('dialog', { name: 'Cánh đồng số 3' })).toBeTruthy()
-  await user.click(map.querySelectorAll('polygon')[1])
-  expect(screen.queryByRole('dialog', { name: 'Cánh đồng số 3' })).toBeNull()
-  expect(screen.getByRole('dialog', { name: 'Cánh đồng số 5' })).toBeTruthy()
-  expect(boundaries(map)).toEqual(original)
-  await user.click(screen.getAllByRole('button', { name: 'Đóng' })[0])
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(boundaries(await open('Cánh đồng số 5'))).toEqual(original)
+  const first = await shape('Cánh đồng số 3')
+  const second = await shape('Cánh đồng số 5')
+  // Đa giác khép kín bằng "z"; điểm tham chiếu là hình tròn nên không có.
+  expect(first).toMatch(/z$/)
+  expect(second).toMatch(/z$/)
+  expect(first).not.toBe(second)
+  expect(await shape('Ruộng sau nhà')).not.toMatch(/z$/)
+  width.mockRestore()
+  height.mockRestore()
 })
 
 it('gỡ giao điểm giữa cạnh đầu và cạnh thứ ba, giữ nguyên hình lõm hợp lệ', () => {

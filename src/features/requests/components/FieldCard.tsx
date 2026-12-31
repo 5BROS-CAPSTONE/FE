@@ -1,62 +1,95 @@
-import { useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import FieldShape from '@/components/brand/FieldShape'
 import { Badge } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
 import { requestPaths } from '../paths'
+import type { ticketItems } from '../ticketItems'
 import type { FieldRecord } from '../types'
-import FieldPhoto from './FieldPhoto'
+import type { MapShape } from './FieldMap'
+import { TicketBadge } from './TicketParts'
+
+const LiveMap = lazy(() => import('./LiveFieldMap'))
 
 interface FieldCardProps {
   field: FieldRecord
-  /** Số phiếu của cánh đồng đang chờ khách làm. */
-  waiting: number
-  onOpen: () => void
+  /** Phiếu đang mở của cánh đồng này. */
+  tickets: ReturnType<typeof ticketItems>
+  layer: 'satellite' | 'street'
 }
 
-export default function FieldCard({ field, waiting, onOpen }: FieldCardProps) {
+export default function FieldCard({ field, tickets, layer }: FieldCardProps) {
   const navigate = useNavigate()
+  const { id, name, polygon, pin, active } = field
+  const shapes = useMemo(
+    (): MapShape[] => [{ id, label: name, polygon, pin, tone: active ? 'current' : 'inactive' }],
+    [id, name, polygon, pin, active],
+  )
+  const start = polygon[0] ?? pin
+  const waiting = tickets.filter((item) => item.step.needsYou).length
   return (
-    <li className="field-card" data-inactive={!field.active}>
-      <button type="button" className="field-card-photo" aria-label={`Xem bản đồ ${field.name}`} onClick={onOpen}>
-        <FieldPhoto field={field} />
-        <span className="field-card-hint">
-          <Icon name="map" size={18} />
-          Xem bản đồ
-        </span>
-      </button>
+    <li className="field-card" data-inactive={!active}>
+      <div className="field-card-map">
+        {start ? (
+          <Suspense fallback={<p className="p-4 text-sm">Đang mở bản đồ…</p>}>
+            <LiveMap card title={`Bản đồ ${name}`} shapes={shapes} selectedId={id} center={start} layer={layer} />
+          </Suspense>
+        ) : (
+          <FieldShape polygon={[]} />
+        )}
+      </div>
       <div className="field-card-body">
         <div className="flex items-start justify-between gap-3">
-          <h2>{field.name}</h2>
+          <h2>{name}</h2>
           <span className="shrink-0 font-semibold">{field.areaHa.toFixed(1)} ha</span>
         </div>
         <p>{field.address}</p>
-        {(!field.active || waiting > 0 || field.polygon.length < 3) && (
+        {(!active || polygon.length < 3) && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {!field.active && <Badge>Ngưng sử dụng</Badge>}
-            {field.active && waiting > 0 && <Badge tone="warning">{waiting} việc cần làm</Badge>}
-            {field.polygon.length < 3 && <Badge>Chưa có ranh giới</Badge>}
+            {!active && <Badge>Ngưng sử dụng</Badge>}
+            {polygon.length < 3 && <Badge>Chưa có ranh giới</Badge>}
           </div>
         )}
-        {field.active && (
+        {tickets.length > 0 && (
+          <details className="field-card-tickets">
+            <summary>
+              {tickets.length} phiếu đang mở
+              {waiting > 0 && <Badge tone="warning">{waiting} việc cần làm</Badge>}
+              <Icon name="expand_more" size={20} />
+            </summary>
+            <ul className="divide-y divide-outline-variant">
+              {tickets.map((item) => (
+                <li key={item.code}>
+                  <Link to={item.step.to} className="flex min-h-12 items-center gap-3 py-2 text-sm hover:underline">
+                    <span className="min-w-0 flex-1">{item.title}</span>
+                    <TicketBadge status={item.status} step={item.step} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {active && (
           <div className="field-card-actions">
             <Button
               icon="add"
-              aria-label={`Tạo nhiệm vụ cho ${field.name}`}
-              onClick={() => navigate(requestPaths.newMissionTicket(field.id))}
+              aria-label={`Tạo nhiệm vụ cho ${name}`}
+              onClick={() => navigate(requestPaths.newMissionTicket(id))}
             >
               Tạo nhiệm vụ
             </Button>
             <button
               type="button"
-              aria-label={`Sửa ${field.name}`}
-              onClick={() => navigate(requestPaths.newFieldTicket('EDIT_FIELD', field.id))}
+              aria-label={`Sửa ${name}`}
+              onClick={() => navigate(requestPaths.newFieldTicket('EDIT_FIELD', id))}
             >
               Sửa
             </button>
             <button
               type="button"
-              aria-label={`Ngưng ${field.name}`}
-              onClick={() => navigate(requestPaths.newFieldTicket('DEACTIVATE_FIELD', field.id))}
+              aria-label={`Ngưng ${name}`}
+              onClick={() => navigate(requestPaths.newFieldTicket('DEACTIVATE_FIELD', id))}
             >
               Ngưng
             </button>

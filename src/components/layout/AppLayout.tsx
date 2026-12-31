@@ -7,7 +7,6 @@ import Icon from '@/components/ui/Icon'
 import Toast from '@/components/ui/Toast'
 import { useFleet } from '@/store/fleetContext'
 import type { Portal } from '@/auth/model'
-import { useAuth } from '@/auth/authContext'
 import PageTransition from '@/motion/PageTransition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useStoredFlag } from '@/hooks/useStoredFlag'
@@ -25,7 +24,6 @@ interface AppLayoutProps {
   portal: Portal
   /** Thông báo của kho dữ liệu riêng của cổng; bỏ trống thì dùng của đội bay. */
   toast?: string | null
-  note?: string
   headerActions?: ReactNode
   bottomNav?: ReactNode
   /** Số việc cần làm hiện cạnh từng mục trên thanh bên. */
@@ -33,14 +31,7 @@ interface AppLayoutProps {
 }
 
 /** Khung dùng chung cho mọi cổng: thanh bên, thanh trên và vùng nội dung. */
-export default function AppLayout({
-  portal,
-  toast,
-  note = 'Dữ liệu nghiệp vụ trong không gian này là dữ liệu trải nghiệm.',
-  headerActions,
-  bottomNav,
-  counts = noCounts,
-}: AppLayoutProps) {
+export default function AppLayout({ portal, toast, headerActions, bottomNav, counts = noCounts }: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const desktop = useMediaQuery('(min-width: 1024px)')
   const [collapsed, setCollapsed] = useStoredFlag('smartdronehub-sidebar-collapsed')
@@ -49,7 +40,6 @@ export default function AppLayout({
   const drawerRef = useRef<HTMLElement>(null)
   const openerRef = useRef<HTMLButtonElement | null>(null)
   const fleet = useFleet()
-  const { session } = useAuth()
   const [wasDesktop, setWasDesktop] = useState(desktop)
   if (desktop !== wasDesktop) {
     setWasDesktop(desktop)
@@ -141,12 +131,6 @@ export default function AppLayout({
           }}
         />
         <main className="min-h-screen w-full px-space-md pb-space-lg pt-20 md:px-space-lg md:pt-24">
-          <div className="workspace-demo-note">
-            <span className="rounded bg-secondary-container px-1.5 py-0.5 font-semibold">
-              {session?.mode === 'demo' ? 'Đăng nhập demo' : 'Đã kết nối tài khoản'}
-            </span>
-            {note}
-          </div>
           <MaintenanceNotice />
           <PageTransition>
             <Outlet />

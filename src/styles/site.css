@@ -1644,24 +1644,6 @@
   padding-top: 104px;
   padding-bottom: 48px;
 }
-.workspace-demo-note {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: #6a7a5b;
-  font-size: 11px;
-  margin-bottom: 24px;
-  line-height: 1.75;
-}
-.workspace-demo-note > span {
-  font-size: 10px;
-  padding: 4px 8px;
-  border: 1px solid #d5dfc9;
-  border-radius: 5px;
-  color: #60784b;
-  background: #f4f7ed;
-}
 .workspace h1 {
   font-size: 28px;
   font-weight: 600;
@@ -2520,9 +2502,11 @@
   color: var(--muted);
   font-size: 13px;
 }
-/* Cánh đồng của tôi: mỗi ruộng một thẻ có ảnh vệ tinh, bấm vào ảnh mới mở bản đồ lớn */
+/* Cánh đồng của tôi: mỗi ruộng một thẻ có bản đồ riêng */
+/* Thẻ mở danh sách phiếu thì các thẻ bên cạnh không dài theo. */
 .field-cards {
   display: grid;
+  align-items: start;
   gap: 20px;
 }
 @media (min-width: 640px) {
@@ -2542,9 +2526,6 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--paper);
-  transition:
-    transform 0.25s var(--ease-out),
-    box-shadow 0.25s var(--ease-out);
   animation: field-card-in 0.45s var(--ease-out) backwards;
 }
 .field-card:nth-child(2) {
@@ -2553,71 +2534,61 @@
 .field-card:nth-child(n + 3) {
   animation-delay: 0.16s;
 }
-.field-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-menu);
-}
 @keyframes field-card-in {
   from {
     opacity: 0;
     transform: translateY(16px);
   }
 }
-.field-card-photo {
+.field-card-map {
   position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  height: 320px;
   overflow: hidden;
   background: var(--map-ground);
 }
-.field-card-photo:focus-visible {
-  outline: 3px solid var(--forest);
-  outline-offset: -3px;
-}
-.field-photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transition: transform 0.5s var(--ease-out);
-}
-.field-photo--empty {
-  display: grid;
-  place-items: center;
-}
-.field-card-photo:hover .field-photo {
-  transform: scale(1.05);
-}
-.field-photo > :is(polygon, circle) {
-  fill: var(--lime);
-  fill-opacity: 0.3;
-  stroke: var(--lime);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.field-photo > circle {
-  fill: var(--warning);
-  fill-opacity: 1;
-  stroke: var(--paper);
-}
-.field-card[data-inactive='true'] .field-photo {
+.field-card[data-inactive='true'] .leaflet-tile-pane {
   filter: grayscale(1);
   opacity: 0.6;
 }
-.field-card-hint {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: inline-flex;
+.field-layers {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 14px;
+}
+.field-layers .ui-segmented {
+  grid-auto-flow: column;
+}
+.field-layers .ui-segmented > label {
+  padding-inline: 18px;
+}
+.field-layers .ui-segmented > label + label {
+  border-top: 0;
+  border-left: 1px solid var(--line-strong);
+}
+.field-card-tickets {
+  margin-top: 12px;
+}
+.field-card-tickets > summary {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--forest);
-  font-size: 13px;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
   font-weight: 600;
+  list-style: none;
+}
+.field-card-tickets > summary::-webkit-details-marker {
+  display: none;
+}
+.field-card-tickets > summary > :last-child {
+  margin-left: auto;
+  transition: transform 0.2s var(--ease-out);
+}
+.field-card-tickets[open] > summary > :last-child {
+  transform: rotate(180deg);
 }
 .field-card-body {
   display: flex;
@@ -2654,44 +2625,6 @@
 }
 .field-card-actions > button:not(.ui-button):hover {
   background: var(--surface-subtle);
-}
-.field-browser-map {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  height: clamp(280px, 52vh, 480px);
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--map-ground);
-}
-.field-browser-live {
-  position: absolute;
-  inset: 0;
-  isolation: isolate;
-}
-.field-browser-layers {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 1;
-}
-.field-browser-layers .ui-segmented {
-  grid-auto-flow: column;
-  border: 0;
-  box-shadow: var(--shadow-menu);
-}
-.field-browser-layers .ui-segmented > label {
-  padding-inline: 14px;
-  border: 0;
-}
-.field-browser-error {
-  position: absolute;
-  inset: auto 12px 64px;
-  z-index: 1;
-  border-radius: 8px;
-  background: var(--paper);
 }
 .compare-table {
   width: 100%;
@@ -3860,13 +3793,6 @@
   }
   .workspace h1 {
     font-size: 26px;
-  }
-  .workspace-demo-note {
-    font-size: 10px;
-    margin-bottom: 20px;
-  }
-  .workspace-demo-note > span {
-    font-size: 10px;
   }
   :is(.workspace, .ui-dialog) .operation-panel > div:first-child {
     min-height: 60px;
