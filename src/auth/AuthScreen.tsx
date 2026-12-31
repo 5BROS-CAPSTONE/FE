@@ -4,7 +4,7 @@ import Brand from '@/components/brand/Brand'
 import Icon from '@/components/ui/Icon'
 import { gsap, useGSAP } from '@/motion/gsap'
 import { useAuth } from '@/auth/authContext'
-import { loginPath, returnPathAfterLogin, type Portal } from '@/auth/model'
+import { landingAfterLogin, loginPath, type Portal } from '@/auth/model'
 import LoginForm from '@/auth/LoginForm'
 
 const content = {
@@ -85,7 +85,7 @@ export default function AuthScreen({
         Đang chuẩn bị không gian của bạn…
       </div>
     )
-  if (session && !form) return <Navigate to={returnPathAfterLogin(from, portal)} replace />
+  if (session && !form) return <Navigate to={landingAfterLogin(from, portal)} replace />
 
   return (
     <main ref={container} className={`auth-site auth-site--${portal}`}>

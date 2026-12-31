@@ -43,6 +43,7 @@ export default function TicketListView({ kind, subtitle, action, empty }: Ticket
         title={kind === 'field' ? 'Phiếu cánh đồng' : 'Phiếu nhiệm vụ'}
         subtitle={subtitle}
         actions={action}
+        scene={kind}
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Lọc theo tình trạng" className="ui-chips">

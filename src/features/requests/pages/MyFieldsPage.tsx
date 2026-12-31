@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import FieldShape from '@/components/brand/FieldShape'
 import { Badge } from '@/components/ui/Badge'
 import Button from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
@@ -27,6 +28,7 @@ export default function MyFieldsPage() {
     <>
       <PageHeading
         title="Cánh đồng của tôi"
+        scene="field"
         subtitle={`${active.length} cánh đồng đang sử dụng · ${area.toFixed(1)} ha`}
         actions={
           <Button icon="add" onClick={() => navigate(requestPaths.newFieldTicket('ADD_FIELD'))}>
@@ -68,6 +70,7 @@ export default function MyFieldsPage() {
                     aria-controls={`field-${field.id}`}
                     onClick={() => select(field.id)}
                   >
+                    <FieldShape polygon={field.polygon} />
                     <span className="min-w-0 flex-1">
                       <strong>{field.name}</strong>
                       <small>{field.areaHa.toFixed(1)} ha</small>

@@ -30,11 +30,16 @@ export default function Header({
   portal,
   onOpenMenu,
   menuOpen,
+  rail,
+  onToggleRail,
   actions,
 }: {
   portal: Portal
   onOpenMenu: (button: HTMLButtonElement) => void
   menuOpen: boolean
+  /** Thanh bên trên máy tính đang thu gọn. */
+  rail: boolean
+  onToggleRail: () => void
   actions?: ReactNode
 }) {
   const { session } = useAuth()
@@ -46,7 +51,9 @@ export default function Header({
       ? `${roleLabels[session.user.roles[0]] ?? session.user.roles[0]} +${session.user.roles.length - 1}`
       : userRole
   return (
-    <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between gap-space-md bg-surface-container-lowest/90 px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-md md:px-space-lg lg:left-64">
+    <header
+      className={`fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between gap-space-md bg-surface-container-lowest/90 px-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-md transition-[left] duration-200 md:px-space-lg ${rail ? 'lg:left-20' : 'lg:left-64'}`}
+    >
       <div className="flex items-center gap-space-sm">
         <button
           type="button"
@@ -57,6 +64,17 @@ export default function Header({
           onClick={(event) => onOpenMenu(event.currentTarget)}
         >
           <Icon name="menu" />
+        </button>
+        <button
+          type="button"
+          aria-label={rail ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          title={rail ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          aria-expanded={!rail}
+          aria-controls="workspace-navigation"
+          className="hidden h-11 w-11 place-items-center rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface lg:grid"
+          onClick={onToggleRail}
+        >
+          <Icon name={rail ? 'menu' : 'menu_open'} size={22} />
         </button>
         <HeaderCrumbs portal={portal} />
       </div>

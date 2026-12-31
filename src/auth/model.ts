@@ -140,6 +140,10 @@ export function portalPath(portal: Portal, path = '') {
   return `/${portal}${path.startsWith('/') ? path : `/${path}`}`
 }
 
+/** Khách luôn vào Tổng quan sau khi đăng nhập; nhân viên và quản trị thì trở lại trang đang mở dở. */
+export const landingAfterLogin = (from: unknown, portal: Portal) =>
+  portal === 'customer' ? '/customer' : returnPathAfterLogin(from, portal)
+
 export function returnPathAfterLogin(from: unknown, portal: Portal): string {
   const home = `/${portal}`
   if (typeof from !== 'string') return home

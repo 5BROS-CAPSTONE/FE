@@ -1,15 +1,63 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
-import { Field, Select } from '@/components/ui/FormFields'
-import Panel from '@/components/ui/Panel'
-import type { FieldRecord } from '@/features/requests/types'
-import { DayShifts, WeatherSource } from './components'
+import Icon from '@/components/ui/Icon'
+import Notice from '@/components/ui/Notice'
+import { Select } from '@/components/ui/FormFields'
+import { shiftEnd } from '@/features/requests/dates'
+import { shiftLabels } from '@/features/requests/labels'
+import type { FieldRecord, Shift } from '@/features/requests/types'
 import { customerWeatherPath } from './paths'
+import { shiftWeather } from './shiftWeather'
 import { useFieldWeather } from './useFieldWeather'
-import { addDays, dayText } from './weatherDays'
+import type { FieldWeather } from './weatherApi'
+import { addDays, dayText, hourText, numberText } from './weatherDays'
+import WeatherNow from './WeatherNow'
 
-/** Thẻ xem nhanh ở Tổng quan: hôm nay và ngày mai của một cánh đồng. */
+const shifts = Object.keys(shiftLabels) as Shift[]
+const whole = (value: number | null) => (value === null ? null : Math.round(value))
+
+/** Một ngày, mỗi ca một ô; ca đã qua thì bỏ vì khách không đặt được nữa. */
+function DayShifts({ weather, day, title }: { weather: FieldWeather; day: string; title: string }) {
+  const coming = shifts.filter((shift) => Date.parse(weather.fetchedAt) < shiftEnd(day, shift))
+  if (!coming.length) return null
+  return (
+    <div className="weather-day" data-shifts={coming.length}>
+      <h3>
+        {title} <span>{dayText(day)}</span>
+      </h3>
+      <ul>
+        {coming.map((shift) => {
+          const found = shiftWeather(weather.hours, day, shift)
+          return (
+            <li key={shift}>
+              <p>{shiftLabels[shift]}</p>
+              {found ? (
+                <>
+                  <strong>{numberText(whole(found.maxTemperatureC), '°C')}</strong>
+                  <dl>
+                    <div>
+                      <dt>Tỉ lệ mưa</dt>
+                      <dd>{numberText(found.rainChancePercent, '%')}</dd>
+                    </div>
+                    <div>
+                      <dt>Gió giật</dt>
+                      <dd>{numberText(found.maxGustMps, 'm/s')}</dd>
+                    </div>
+                  </dl>
+                </>
+              ) : (
+                <p>Chưa có dự báo</p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/** Thẻ xem nhanh ở Tổng quan: lúc này và các ca còn lại của hôm nay, ngày mai của một cánh đồng. */
 export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
   const { session } = useAuth()
   const located = fields.filter((field) => field.polygon.length || field.pin)
@@ -18,44 +66,63 @@ export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
   const { weather, error } = useFieldWeather(field?.id)
   if (session?.mode !== 'api' || !field) return null
   return (
-    <Panel
-      title="Thời tiết"
-      className="mb-8"
-      aside={<Link to={`${customerWeatherPath}?canhDong=${field.id}`}>Xem các ngày tới</Link>}
-    >
-      <div className="space-y-4 p-5">
+    <section className="weather-card" aria-labelledby="home-weather-title">
+      <div className="weather-card-head">
+        <div className="min-w-0">
+          <h2 id="home-weather-title">Thời tiết</h2>
+          {field.address && (
+            <p>
+              <Icon name="location_on" size={16} />
+              {field.address}
+            </p>
+          )}
+        </div>
         {located.length > 1 ? (
-          <Field label="Cánh đồng" htmlFor="home-weather-field">
+          <>
+            <label htmlFor="home-weather-field" className="sr-only">
+              Cánh đồng
+            </label>
             <Select
               id="home-weather-field"
               value={field.id}
               onChange={setPicked}
               options={located.map((item) => ({ value: item.id, label: item.name }))}
             />
-          </Field>
-        ) : (
-          <p className="font-medium">{field.name}</p>
-        )}
-        {weather ? (
-          <>
-            <div className="grid gap-5 lg:grid-cols-2">
-              {[weather.from, addDays(weather.from, 1)].map((day, index) => (
-                <div key={day}>
-                  <h3 className="mb-2 text-sm font-semibold">
-                    {index ? 'Ngày mai' : 'Hôm nay'}, {dayText(day)}
-                  </h3>
-                  <DayShifts weather={weather} date={day} />
-                </div>
-              ))}
-            </div>
-            <WeatherSource weather={weather} error={error} />
           </>
         ) : (
-          <p role="status" className="text-sm text-on-surface-variant">
-            {error ?? 'Đang lấy thời tiết…'}
-          </p>
+          <span className="truncate text-sm text-on-surface-variant">{field.name}</span>
         )}
       </div>
-    </Panel>
+      {weather ? (
+        <>
+          {error && (
+            <Notice tone="warning" className="m-5">
+              Chưa lấy được số mới, đang hiện số lúc {hourText(weather.fetchedAt)}.
+            </Notice>
+          )}
+          <div className="weather-band">
+            {weather.current && <WeatherNow current={weather.current} />}
+            <DayShifts weather={weather} day={weather.from} title="Hôm nay" />
+            <DayShifts weather={weather} day={addDays(weather.from, 1)} title="Ngày mai" />
+          </div>
+        </>
+      ) : (
+        <p role="status" className="p-5 text-sm text-on-surface-variant">
+          {error ?? 'Đang lấy thời tiết…'}
+        </p>
+      )}
+      <div className="weather-card-foot">
+        {weather && (
+          <p>
+            Dự báo khu vực từ{' '}
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+              {weather.source}
+            </a>{' '}
+            (CC BY 4.0), cập nhật {hourText(weather.fetchedAt)}
+          </p>
+        )}
+        <Link to={`${customerWeatherPath}?canhDong=${field.id}`}>Xem các ngày tới</Link>
+      </div>
+    </section>
   )
 }

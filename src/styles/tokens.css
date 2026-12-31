@@ -64,6 +64,10 @@
   --surface-subtle: #f1f4ec;
   --success: #1f5f3e;
   --warning: #8a5300;
+  --topbar-height: 76px;
+  --rail-text: #d3e0cd;
+  --rail-line: #ffffff24;
+  --rail-hover: #ffffff14;
   --map-ground: #f4f6ef;
   --map-grid: #e3e8db;
   --map-water: #c7d3e8;

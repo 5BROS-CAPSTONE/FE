@@ -9,6 +9,7 @@ import type { Portal } from '@/auth/model'
 import { useAuth } from '@/auth/authContext'
 import PageTransition from '@/motion/PageTransition'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useStoredFlag } from '@/hooks/useStoredFlag'
 import MaintenanceNotice from '@/settings/MaintenanceNotice'
 
 const documentTitles: Record<Portal, string> = {
@@ -36,6 +37,9 @@ export default function AppLayout({
 }: AppLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const desktop = useMediaQuery('(min-width: 1024px)')
+  const [collapsed, setCollapsed] = useStoredFlag('smartdronehub-sidebar-collapsed')
+  /** Máy tính: thanh bên thu lại chỉ còn biểu tượng. Điện thoại vẫn dùng ngăn kéo như cũ. */
+  const rail = desktop && collapsed
   const drawerRef = useRef<HTMLElement>(null)
   const openerRef = useRef<HTMLButtonElement | null>(null)
   const fleet = useFleet()
@@ -92,10 +96,11 @@ export default function AppLayout({
         ref={drawerRef}
         inert={!desktop && !menuOpen}
         aria-hidden={!desktop && !menuOpen}
+        data-rail={rail || undefined}
         role={desktop ? 'complementary' : 'dialog'}
         aria-label="Điều hướng không gian làm việc"
         aria-modal={!desktop && menuOpen ? true : undefined}
-        className={`workspace-sidebar fixed left-0 top-0 z-50 flex h-full w-64 flex-col bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-transform lg:translate-x-0 ${
+        className={`workspace-sidebar fixed left-0 top-0 z-50 flex h-full w-64 flex-col bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] transition-[transform,width] duration-200 lg:translate-x-0 ${rail ? 'lg:w-20' : ''} ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -105,14 +110,24 @@ export default function AppLayout({
             <Icon name="close" />
           </button>
         </div>
-        <Sidebar portal={portal} onNavigate={() => setMenuOpen(false)} />
+        <Sidebar
+          portal={portal}
+          rail={rail}
+          onExpand={() => setCollapsed(false)}
+          onNavigate={() => setMenuOpen(false)}
+        />
       </aside>
 
-      <div className="lg:pl-64" inert={!desktop && menuOpen}>
+      <div
+        className={`min-w-0 transition-[padding] duration-200 ${rail ? 'lg:pl-20' : 'lg:pl-64'}`}
+        inert={!desktop && menuOpen}
+      >
         <Header
           portal={portal}
           actions={headerActions}
           menuOpen={menuOpen}
+          rail={rail}
+          onToggleRail={() => setCollapsed(!rail)}
           onOpenMenu={(button) => {
             openerRef.current = button
             setMenuOpen(true)

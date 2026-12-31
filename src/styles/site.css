@@ -1557,7 +1557,7 @@
   background: #f4f6ef;
   min-height: 100svh;
 }
-.workspace > .lg\:pl-64,
+.workspace > div,
 .workspace main,
 .page-transition {
   min-width: 0;
@@ -1635,7 +1635,7 @@
   color: #7b8c6b;
 }
 .workspace > div > header {
-  height: 76px;
+  height: var(--topbar-height);
   background: #fbfcf8f5;
   box-shadow: none;
   border-bottom: 1px solid var(--line);
@@ -1945,6 +1945,404 @@
   padding: 12px 20px;
   font-size: 14px;
   font-weight: 600;
+}
+.home-cover {
+  overflow: hidden;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+.home-cover-photo,
+.page-scene {
+  position: relative;
+  isolation: isolate;
+  color: #fff;
+}
+.home-cover-photo {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  min-height: 260px;
+  padding: 28px;
+}
+:is(.home-cover-photo, .page-scene) > img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-cover-photo > img {
+  object-position: center 62%;
+}
+/* Chỉ làm tối phía có chữ, phần còn lại để nguyên màu ảnh. */
+.home-cover-photo::before,
+.page-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #0b2219d9, #0b221900 62%);
+}
+.page-scene::before {
+  background: linear-gradient(90deg, #0b2219e0, #0b221900 70%);
+}
+.home-cover-photo h1 {
+  font-size: 32px;
+  line-height: 40px;
+}
+.home-cover-photo p {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.home-cover-photo .site-button {
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.home-cover-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+.home-cover-metrics > .ui-metric {
+  padding: 16px 28px;
+  border: 0;
+  border-radius: 0;
+}
+.home-cover-metrics > .ui-metric:hover {
+  background: var(--surface-subtle);
+}
+.home-steps {
+  display: grid;
+}
+.home-steps > li {
+  display: flex;
+  gap: 14px;
+  padding: 20px;
+}
+.home-steps > li + li {
+  border-top: 1px solid var(--line);
+}
+.home-steps > li > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--forest);
+  border-radius: 50%;
+  color: var(--forest);
+  font-size: 14px;
+  font-weight: 600;
+}
+.home-steps > li[data-done] > span {
+  background: var(--forest);
+  color: #fff;
+}
+.home-steps p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.field-shape {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  fill: var(--lime);
+  stroke: var(--forest);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.field-shape-hole {
+  fill: var(--paper);
+}
+.weather-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+.weather-card-head,
+.weather-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 20px;
+}
+.weather-card-head {
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 639px) {
+  .weather-card-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+.weather-card-head p {
+  display: flex;
+  align-items: start;
+  gap: 4px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.weather-card-head h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.weather-card-foot {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.weather-card-foot a {
+  color: var(--forest);
+  text-decoration: underline;
+}
+.weather-card-foot > a {
+  padding-block: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.weather-now {
+  padding: 20px;
+}
+.weather-now > p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.weather-now > strong {
+  display: block;
+  margin: 4px 0 8px;
+  color: var(--forest);
+  font-size: 44px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.weather-now li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+/* Tab Thời tiết: khối này đứng riêng nên dàn ngang cho gọn. */
+.weather-now-strip > .weather-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+.weather-now-strip strong {
+  margin: 0;
+  font-size: 36px;
+}
+.weather-now-strip ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+.weather-day {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.weather-day h3 {
+  padding: 16px 20px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.weather-day h3 span {
+  margin-left: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.weather-day ul {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.weather-day li {
+  padding: 10px 20px 18px;
+}
+.weather-day li > p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.weather-day li > strong {
+  display: block;
+  margin: 2px 0 6px;
+  font-size: 24px;
+  font-weight: 600;
+}
+.weather-day dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  font-size: 13px;
+}
+.weather-day dt {
+  color: var(--muted);
+}
+.weather-day dd {
+  font-weight: 500;
+}
+@media (min-width: 768px) {
+  .home-cover-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .home-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .home-steps > li + li {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+@media (min-width: 1024px) {
+  .weather-band {
+    display: flex;
+  }
+  .weather-band > .weather-now {
+    flex: 0 0 280px;
+  }
+  /* Mỗi ca rộng bằng nhau dù hôm nay chỉ còn một ca. */
+  .weather-day {
+    flex: 1 1 0;
+    min-width: 0;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .weather-day[data-shifts='2'] {
+    flex-grow: 2;
+  }
+}
+.page-scene {
+  overflow: hidden;
+  min-height: 140px;
+  padding: 24px 28px;
+  border-radius: var(--radius-lg);
+}
+.page-scene--mission > img {
+  object-position: center 70%;
+}
+.page-scene--weather > img {
+  object-position: center 25%;
+}
+.page-scene h1,
+.page-scene p {
+  color: #fff;
+}
+.page-scene .ui-button {
+  background: var(--lime);
+  color: var(--forest-dark);
+}
+/* Thanh bên nền xanh đậm cho mọi role, các phần ngăn nhau bằng đường kẻ. */
+.workspace .workspace-sidebar {
+  border-right: 0;
+  background: var(--forest);
+  color: var(--rail-text);
+}
+.workspace-sidebar .drawer-topbar {
+  border-color: var(--rail-line);
+  color: var(--rail-text);
+}
+/* Cao bằng thanh trên để hai đường kẻ thẳng hàng. */
+.workspace-sidebar .workspace-brand {
+  display: flex;
+  align-items: center;
+  height: var(--topbar-height);
+  padding-block: 0;
+  border-bottom: 1px solid var(--rail-line);
+}
+.workspace-sidebar .brand {
+  color: #fff;
+}
+.workspace-sidebar .workspace-nav-label {
+  padding-block: 18px 8px;
+  color: var(--rail-text);
+}
+.workspace-sidebar nav :is(a, button) {
+  color: var(--rail-text);
+}
+.workspace-sidebar nav :is(a, button) .material-symbols-outlined {
+  color: inherit;
+}
+.workspace-sidebar nav :is(a, button):hover {
+  background: var(--rail-hover);
+  color: #fff;
+}
+.workspace-sidebar nav a[aria-current='page'],
+.workspace-sidebar nav a[aria-current='page']:hover,
+.workspace-sidebar nav > button.bg-primary-fixed {
+  background: var(--lime);
+  color: var(--forest-dark);
+}
+/* Nhóm có mục con: kẻ một đường phía trên để thấy nhóm bắt đầu ở đâu. */
+.workspace-sidebar nav > div {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rail-line);
+}
+.workspace-sidebar nav > div + a {
+  position: relative;
+  margin-top: 17px;
+}
+.workspace-sidebar nav > div + a::before {
+  content: '';
+  position: absolute;
+  inset: -9px 0 auto;
+  border-top: 1px solid var(--rail-line);
+}
+.workspace-sidebar .workspace-sidebar-note {
+  color: var(--rail-text);
+}
+.workspace-sidebar .workspace-sidebar-note small {
+  color: inherit;
+}
+.workspace-sidebar-exit {
+  padding: 12px;
+  border-top: 1px solid var(--rail-line);
+}
+.workspace-sidebar-exit > button {
+  color: var(--rail-text);
+}
+.workspace-sidebar-exit > button:hover {
+  background: var(--rail-hover);
+  color: #fff;
+}
+.workspace-sidebar :focus-visible {
+  outline-color: var(--lime);
+  outline-offset: -2px;
+}
+.workspace-sidebar[data-rail] .workspace-brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+.workspace-sidebar[data-rail] .brand > span {
+  display: none;
+}
+.workspace-sidebar[data-rail] nav a {
+  justify-content: center;
+  padding-inline: 0;
 }
 :is(.workspace--customer, .workspace--staff) main {
   max-width: 1200px;
@@ -3111,7 +3509,20 @@
   .customer-hero {
     padding: 20px;
   }
-  .customer-hero > .site-button {
+  .home-cover-photo::before {
+    background: linear-gradient(0deg, #0b2219e6 30%, #0b221900);
+  }
+  .home-cover-photo {
+    min-height: 240px;
+    padding: 20px;
+  }
+  .home-cover-metrics > .ui-metric {
+    padding: 14px 20px;
+  }
+  .page-scene {
+    padding: 20px;
+  }
+  :is(.customer-hero, .home-cover-photo) > .site-button {
     width: 100%;
     justify-content: center;
   }

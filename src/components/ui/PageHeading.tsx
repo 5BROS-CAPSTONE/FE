@@ -9,7 +9,7 @@ export interface Crumb {
   to?: string
 }
 
-interface PageHeadingProps {
+export interface PageHeadingProps {
   title: ReactNode
   subtitle?: ReactNode
   crumbs?: Crumb[]
@@ -19,14 +19,26 @@ interface PageHeadingProps {
   steps?: ReactNode
   /** Mặc định lấy trang cha trong `crumbs`; trang trong menu không có cha nên không có nút Quay lại. */
   back?: string | (() => void)
+  /** Ảnh nền ruộng cho trang chính của khách; bỏ trống thì tiêu đề trơn như thường. */
+  scene?: 'mission' | 'field' | 'weather' | 'profile'
 }
 
-export default function PageHeading({ title, subtitle, crumbs, badge, actions, steps, back }: PageHeadingProps) {
+export default function PageHeading({ title, subtitle, crumbs, badge, actions, steps, back, scene }: PageHeadingProps) {
   const pathFor = usePortalPath()
   const parent = crumbs?.findLast((crumb) => crumb.to)?.to
   const backTo = back ?? (parent && pathFor(parent))
   return (
-    <div className="mb-5 flex flex-col justify-between gap-space-md border-b border-outline-variant pb-4 md:flex-row md:items-end">
+    <div
+      className={`mb-5 flex flex-col justify-between gap-space-md md:flex-row ${
+        scene ? `page-scene page-scene--${scene} md:items-center` : 'border-b border-outline-variant pb-4 md:items-end'
+      }`}
+    >
+      {scene && (
+        <img
+          src={scene === 'field' || scene === 'profile' ? '/images/terraces-detail.webp' : '/images/terraces-hero.webp'}
+          alt=""
+        />
+      )}
       <div className={`flex min-w-0 flex-col gap-1 ${steps ? 'flex-1' : ''}`}>
         {(crumbs || backTo) && (
           <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">

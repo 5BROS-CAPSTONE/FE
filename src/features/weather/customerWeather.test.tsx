@@ -171,6 +171,14 @@ describe('thẻ thời tiết ở Tổng quan', () => {
     )
   })
 
+  it('hiện địa chỉ của cánh đồng đang chọn; chưa có địa chỉ thì bỏ trống', async () => {
+    const fields = [{ ...place('f1', 'Ruộng A'), address: 'Ấp 3, xã Tân Lập' }, place('f2', 'Ruộng B')]
+    render(renderWorkspace(<HomeWeather fields={fields} />, user))
+    expect(await screen.findByText('Ấp 3, xã Tân Lập')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Cánh đồng'), { target: { value: 'f2' } })
+    await waitFor(() => expect(screen.queryByText('Ấp 3, xã Tân Lập')).toBeNull())
+  })
+
   it('không có cánh đồng nào có vị trí thì không hiện thẻ', () => {
     const { container } = render(renderWorkspace(<HomeWeather fields={[place('f0', 'Chưa ghim', null)]} />, user))
     expect(container.textContent).toBe('')

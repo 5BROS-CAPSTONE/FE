@@ -13,6 +13,7 @@ import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
 import { DayShifts, WeatherSource } from './components'
+import WeatherNow from './WeatherNow'
 import { useFieldWeather } from './useFieldWeather'
 import { listWeatherFields, type FieldWeather, type WeatherFieldPage } from './weatherApi'
 import {
@@ -81,6 +82,7 @@ export default function WeatherPage() {
     <>
       <PageHeading
         title="Thời tiết"
+        scene={customer ? 'weather' : undefined}
         subtitle={
           customer
             ? 'Dự báo theo từng ca cho cánh đồng của bạn.'
@@ -264,7 +266,11 @@ function CustomerForecast({ weather, error }: { weather: FieldWeather; error?: s
       <div className="mb-5">
         <WeatherSource weather={weather} error={error} />
       </div>
-      {weather.current && <CurrentNow current={weather.current} />}
+      {weather.current && (
+        <div className="weather-now-strip mb-5">
+          <WeatherNow current={weather.current} />
+        </div>
+      )}
       <Panel title={all ? 'Dự báo 16 ngày theo ca' : 'Dự báo 7 ngày theo ca'} icon="calendar_month">
         <ul className="divide-y divide-outline-variant px-5">
           {days.slice(0, all ? undefined : shortDays).map((day) => (
