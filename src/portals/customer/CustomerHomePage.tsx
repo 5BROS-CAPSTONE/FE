@@ -14,6 +14,7 @@ import { useRequests } from '@/features/requests/requestsContext'
 import { ticketItems } from '@/features/requests/ticketItems'
 import { ownFields } from '@/features/requests/ticketRules'
 import { upcomingFlights } from '@/features/requests/upcomingFlights'
+import HomeWeather from '@/features/weather/HomeWeather'
 
 export default function CustomerHomePage() {
   const { session } = useAuth()
@@ -67,6 +68,7 @@ export default function CustomerHomePage() {
           <EmptyState icon="task_alt" title="Không có việc nào đang chờ bạn" />
         )}
       </section>
+      <HomeWeather fields={fields} />
       {/* Xếp theo hàng, hai khung cùng hàng cao bằng nhau để không hở khoảng trống ở cột ngắn hơn. */}
       <div className="space-y-5">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

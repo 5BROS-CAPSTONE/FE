@@ -10,6 +10,7 @@ import DocumentPicker from '../components/DocumentPicker'
 import MissionTermsFacts from '../components/MissionTermsFacts'
 import ShiftPicker from '../components/ShiftPicker'
 import { Facts } from '../components/TicketParts'
+import { MissionWeather } from '@/features/weather/components'
 import { shiftAfterDate, vnDate } from '../dates'
 import { mergeFiles } from '../documentRules'
 import { missionTypeLabels } from '../labels'
@@ -349,6 +350,7 @@ function MissionTicketForm({ ticket, fields, presetField, revising }: MissionTic
                   />
                 </Field>
               </div>
+              <MissionWeather fieldId={terms.fieldId} date={terms.date} shift={terms.shift} />
             </div>
           </Panel>
           <Panel title="3. Chi tiết">
