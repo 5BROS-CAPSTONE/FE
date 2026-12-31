@@ -1,4 +1,6 @@
-import { useId, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState, type MouseEvent } from 'react'
+import FieldSearch from './FieldSearch'
+import Segmented from '@/components/ui/Segmented'
 import Icon from '@/components/ui/Icon'
 import type { Point } from '@/features/operations/geometry'
 
@@ -11,7 +13,7 @@ export interface MapShape {
   tone?: 'current' | 'proposal' | 'inactive'
 }
 
-interface FieldMapProps {
+export interface FieldMapProps {
   title: string
   shapes: MapShape[]
   /** Có hàm này thì bấm vào bản đồ để đặt đỉnh ranh giới. */
@@ -58,159 +60,51 @@ function projection(points: Point[]) {
   }
 }
 
-export default function FieldMap({
-  title,
-  shapes,
-  onCloseBoundary,
-  onAddPoint,
-  draft = [],
-  legend,
-  selectedId,
-  onSelect,
-}: FieldMapProps) {
-  const gridId = useId().replaceAll(':', '')
-  const view = projection(shapes.flatMap((shape) => [...shape.polygon, ...(shape.pin ? [shape.pin] : [])]))
-  const path = (points: Point[]) => points.map((point) => view.toScreen(point).join(',')).join(' ')
-  const addPoint = (event: MouseEvent<SVGSVGElement>) => {
-    const box = event.currentTarget.getBoundingClientRect()
-    if (!onAddPoint || !box.width) return
-    onAddPoint(
-      view.toPoint(((event.clientX - box.left) / box.width) * width, ((event.clientY - box.top) / box.height) * height),
-    )
-  }
+const LiveMap = lazy(() => import('./LiveFieldMap'))
+const layers = [
+  { value: 'grid', label: 'Sơ đồ' },
+  { value: 'satellite', label: 'Vệ tinh' },
+  { value: 'street', label: 'Đường đi' },
+] as const
+
+export default function FieldMap(props: FieldMapProps) {
+  const name = useId()
+  const [target, setTarget] = useState<Point | null>(null)
+  const [layer, setLayer] = useState<(typeof layers)[number]['value']>('grid')
   return (
     <figure className="overflow-hidden rounded-lg border border-outline-variant bg-surface">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={title}
-        className={`mx-auto block w-full max-w-3xl ${onAddPoint ? 'cursor-crosshair' : ''}`}
-        onClick={addPoint}
-      >
-        <defs>
-          <pattern id={gridId} width="24" height="24" patternUnits="userSpaceOnUse">
-            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--map-grid)" />
-          </pattern>
-        </defs>
-        <rect width={width} height={height} fill="var(--map-ground)" />
-        <rect width={width} height={height} fill={`url(#${gridId})`} />
-        {shapes.map((shape) => {
-          const style = styles[shape.tone ?? 'current']
-          const anchor = shape.polygon.length ? shape.polygon : shape.pin ? [shape.pin] : []
-          if (!anchor.length) return null
-          const screen = anchor.map(view.toScreen)
-          const x = screen.reduce((sum, point) => sum + point[0], 0) / screen.length
-          const y = screen.reduce((sum, point) => sum + point[1], 0) / screen.length
-          return (
-            <g
-              key={shape.id}
-              onClick={onSelect && (() => onSelect(shape.id))}
-              className={onSelect && 'cursor-pointer'}
-              opacity={selectedId && selectedId !== shape.id ? 0.6 : 1}
-            >
-              <title>{shape.label}</title>
-              {shape.polygon.length > 0 ? (
-                <polygon
-                  points={path(shape.polygon)}
-                  fill={style.fill}
-                  fillOpacity=".85"
-                  stroke={style.stroke}
-                  strokeWidth={selectedId === shape.id ? 4 : 2}
-                  strokeDasharray={style.dash}
-                />
-              ) : (
-                <path
-                  transform={`translate(${x - 9},${y - 26})`}
-                  d="M9 0C4 0 0 4 0 9c0 6.500 9 17 9 17s9-10.500 9-17C18 4 14 0 9 0z"
-                  fill={style.pin}
-                />
-              )}
-            </g>
-          )
-        })}
-        {onCloseBoundary && draft.length > 1 && (
-          <polyline points={path(draft)} fill="none" stroke="var(--forest)" strokeWidth="2" />
-        )}
-        {!onCloseBoundary && draft.length > 1 && (
-          <polygon
-            points={path(draft)}
-            fill="var(--lime)"
-            fillOpacity=".6"
-            stroke="var(--forest)"
-            strokeWidth="2"
-            strokeDasharray={draft.length < 3 ? '4 4' : undefined}
+      <FieldSearch
+        onChoose={(point) => {
+          setTarget(point)
+          if (point && layer === 'grid') setLayer('satellite')
+        }}
+      />
+      <div className="p-2 [&_.ui-segmented]:!grid-flow-col">
+        <Segmented
+          name={name}
+          label="Nền bản đồ"
+          options={[...layers]}
+          value={layer}
+          onChange={(value) => {
+            if (value === 'grid') setTarget(null)
+            setLayer(value)
+          }}
+        />
+      </div>
+      {layer === 'grid' ? (
+        <Diagram {...props} />
+      ) : (
+        <Suspense fallback={<p className="p-4">Đang mở bản đồ…</p>}>
+          <LiveMap
+            {...props}
+            layer={layer}
+            center={defaultCenter}
+            target={target}
+            onClearTarget={() => setTarget(null)}
           />
-        )}
-        {/* Nhãn vẽ sau cùng để không bị ranh giới đang vẽ che mất. */}
-        {shapes.map((shape) => {
-          const screen = (shape.polygon.length ? shape.polygon : shape.pin ? [shape.pin] : []).map(view.toScreen)
-          if (!screen.length) return null
-          const x = screen.reduce((sum, point) => sum + point[0], 0) / screen.length
-          const y = screen.reduce((sum, point) => sum + point[1], 0) / screen.length
-          const area = shape.polygon.length > 0
-          return (
-            <text
-              key={shape.id}
-              x={area ? x : Math.min(Math.max(x, 60), width - 60)}
-              y={shape.tone === 'proposal' ? Math.min(...screen.map((point) => point[1])) - 8 : area ? y + 4 : y + 17}
-              textAnchor="middle"
-              pointerEvents="none"
-              fontSize="14"
-              fill={shape.tone === 'proposal' ? 'var(--warning)' : 'var(--ink)'}
-            >
-              {shape.label}
-            </text>
-          )
-        })}
-        {draft.map((point, index) => {
-          const [x, y] = view.toScreen(point)
-          if (!onCloseBoundary) {
-            return <circle key={index} cx={x} cy={y} r="5" fill="var(--paper)" stroke="var(--forest)" strokeWidth="2" />
-          }
-          const first = index === 0
-          return (
-            <g
-              key={index}
-              transform={`translate(${x},${y})`}
-              role={first ? 'button' : undefined}
-              aria-label={first ? 'Điểm 1, khép ranh giới' : undefined}
-              tabIndex={first ? 0 : undefined}
-              className={first ? 'cursor-pointer' : undefined}
-              onClick={(event) => {
-                event.stopPropagation()
-                if (first) onCloseBoundary()
-              }}
-              onKeyDown={
-                first
-                  ? (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        onCloseBoundary()
-                      }
-                    }
-                  : undefined
-              }
-            >
-              <circle
-                r={first ? 14 : 11}
-                fill={first ? 'var(--forest)' : 'var(--paper)'}
-                stroke="var(--forest)"
-                strokeWidth="2"
-              />
-              <text
-                textAnchor="middle"
-                dominantBaseline="central"
-                fontSize={index >= 99 ? 10 : 13}
-                fontWeight="bold"
-                fill={first ? 'var(--paper)' : 'var(--forest)'}
-              >
-                {index + 1}
-              </text>
-            </g>
-          )
-        })}
-      </svg>
-      {legend && (
+        </Suspense>
+      )}
+      {props.legend && (
         <figcaption className="flex flex-wrap gap-4 border-t border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-sm text-on-surface-variant">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm border border-primary bg-primary-fixed" />
@@ -223,5 +117,186 @@ export default function FieldMap({
         </figcaption>
       )}
     </figure>
+  )
+}
+
+function Diagram({ title, shapes, onCloseBoundary, onAddPoint, draft = [], selectedId, onSelect }: FieldMapProps) {
+  const gridId = useId().replaceAll(':', '')
+  const [start] = useState(draft)
+  const diagram = useRef<SVGSVGElement>(null)
+  const [frame, setFrame] = useState({ x: 0, y: 0, scale: 1 })
+
+  useEffect(() => {
+    const element = diagram.current!
+    const zoom = (event: WheelEvent) => {
+      if (!event.deltaY) return
+      const box = element.getBoundingClientRect()
+      if (!box.width || !box.height) return
+      event.preventDefault()
+      const u = (event.clientX - box.left) / box.width
+      const v = (event.clientY - box.top) / box.height
+      const delta = event.deltaMode === 0 ? event.deltaY : Math.sign(event.deltaY) * 100
+      setFrame((current) => {
+        const scale = Math.min(8, Math.max(1, current.scale * Math.exp(-delta * (event.ctrlKey ? 0.012 : 0.002))))
+        if (scale === current.scale) return current
+        if (scale === 1) return { x: 0, y: 0, scale }
+        const shift = 1 / current.scale - 1 / scale
+        return {
+          x: Math.max(0, Math.min(width - width / scale, current.x + u * width * shift)),
+          y: Math.max(0, Math.min(height - height / scale, current.y + v * height * shift)),
+          scale,
+        }
+      })
+    }
+    element.addEventListener('wheel', zoom, { passive: false })
+    return () => element.removeEventListener('wheel', zoom)
+  }, [])
+  const view = projection([
+    ...shapes.flatMap((shape) => [...shape.polygon, ...(shape.pin ? [shape.pin] : [])]),
+    ...start,
+  ])
+  const path = (points: Point[]) => points.map((point) => view.toScreen(point).join(',')).join(' ')
+  const addPoint = (event: MouseEvent<SVGSVGElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    if (!onAddPoint || !box.width) return
+    onAddPoint(
+      view.toPoint(
+        frame.x + (((event.clientX - box.left) / box.width) * width) / frame.scale,
+        frame.y + (((event.clientY - box.top) / box.height) * height) / frame.scale,
+      ),
+    )
+  }
+  return (
+    <svg
+      ref={diagram}
+      viewBox={[frame.x, frame.y, width / frame.scale, height / frame.scale].join(' ')}
+      role="img"
+      aria-label={title}
+      className={`mx-auto block w-full max-w-3xl ${onAddPoint ? 'cursor-crosshair' : ''}`}
+      onClick={addPoint}
+    >
+      <defs>
+        <pattern id={gridId} width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--map-grid)" />
+        </pattern>
+      </defs>
+      <rect width={width} height={height} fill="var(--map-ground)" />
+      <rect width={width} height={height} fill={`url(#${gridId})`} />
+      {shapes.map((shape) => {
+        const style = styles[shape.tone ?? 'current']
+        const anchor = shape.polygon.length ? shape.polygon : shape.pin ? [shape.pin] : []
+        if (!anchor.length) return null
+        const screen = anchor.map(view.toScreen)
+        const x = screen.reduce((sum, point) => sum + point[0], 0) / screen.length
+        const y = screen.reduce((sum, point) => sum + point[1], 0) / screen.length
+        return (
+          <g
+            key={shape.id}
+            onClick={onSelect && (() => onSelect(shape.id))}
+            className={onSelect && 'cursor-pointer'}
+            opacity={selectedId && selectedId !== shape.id ? 0.6 : 1}
+          >
+            <title>{shape.label}</title>
+            {shape.polygon.length > 0 ? (
+              <polygon
+                points={path(shape.polygon)}
+                fill={style.fill}
+                fillOpacity=".85"
+                stroke={style.stroke}
+                strokeWidth={selectedId === shape.id ? 4 : 2}
+                strokeDasharray={style.dash}
+              />
+            ) : (
+              <path
+                transform={`translate(${x - 9},${y - 26})`}
+                d="M9 0C4 0 0 4 0 9c0 6.500 9 17 9 17s9-10.500 9-17C18 4 14 0 9 0z"
+                fill={style.pin}
+              />
+            )}
+          </g>
+        )
+      })}
+      {onCloseBoundary && draft.length > 1 && (
+        <polyline points={path(draft)} fill="none" stroke="var(--forest)" strokeWidth="2" />
+      )}
+      {!onCloseBoundary && draft.length > 1 && (
+        <polygon
+          points={path(draft)}
+          fill="var(--lime)"
+          fillOpacity=".6"
+          stroke="var(--forest)"
+          strokeWidth="2"
+          strokeDasharray={draft.length < 3 ? '4 4' : undefined}
+        />
+      )}
+      {/* Nhãn vẽ sau cùng để không bị ranh giới đang vẽ che mất. */}
+      {shapes.map((shape) => {
+        const screen = (shape.polygon.length ? shape.polygon : shape.pin ? [shape.pin] : []).map(view.toScreen)
+        if (!screen.length) return null
+        const x = screen.reduce((sum, point) => sum + point[0], 0) / screen.length
+        const y = screen.reduce((sum, point) => sum + point[1], 0) / screen.length
+        const area = shape.polygon.length > 0
+        return (
+          <text
+            key={shape.id}
+            x={area ? x : Math.min(Math.max(x, 60), width - 60)}
+            y={shape.tone === 'proposal' ? Math.min(...screen.map((point) => point[1])) - 8 : area ? y + 4 : y + 17}
+            textAnchor="middle"
+            pointerEvents="none"
+            fontSize="14"
+            fill={shape.tone === 'proposal' ? 'var(--warning)' : 'var(--ink)'}
+          >
+            {shape.label}
+          </text>
+        )
+      })}
+      {draft.map((point, index) => {
+        const [x, y] = view.toScreen(point)
+        if (!onCloseBoundary) {
+          return <circle key={index} cx={x} cy={y} r="5" fill="var(--paper)" stroke="var(--forest)" strokeWidth="2" />
+        }
+        const first = index === 0
+        return (
+          <g
+            key={index}
+            transform={`translate(${x},${y})`}
+            role={first ? 'button' : undefined}
+            aria-label={first ? 'Điểm 1, khép ranh giới' : undefined}
+            tabIndex={first ? 0 : undefined}
+            className={first ? 'cursor-pointer' : undefined}
+            onClick={(event) => {
+              event.stopPropagation()
+              if (first) onCloseBoundary()
+            }}
+            onKeyDown={
+              first
+                ? (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      onCloseBoundary()
+                    }
+                  }
+                : undefined
+            }
+          >
+            <circle
+              r={first ? 14 : 11}
+              fill={first ? 'var(--forest)' : 'var(--paper)'}
+              stroke="var(--forest)"
+              strokeWidth="2"
+            />
+            <text
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={index >= 99 ? 10 : 13}
+              fontWeight="bold"
+              fill={first ? 'var(--paper)' : 'var(--forest)'}
+            >
+              {index + 1}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
   )
 }
