@@ -61,6 +61,9 @@ function SharedFleet({ session, children }: { session: AuthSession | null; child
   )
 }
 
+/** Các địa chỉ của UAV Profile là cùng một màn, đổi dòng drone thì không che cả trang. */
+const onProfiles = (scope: string) => scope.startsWith('/staff/uav-profiles')
+
 const empty: FleetData = { profiles: [], batteries: [], drones: [], maintenance: [] }
 const blocked = () => ({ ok: false as const, error: 'Chưa có quyền truy cập đội drone.' })
 function EmptyFleet({ children }: { children: ReactNode }) {
@@ -149,7 +152,9 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         </button>
       </div>
     )
-  if (!snapshot || loaded !== scope) return <Loading variant="page">Đang tải đội drone và pin</Loading>
+  const refreshing = loaded !== scope
+  if (!snapshot || (refreshing && !(onProfiles(loaded) && onProfiles(scope))))
+    return <Loading variant="page">Đang tải đội drone và pin</Loading>
   const records = snapshot
   const data: FleetData = {
     profiles: snapshot.profiles,
@@ -178,6 +183,7 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         ...data,
         data,
         send,
+        refreshing,
         reload,
         toast,
         notify: setToast,

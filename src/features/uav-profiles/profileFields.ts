@@ -1,5 +1,5 @@
-import { vnDate } from '@/features/requests/dates'
-import { capabilities } from '@/features/fleet/labels'
+import { formatDay, vnDate } from '@/features/requests/dates'
+import { capabilities, capabilityLabels } from '@/features/fleet/labels'
 import type { Capability, ProfileSpecs } from '@/types'
 
 type TextKey = 'manufacturer' | 'model' | 'sourceUrl' | 'sourceDate'
@@ -178,3 +178,20 @@ export const specGroups: { title: string; icon: string; hint: string; keys: Nume
 
 export const specText = (specs: ProfileSpecs, key: NumericKey) =>
   specs[key] === null ? 'Hãng không công bố' : `${specs[key]} ${numericFields[key].unit}`
+
+/** Những mục khác nhau giữa hai phiên bản, theo đúng thứ tự trên form. */
+export function specChanges(before: ProfileSpecs, after: ProfileSpecs) {
+  const abilities = (specs: ProfileSpecs) => specs.capabilities.map((item) => capabilityLabels[item]).join(', ')
+  const rows: [label: string, textOf: (specs: ProfileSpecs) => string][] = [
+    ...Object.values(numericFields).map(({ key, label }): [string, (specs: ProfileSpecs) => string] => [
+      label,
+      (specs) => specText(specs, key),
+    ]),
+    ['Năng lực', abilities],
+    ['Link nguồn thông số', (specs) => specs.sourceUrl],
+    ['Ngày truy cập nguồn', (specs) => (specs.sourceDate ? formatDay(specs.sourceDate) : '')],
+  ]
+  return rows
+    .map(([label, textOf]) => ({ label, from: textOf(before) || 'trống', to: textOf(after) || 'trống' }))
+    .filter(({ from, to }) => from !== to)
+}

@@ -50,6 +50,7 @@ export function useFleetWork() {
   return {
     fleet: fleet.data,
     remote: !!fleet.send,
+    refreshing: !!fleet.refreshing,
     requests: data,
     flying,
     drones: fleet.drones.map(live),

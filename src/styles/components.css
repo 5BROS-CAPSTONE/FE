@@ -126,12 +126,6 @@
 .ui-form-layout {
   padding-bottom: calc(var(--form-action-height, 80px) + 32px);
 }
-.profile-progress {
-  display: block;
-  width: 100%;
-  height: 8px;
-  accent-color: var(--forest);
-}
 /* Ô vuông chứa biểu tượng, ở thẻ số liệu và đầu dòng danh sách. */
 .ui-icon-tile {
   display: grid;
@@ -186,7 +180,6 @@
 .choice-tiles input {
   accent-color: var(--forest);
 }
-/* Thang điểm 0–1 chia ba đoạn: không bay, có điều kiện, bay. */
 .ui-row-menu {
   position: fixed;
   z-index: 90;

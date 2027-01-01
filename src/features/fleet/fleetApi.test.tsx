@@ -409,3 +409,47 @@ it('Expert đọc nhiều trang profile và giữ thông số ngoài form khi s�
   })
   expect(server.mock.calls).toHaveLength(2)
 })
+
+it('đổi dòng drone ở UAV Profile: danh sách và thông số vẫn hiện trong lúc tải phần riêng', async () => {
+  const first = { ...profile, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }
+  const other = { ...first, id: 'profile-b', modelName: 'Agras T50' }
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const path = new URL(input).pathname.slice('/api/v1'.length)
+      if (path === '/uav-profiles/profile-b/versions') await held
+      if (path.endsWith('/versions')) return Response.json(group([{ ...first, changeReason: 'Khởi tạo' }]))
+      if (path.endsWith('/lifecycle'))
+        return Response.json({
+          drones: [{ id: 'd1', name: 'Drone ' + path.slice(14, 23), serial: 'S', status: 'AVAILABLE' }],
+        })
+      if (path === '/uav-profiles') return Response.json(group([first, other]))
+      throw new Error(path)
+    }),
+  )
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Routes />
+      </FleetProvider>,
+      {
+        portal: 'staff',
+        mode: 'api',
+        route: '/staff/uav-profiles',
+        user: { roles: ['EXPERT'] },
+        permissions: ['uav-profile:read'],
+      },
+    ),
+  )
+  const user = userEvent.setup()
+  expect(await screen.findByText('Drone profile-i')).toBeTruthy()
+  await user.click(screen.getByRole('link', { name: /Agras T50/ }))
+  const sheet = within(screen.getByRole('article', { name: 'Agras T50' }))
+  expect(sheet.getByText('Đang tải lịch sử phiên bản')).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Agras T25/ })).toBeTruthy()
+  release()
+  expect(await sheet.findByText('Drone profile-b')).toBeTruthy()
+  expect(sheet.queryByText('Đang tải lịch sử phiên bản')).toBeNull()
+})

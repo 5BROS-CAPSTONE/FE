@@ -121,15 +121,13 @@ it('sửa UAV Profile thành phiên bản mới và xem lại được bản cũ
   expect(screen.getByRole('dialog').textContent).toContain('Khác phiên bản hiện hành: 7 m/s')
 })
 
-it('nút xem ở danh sách UAV Profile mở popup thông số, từ đó sang được trang chi tiết', async () => {
+it('chọn dòng drone ở danh sách UAV Profile thì hiện ngay thông số của dòng đó', async () => {
   const user = open('/staff/uav-profiles')
-  await click(user, 'Xem chi tiết Agras T30')
-  const popup = screen.getByRole('dialog').textContent
-  expect(popup).toContain('Thông số Agras T30 – phiên bản v1')
-  expect(popup).toContain('66.5 kg')
-  expect(popup).not.toContain('Khác phiên bản hiện hành')
-  await confirm(user, 'Mở trang chi tiết')
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Agras T30')
+  await user.click(screen.getByRole('link', { name: /Agras T30/ }))
+  const sheet = screen.getByRole('article', { name: 'Agras T30' }).textContent
+  expect(sheet).toContain('phiên bản v1')
+  expect(sheet).toContain('66.5 kg')
+  expect(sheet).not.toContain('Khác phiên bản hiện hành')
 })
 
 it('không ngưng được profile còn drone, và chỉ rõ là drone nào', async () => {
@@ -204,20 +202,12 @@ const headers = (name: string) =>
     .getAllByRole('columnheader')
     .map((item) => item.textContent)
 
-it('các danh sách đủ cột như prototype', () => {
+it('các danh sách đủ thông tin như prototype', () => {
   open('/staff/uav-profiles')
-  expect(headers('Danh sách UAV Profile')).toEqual([
-    'Tên model',
-    'Hãng',
-    'Phiên bản',
-    'Tải trọng tối đa',
-    'Gió tối đa',
-    'Số pin / drone',
-    'Số drone đang dùng',
-    'Trạng thái',
-    'Thao tác',
-  ])
-  expect(text()).toContain('Hiển thị 1 - 4 trong tổng số 4 hồ sơ')
+  expect(within(screen.getByRole('navigation', { name: 'Các dòng drone' })).getAllByRole('link')).toHaveLength(4)
+  const profile = screen.getByRole('article', { name: 'Agras T20P' }).textContent
+  for (const part of ['DJI', 'v2', '20 kg', '6 m/s', '1 cái', '3 drone', 'Đang hoạt động'])
+    expect(profile).toContain(part)
   open('/staff/drones')
   expect(headers('Danh sách drone')).toEqual([
     'Tên drone',
@@ -298,13 +288,15 @@ it('chuông báo việc đang chờ Kỹ thuật viên và mở đúng chỗ x�
 it('Expert cũng tạo, sửa, ngưng được UAV Profile; Manager chỉ xem', async () => {
   const user = open('/staff/uav-profiles', 'EXPERT')
   expect(screen.getByRole('button', { name: /Tạo UAV Profile/ })).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Chỉnh sửa Agras T50' })).toBeTruthy()
-  await click(user, 'Ngưng sử dụng Agras T50')
+  await user.click(screen.getByRole('link', { name: /Agras T50/ }))
+  expect(screen.getByRole('button', { name: 'Chỉnh sửa' })).toBeTruthy()
+  await click(user, 'Ngưng sử dụng')
   await confirm(user, 'Xác nhận ngưng')
-  expect(screen.queryByRole('button', { name: 'Chỉnh sửa Agras T50' })).toBeNull()
+  expect(screen.getByRole('article', { name: 'Agras T50' }).textContent).toContain('Ngưng sử dụng')
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
   open('/staff/uav-profiles', 'MANAGER')
-  expect(screen.getByRole('button', { name: 'Xem chi tiết Agras T20P' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: /Tạo UAV Profile|(Chỉnh sửa|Ngưng sử dụng) Agras/ })).toBeNull()
+  expect(screen.getByRole('article', { name: 'Agras T20P' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Tạo UAV Profile|Chỉnh sửa|Ngưng sử dụng/ })).toBeNull()
 })
 
 it('nút ngưng UAV Profile theo đúng quyền uav-profile:retire, không theo quyền sửa', () => {

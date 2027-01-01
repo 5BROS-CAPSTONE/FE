@@ -8,12 +8,10 @@ interface ProfileSpecDialogProps {
   profile: UavProfile
   version: ProfileVersion
   onClose: () => void
-  /** Mở trang chi tiết, dùng khi xem nhanh từ danh sách. */
-  onOpen?: () => void
 }
 
 /** Thông số của một phiên bản; phiên bản cũ thì chỉ rõ mục khác bản hiện hành. */
-export default function ProfileSpecDialog({ profile, version, onClose, onOpen }: ProfileSpecDialogProps) {
+export default function ProfileSpecDialog({ profile, version, onClose }: ProfileSpecDialogProps) {
   return (
     <Modal
       wide
@@ -21,16 +19,7 @@ export default function ProfileSpecDialog({ profile, version, onClose, onOpen }:
       title={`Thông số ${profile.model} – phiên bản v${version.version}`}
       description={`Tạo ngày ${formatMoment(version.createdAt)} · Người tạo: ${version.createdBy} · Lý do: ${version.note || '—'}`}
       onClose={onClose}
-      footer={
-        <>
-          {onOpen && (
-            <Button variant="outline" onClick={onOpen}>
-              Mở trang chi tiết
-            </Button>
-          )}
-          <Button onClick={onClose}>Đóng</Button>
-        </>
-      }
+      footer={<Button onClick={onClose}>Đóng</Button>}
     >
       <SpecFacts specs={version.specs} current={version.version === profile.version ? undefined : profile} />
     </Modal>
