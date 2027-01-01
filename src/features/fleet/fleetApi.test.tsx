@@ -226,6 +226,19 @@ it('hiển thị tên người mở phiếu và ẩn ID tại danh sách lẫn c
   expect(document.body.textContent).toContain('Người đóng phiếu')
 })
 
+it('Tổng quan của Kỹ thuật viên tải cả phiếu bảo trì đã đóng', async () => {
+  mockFleet()
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Routes />
+      </FleetProvider>,
+      { portal: 'staff', route: '/staff', mode: 'api', user: { roles: ['TECHNICIAN'] } },
+    ),
+  )
+  expect(await screen.findByText('1 lần bảo trì')).toBeTruthy()
+})
+
 it('ẩn sửa và ngưng với pin đã ngưng kể cả khi thiếu ngày', async () => {
   mockFleet({ ...battery, status: 'RETIRED' })
   render(

@@ -8511,3 +8511,244 @@
 .podium strong {
   font-weight: 600;
 }
+/* Tổng quan của Kỹ thuật viên */
+.technician-items {
+  overflow-y: auto;
+  max-height: 340px;
+}
+.technician-items b {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.technician-items a:hover b {
+  background: var(--lime);
+}
+.overview .repair-calendar {
+  flex: none;
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+}
+.stock-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.stock-legend > li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.stock-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.stock {
+  padding: 16px 20px 20px;
+}
+.stock-rows {
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+  font-size: 14px;
+}
+.stock-rows strong {
+  font-weight: 600;
+}
+.stock-rows small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.stock-rows div {
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+  height: 14px;
+  margin-block: 6px;
+  border-radius: 7px;
+}
+.stock-rows i {
+  flex: 0 1 0;
+  transition: flex-grow 0.6s var(--ease-out);
+  animation: repair-grow 0.6s var(--ease-out) backwards;
+}
+.stock-rows i[hidden] {
+  display: none;
+}
+.soh-scatter {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 16px 20px 18px;
+}
+.soh-scatter-plot {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: minmax(190px, 1fr) auto;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.soh-scatter-plot > :first-child {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.soh-scatter-plot > [role='group'] {
+  position: relative;
+  border-bottom: 1px solid var(--line-strong);
+  background:
+    linear-gradient(var(--line) 0 0) top / 100% 1px no-repeat,
+    linear-gradient(var(--line) 0 0) center / 100% 1px no-repeat;
+}
+.soh-scatter-plot > p {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.soh-scatter-plot button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--paper);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform 0.2s var(--ease-out);
+  animation: soh-dot-in 0.45s var(--ease-out) backwards;
+}
+/* Vùng bấm rộng hơn chấm. */
+.soh-scatter-plot button::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.soh-scatter-plot button[aria-pressed='true'] {
+  z-index: 1;
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--forest);
+  transform: scale(1.2);
+}
+@keyframes soh-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+.soh-scatter-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 36px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+  animation: overview-number 0.3s var(--ease-out);
+}
+.soh-scatter-pick strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.soh-scatter-pick ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.soh-scatter-pick a {
+  display: block;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  color: var(--forest);
+  font-size: 13px;
+  font-weight: 600;
+}
+.soh-scatter-pick a:hover {
+  background: var(--lime);
+}
+.flight-week {
+  overflow-x: auto;
+}
+.flight-week table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.flight-week thead th {
+  padding: 10px 4px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.flight-week small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.flight-week tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 104px;
+  padding-left: 20px;
+  background: var(--paper);
+  text-align: left;
+}
+.flight-week tbody tr {
+  border-top: 1px solid var(--line);
+}
+.flight-week tbody th {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.flight-week a:hover {
+  text-decoration: underline;
+}
+.flight-week td {
+  height: 46px;
+  padding: 5px 4px;
+  border-left: 1px solid var(--line);
+  vertical-align: middle;
+}
+.flight-week [data-today] {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+.flight-week td > span {
+  display: block;
+  padding: 5px 2px;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  animation: overview-number 0.45s var(--ease-out) backwards;
+}
+.flight-week td > span + span {
+  margin-top: 4px;
+}
+.flight-week td > [data-tone='amber'] {
+  background: #b5650f;
+}
+.operation-panel > .stock-legend {
+  margin-top: auto;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}

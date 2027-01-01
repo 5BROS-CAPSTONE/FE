@@ -100,7 +100,11 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
   const [loaded, setLoaded] = useState('')
   const token = session.accessToken
   const permissions = session.permissions
-  const scope = pathname.match(/^\/staff\/(?:drones|uav-profiles|pin|bao-tri)(?:\/[^/]+)?/)?.[0] ?? '/'
+  // Tổng quan của Kỹ thuật viên vẽ cả lịch bảo trì nên cần đủ phiếu như tab Bảo trì.
+  const showsRepairs = /^\/staff\/?$/.test(pathname) && session.user.roles.includes('TECHNICIAN')
+  const scope = showsRepairs
+    ? '/staff/bao-tri'
+    : (pathname.match(/^\/staff\/(?:drones|uav-profiles|pin|bao-tri)(?:\/[^/]+)?/)?.[0] ?? '/')
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const request = ++generation.current
