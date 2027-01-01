@@ -6,6 +6,10 @@ import type { RunResult } from './useSampleStore'
 
 export interface FleetStore extends FleetData {
   send?: <T>(command: FleetCommand<T>, success: string) => Promise<T>
+  /** Tải ngầm lại từ máy chủ; lỗi thì giữ bản đang xem. Bản demo không có. */
+  reload?: () => Promise<void>
+  /** Đang tải phần riêng của mục vừa chọn; dữ liệu chung vẫn xem được. */
+  refreshing?: boolean
   data: FleetData
   toast: string | null
   notify: (message: string) => void

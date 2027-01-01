@@ -8,6 +8,7 @@ import { openProposals } from '@/features/manager/reports'
 import { missionTypeLabels } from '@/features/requests/labels'
 import type { MissionType } from '@/features/requests/types'
 import { ProposalNotice } from './PolicyBits'
+import RuleGauge from './RuleGauge'
 import {
   activeActions,
   amount,
@@ -203,9 +204,12 @@ export default function RuleFormDialog({ rule }: { rule?: SafetyRule }) {
           />
         </Field>
         {ready && (
-          <p className="text-body-md sm:col-span-2" aria-live="polite">
-            Vi phạm khi: <strong className="font-semibold">{conditionText(values)}</strong>
-          </p>
+          <div className="grid gap-3 sm:col-span-2">
+            <p className="text-body-md" aria-live="polite">
+              Vi phạm khi: <strong className="font-semibold">{conditionText(values)}</strong>
+            </p>
+            {!ruleErrors(policy, values, !rule).limit && <RuleGauge rule={values} />}
+          </div>
         )}
       </fieldset>
       <Field

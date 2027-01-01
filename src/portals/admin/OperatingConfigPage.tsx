@@ -1,14 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import Loading from '@/components/ui/Loading'
 import { ApiError, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
 import { FormActionBar } from '@/components/ui/FormFields'
+import Icon from '@/components/ui/Icon'
+import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
-import { Notice, PageIntro, tableClass, tdClass, thClass } from '@/features/operations/OperationUi'
+import { Notice } from '@/features/operations/OperationUi'
 import { formatDateTime } from './adminHelpers'
 import ConfirmChangesDialog from './ConfirmChangesDialog'
-import { BatteryBar, OperatingNumber } from './OperatingControls'
+import { ChargeChart, FlightBattery, OperatingNumber, OperatingValue, Rolling } from './OperatingControls'
 import {
   fromOperatingDraft,
   getOperatingConfig,
@@ -16,14 +19,12 @@ import {
   operatingErrors,
   operatingKeys,
   operatingProblem,
-  operatingText,
   saveOperatingConfig,
   toOperatingDraft,
   type OperatingConfigState,
   type OperatingDraft,
   type OperatingKey,
 } from './operatingConfigApi'
-import { SettingCard } from './SettingsControls'
 
 /** Giờ hết hạn của số đo lấy lúc 08:00, ví dụ "08:45" hoặc "08:00 hôm sau". */
 function expiresAt(minutes: number) {
@@ -76,7 +77,9 @@ export default function OperatingConfigPage() {
 
   const current = state?.current ?? null
   const saved = current?.values
-  const errors = showErrors ? operatingErrors(draft) : {}
+  // Gõ sai thì báo ngay; ô còn trống thì đợi tới lúc bấm Lưu.
+  const problems = operatingErrors(draft)
+  const errorOf = (key: OperatingKey) => (showErrors || draft[key].trim() ? problems[key] : undefined)
   const missing = operatingKeys.filter((key) => !draft[key].trim()).length
   const touched = operatingKeys.some((key) => draft[key] !== toOperatingDraft(saved)[key])
   const changes = operatingChanges(saved, fromOperatingDraft(draft))
@@ -109,35 +112,39 @@ export default function OperatingConfigPage() {
     }
   }
 
-  const number = (name: OperatingKey) =>
+  const isChanged = (key: OperatingKey) => !!saved && Number(draft[key]) !== saved[key]
+  /** Số đang chọn, null khi chưa nhập hoặc nhập sai. */
+  const chosen = (key: OperatingKey) => (problems[key] ? null : Number(draft[key]))
+  const control = (name: OperatingKey, dial = false) =>
     edits ? (
       <OperatingNumber
         name={name}
+        dial={dial}
         value={draft[name]}
         saved={saved?.[name]}
-        error={errors[name]}
+        error={errorOf(name)}
         onChange={(next) => {
           setDone('')
           setDraft((value) => ({ ...value, [name]: next }))
         }}
       />
     ) : (
-      saved && <p className="text-display tabular-nums text-on-surface">{operatingText(name, saved[name])}</p>
+      saved && <OperatingValue name={name} value={saved[name]} dial={dial} />
     )
-
-  /** Ví dụ chỉ hiện khi mọi số nó cần đều đã nhập đúng. */
-  const example = (names: OperatingKey[], text: (...values: number[]) => ReactNode) =>
-    names.some((name) => operatingProblem(name, draft[name]))
-      ? 'Chọn số để xem ví dụ.'
-      : text(...names.map((name) => Number(draft[name])))
+  const weather = chosen('weatherTtlMinutes')
+  const soc = chosen('socTtlMinutes')
+  const soh = chosen('sohMaxAgeDays')
+  const reserve = chosen('energyReservePercent')
+  const rate = chosen('chargeRatePercentPerMinute')
+  const target = chosen('chargeTargetPercent')
 
   return (
     <div className="ui-form-layout">
-      <PageIntro
+      <PageHeading
         title="Thiết lập vận hành"
-        description={
+        subtitle={
           edits
-            ? 'Các con số an toàn dùng cho mọi chuyến bay. Kéo hoặc gõ số, xem ví dụ ngay bên dưới.'
+            ? 'Các con số an toàn dùng cho mọi chuyến bay. Kéo hoặc gõ số, rồi bấm Lưu.'
             : 'Các con số an toàn dùng cho mọi chuyến bay, do Expert quyết định.'
         }
         actions={
@@ -164,7 +171,7 @@ export default function OperatingConfigPage() {
           <Notice tone="success">{done}</Notice>
         </div>
       )}
-      {!state && !error && <p role="status">Đang tải thiết lập…</p>}
+      {!state && !error && <Loading>Đang tải thiết lập</Loading>}
 
       {state && !current && !edits && (
         <Panel title="Đang áp dụng">
@@ -174,88 +181,112 @@ export default function OperatingConfigPage() {
         </Panel>
       )}
       {state && !current && edits && (
-        <Notice tone="info">Chưa có con số nào. Nhập đủ 6 ô rồi bấm Lưu để áp dụng lần đầu.</Notice>
+        <div className="settings-missing">
+          <Icon name="edit_note" />
+          <p>
+            <strong>Chưa có con số nào.</strong> Nhập đủ {operatingKeys.length} ô rồi bấm Lưu để áp dụng lần đầu.
+          </p>
+          <div className="operating-progress">
+            <span>
+              Đã nhập {operatingKeys.length - missing}/{operatingKeys.length}
+            </span>
+            <progress aria-label="Số ô đã nhập" max={operatingKeys.length} value={operatingKeys.length - missing} />
+          </div>
+        </div>
       )}
 
+      {/* Lưu xong thì các thẻ lần lượt sáng lên một nhịp. */}
       {state && (current || edits) && (
-        <>
-          <div className="mb-5 grid gap-5 lg:grid-cols-3">
-            <SettingCard
-              icon="partly_cloudy_day"
-              title="Hạn dữ liệu thời tiết"
-              example={example(['weatherTtlMinutes'], (minutes) => (
-                <>
-                  Lấy lúc 08:00 thì sau <strong>{expiresAt(minutes)}</strong> phải lấy lại.
-                </>
-              ))}
-            >
-              {number('weatherTtlMinutes')}
-            </SettingCard>
-            <SettingCard
-              icon="battery_status_good"
-              title="Hạn số đo mức pin"
-              example={example(['socTtlMinutes'], (minutes) => (
-                <>
-                  Đo lúc 08:00 thì sau <strong>{expiresAt(minutes)}</strong> phải đo lại.
-                </>
-              ))}
-            >
-              {number('socTtlMinutes')}
-            </SettingCard>
-            <SettingCard
-              icon="battery_profile"
-              title="Hạn số đo độ chai pin"
-              example={example(['sohMaxAgeDays'], (days) => (
-                <>
-                  Đo hôm nay thì sau ngày <strong>{dayAfter(openedAt, days)}</strong> phải đo lại.
-                </>
-              ))}
-            >
-              {number('sohMaxAgeDays')}
-            </SettingCard>
-          </div>
-          <div className="mb-5 grid gap-5 lg:grid-cols-3">
-            <SettingCard
-              icon="shield"
-              title="Pin luôn chừa lại"
-              example={example(['energyReservePercent'], (reserve) => (
-                <div className="grid gap-2">
-                  <BatteryBar reserve={reserve} />
-                  <span>
-                    Pin đầy thì được tính <strong>{operatingText('energyReservePercent', 100 - reserve)}</strong> để
-                    bay, chừa lại <strong>{operatingText('energyReservePercent', reserve)}</strong>.
-                  </span>
-                </div>
-              ))}
-            >
-              {number('energyReservePercent')}
-            </SettingCard>
-            <div className="grid lg:col-span-2">
-              <SettingCard
-                icon="ev_station"
-                title="Giả lập sạc pin"
-                example={example(['chargeRatePercentPerMinute', 'chargeTargetPercent'], (rate, target) => (
+        <div className="op-page" data-saved={!!done || undefined}>
+          <h2>Số đo dùng được bao lâu</h2>
+          <div className="op-cards">
+            <Card icon="partly_cloudy_day" title="Dữ liệu thời tiết" changed={isChanged('weatherTtlMinutes')}>
+              {control('weatherTtlMinutes', true)}
+              <p className="op-example">
+                {weather === null ? (
+                  'Quá hạn thì phải lấy lại.'
+                ) : (
                   <>
-                    Sạc từ 0% tới <strong>{operatingText('chargeTargetPercent', target)}</strong> mất khoảng{' '}
-                    <strong>{Math.ceil(target / rate).toLocaleString('vi-VN')} phút</strong>.
+                    Lấy lúc 08:00 thì sau <Rolling value={weather} format={expiresAt} /> phải lấy lại.
                   </>
-                ))}
-              >
-                <div className="grid gap-x-10 gap-y-5 lg:grid-cols-2">
-                  <div>
-                    <p className="text-label-lg text-on-surface-variant">Mỗi phút sạc được</p>
-                    {number('chargeRatePercentPerMinute')}
-                  </div>
-                  <div>
-                    <p className="text-label-lg text-on-surface-variant">Sạc tới mức này thì dừng</p>
-                    {number('chargeTargetPercent')}
-                  </div>
-                </div>
-              </SettingCard>
-            </div>
+                )}
+              </p>
+            </Card>
+            <Card icon="battery_status_good" title="Số đo mức pin" changed={isChanged('socTtlMinutes')}>
+              {control('socTtlMinutes', true)}
+              <p className="op-example">
+                {soc === null ? (
+                  'Quá hạn thì phải đo lại.'
+                ) : (
+                  <>
+                    Đo lúc 08:00 thì sau <Rolling value={soc} format={expiresAt} /> phải đo lại.
+                  </>
+                )}
+              </p>
+            </Card>
+            <Card icon="battery_profile" title="Số đo độ chai pin" changed={isChanged('sohMaxAgeDays')}>
+              {control('sohMaxAgeDays', true)}
+              <p className="op-example">
+                {soh === null ? (
+                  'Quá hạn thì phải đo lại.'
+                ) : (
+                  <>
+                    Đo hôm nay thì sau ngày <Rolling value={soh} format={(days) => dayAfter(openedAt, days)} /> phải đo
+                    lại.
+                  </>
+                )}
+              </p>
+            </Card>
           </div>
+
+          <h2>Pin khi bay</h2>
+          <Card wide icon="shield" title="Luôn chừa lại" changed={isChanged('energyReservePercent')}>
+            <div>
+              {control('energyReservePercent')}
+              <p className="op-example">
+                {reserve === null ? (
+                  'Phần pin không được dùng để bay.'
+                ) : (
+                  <>
+                    Pin đầy thì được dùng <Rolling value={100 - reserve} format={(value) => `${value}%`} /> để bay.
+                  </>
+                )}
+              </p>
+            </div>
+            <FlightBattery reserve={reserve} />
+          </Card>
+
+          <h2>Giả lập sạc pin</h2>
+          <Card
+            wide
+            icon="ev_station"
+            title="Tốc độ và mức dừng"
+            changed={isChanged('chargeRatePercentPerMinute') || isChanged('chargeTargetPercent')}
+          >
+            <div>
+              <h4>Mỗi phút sạc được</h4>
+              {control('chargeRatePercentPerMinute')}
+              <h4>Sạc tới mức này thì dừng</h4>
+              {control('chargeTargetPercent')}
+              <p className="op-example">
+                {rate === null || target === null ? (
+                  'Nhập cả hai ô để biết sạc mất bao lâu.'
+                ) : (
+                  <>
+                    Sạc từ 0% mất khoảng{' '}
+                    <Rolling
+                      value={Math.ceil(target / rate)}
+                      format={(value) => `${value.toLocaleString('vi-VN')} phút`}
+                    />
+                    .
+                  </>
+                )}
+              </p>
+            </div>
+            <ChargeChart rate={rate} target={target} />
+          </Card>
           {state.versions.length > 0 && <History versions={state.versions} />}
-        </>
+        </div>
       )}
 
       {state && edits && touched && (
@@ -288,49 +319,70 @@ export default function OperatingConfigPage() {
   )
 }
 
-function History({ versions }: { versions: OperatingConfigState['versions'] }) {
+interface CardProps {
+  icon: string
+  title: string
+  changed: boolean
+  /** Chỗ chỉnh bên trái, hình minh họa bên phải. */
+  wide?: boolean
+  children: ReactNode
+}
+
+function Card({ icon, title, changed, wide, children }: CardProps) {
   return (
-    <Panel title="Lịch sử thay đổi" aside={`${versions.length} lần lưu`}>
-      <div className="overflow-x-auto">
-        <table className={tableClass}>
-          <thead>
-            <tr>
-              {['Lúc', 'Người đổi', 'Đã đổi', 'Lý do'].map((label) => (
-                <th key={label} className={thClass}>
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {versions.map((version, index) => {
-              const before = versions.at(index + 1)?.values
-              return (
-                <tr key={version.id}>
-                  <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(version.activatedAt ?? undefined)}</td>
-                  <td className={tdClass}>{version.createdByName ?? '—'}</td>
-                  <td className={tdClass}>
-                    {before ? (
-                      <ul className="grid gap-1">
-                        {operatingChanges(before, version.values).map((change) => (
-                          <li key={change.key}>
-                            {change.label}: {change.before} → <strong>{change.after}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : version.versionNo === 1 ? (
-                      'Nhập lần đầu'
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className={tdClass}>{version.reason ?? '—'}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Panel>
+    <section className="op-card" data-changed={changed || undefined}>
+      <header>
+        <Icon name={icon} size={22} />
+        <h3>{title}</h3>
+        {changed && <span className="settings-enter">Chưa lưu</span>}
+      </header>
+      <div data-wide={wide || undefined}>{children}</div>
+    </section>
+  )
+}
+
+const shownAtFirst = 3
+
+/** Các lần lưu, mới nhất trước: ai, lúc nào, đổi gì và vì sao. */
+function History({ versions }: { versions: OperatingConfigState['versions'] }) {
+  const [all, setAll] = useState(false)
+  return (
+    <section>
+      <h2>
+        Lịch sử thay đổi <small>{versions.length} lần lưu</small>
+      </h2>
+      <ol className="operating-history" aria-label="Lịch sử thay đổi">
+        {(all ? versions : versions.slice(0, shownAtFirst)).map((version, index) => {
+          const before = versions.at(index + 1)?.values
+          return (
+            <li key={version.id}>
+              <p>
+                <strong>{version.createdByName ?? 'Không rõ ai'}</strong>
+                <time dateTime={version.activatedAt ?? undefined}>
+                  {formatDateTime(version.activatedAt ?? undefined)}
+                </time>
+              </p>
+              {before ? (
+                <ul>
+                  {operatingChanges(before, version.values).map((change) => (
+                    <li key={change.key}>
+                      {change.label}: {change.before} → <strong>{change.after}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                version.versionNo === 1 && <p>Nhập lần đầu</p>
+              )}
+              {version.reason && <q>{version.reason}</q>}
+            </li>
+          )
+        })}
+      </ol>
+      {versions.length > shownAtFirst && (
+        <button type="button" className="operating-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Thu gọn' : `Xem cả ${versions.length} lần`}
+        </button>
+      )}
+    </section>
   )
 }

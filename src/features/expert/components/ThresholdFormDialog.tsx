@@ -5,10 +5,10 @@ import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
 import ActionDialog from '@/features/manager/components/ActionDialog'
-import { openProposals } from '@/features/manager/reports'
+import { dssDecisions, openProposals } from '@/features/manager/reports'
 import { missionTypeLabels } from '@/features/requests/labels'
 import type { MissionType } from '@/features/requests/types'
-import { PolicyHistory, ProposalNotice, ScoreScale } from './PolicyBits'
+import { DecisionTag, PolicyHistory, ProposalNotice, ScoreScale } from './PolicyBits'
 import { changesOf, flightsUsing, isDefaultSet, isOrdered, saveThreshold, toggleThreshold } from '../policyRules'
 import type { PolicyScope, ThresholdSet } from '../policyTypes'
 import { useDialogParam } from '../useDialogParam'
@@ -110,7 +110,14 @@ export default function ThresholdFormDialog({ set }: { set?: ThresholdSet }) {
         </div>
         {entered &&
           (ordered ? (
-            <ScoreScale {...values} labelled />
+            <div>
+              <ScoreScale {...values} />
+              <p className="score-legend">
+                {dssDecisions.toReversed().map((decision) => (
+                  <DecisionTag key={decision} decision={decision} />
+                ))}
+              </p>
+            </div>
           ) : (
             <Notice tone="error" className="">
               Cả hai mốc phải từ 0 đến 1, và mốc có thể bay phải cao hơn mốc có điều kiện.

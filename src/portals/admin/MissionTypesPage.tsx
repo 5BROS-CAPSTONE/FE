@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { ApiError, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
@@ -101,7 +102,7 @@ export default function MissionTypesPage() {
         </Notice>
       )}
       {action.done && !dialog && <Notice tone="info">{action.done}</Notice>}
-      {!items && !loadError && <p role="status">Đang tải loại nhiệm vụ…</p>}
+      {!items && !loadError && <Loading>Đang tải loại nhiệm vụ</Loading>}
       {items && (
         <>
           <Tabs

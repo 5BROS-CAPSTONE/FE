@@ -1,24 +1,25 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
-import { allPermissions, roleLabels } from '@/auth/model'
+import { allPermissions } from '@/auth/model'
 import { togglePermission } from '@/auth/permissionRules'
-import { Notice, PageIntro, Panel, tableClass, tdClass, thClass } from '@/features/operations/OperationUi'
+import { Notice } from '@/features/operations/OperationUi'
 import Button from '@/components/ui/Button'
 import { FormActionBar } from '@/components/ui/FormFields'
 import Icon from '@/components/ui/Icon'
+import PageHeading from '@/components/ui/PageHeading'
 import { listRoles, updateRolePermissions, type RoleRecord } from './accountsApi'
-import { formatDateTime } from './adminHelpers'
 import ConfirmChangesDialog from './ConfirmChangesDialog'
-import { actionText, permissionLabel, resourceLabels, roleDescriptions } from './roleInfo'
+import PermissionMatrix from './PermissionMatrix'
+import { formatDateTime } from './adminHelpers'
+import { adjustable, nameOf } from './permissionView'
+import { permissionLabel } from './roleInfo'
 
 /** Quyền đang tích trên màn hình của từng vai trò. */
 type Draft = Record<string, string[]>
 
 const toDraft = (roles: RoleRecord[]): Draft => Object.fromEntries(roles.map((role) => [role.name, role.permissions]))
-const nameOf = (role: RoleRecord) => roleLabels[role.name] ?? role.label
-const adjustable = (role: RoleRecord) => role.adjustablePermissions ?? []
-const groupClass = 'bg-surface-container-low/60 px-4 py-2 text-xs font-bold text-on-surface-variant'
 const order: readonly string[] = allPermissions
 const byOrder = (a: string, b: string) => order.indexOf(a) - order.indexOf(b)
 
@@ -62,7 +63,6 @@ export default function RolesPage() {
   const permissions = [
     ...new Set(roles.flatMap((role) => [...role.permissions, ...(role.defaultPermissions ?? []), ...adjustable(role)])),
   ].sort(byOrder)
-  const resources = [...new Set(permissions.map((permission) => permission.split(':')[0]))]
   const has = (role: RoleRecord, permission: string) => (draft[role.name] ?? []).includes(permission)
   const changed = (role: RoleRecord, permission: string) =>
     has(role, permission) !== role.permissions.includes(permission)
@@ -129,9 +129,9 @@ export default function RolesPage() {
 
   return (
     <div className={changes.length ? 'ui-form-layout' : undefined}>
-      <PageIntro
+      <PageHeading
         title="Vai trò và quyền"
-        description="Mỗi tài khoản có đúng một vai trò. Tích hoặc bỏ tích để đổi quyền của cả vai trò đó, rồi bấm Lưu."
+        subtitle="Mỗi tài khoản có đúng một vai trò. Đổi quyền ở đây là đổi cho mọi người giữ vai trò đó."
         actions={
           <>
             <Button
@@ -166,106 +166,23 @@ export default function RolesPage() {
         </div>
       )}
       {loading ? (
-        <p role="status">Đang tải vai trò…</p>
+        <Loading>Đang tải vai trò</Loading>
       ) : (
         <>
-          <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {roles.map((role) => (
-              <div
-                key={role.name}
-                className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-5 py-4 shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold text-on-surface">{nameOf(role)}</p>
-                  <span className="font-mono text-xs text-on-surface-variant">{role.name}</span>
-                </div>
-                <p className="mt-1 text-sm text-on-surface-variant">{roleDescriptions[role.name]}</p>
-                <p className="mt-2 text-xs font-semibold text-primary">
-                  {role.permissions.length
-                    ? `${role.permissions.length} quyền nội bộ`
-                    : role.name === 'CUSTOMER'
-                      ? 'Chỉ dữ liệu của chính mình'
-                      : 'Chưa có quyền API nghiệp vụ'}
-                </p>
-              </div>
-            ))}
-          </div>
-          <Panel title="Ma trận quyền" aside={`${permissions.length} quyền · ${roles.length} vai trò`}>
-            <p className="px-5 py-3 text-body-sm text-on-surface-variant">
-              Ô vuông là quyền đổi được. Dấu tròn và dấu gạch là cố định: tài khoản và cấu hình hệ thống chỉ Quản trị,
-              cánh đồng chỉ Quản lý, con số an toàn chỉ Chuyên gia. Quyền xử lý phiếu và chuyến bay đi theo vai trò,
-              không nằm trong bảng này.
-            </p>
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th className={thClass}>Quyền</th>
-                    {roles.map((role) => (
-                      <th key={role.name} className={`${thClass} text-center`}>
-                        {nameOf(role)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {resources.map((resource) => (
-                    <Fragment key={resource}>
-                      <tr>
-                        <td className={groupClass}>{resourceLabels[resource] ?? resource}</td>
-                        {/* Nhắc lại tên vai trò: bảng dài, cuộn xuống là khuất dòng đầu. */}
-                        {roles.map((role) => (
-                          <td key={role.name} className={`${groupClass} text-center`}>
-                            {nameOf(role)}
-                          </td>
-                        ))}
-                      </tr>
-                      {permissions
-                        .filter((permission) => permission.startsWith(`${resource}:`))
-                        .map((permission) => (
-                          <tr key={permission}>
-                            <td className={`${tdClass} min-w-48 whitespace-nowrap`}>
-                              {actionText[permission.split(':')[1]] ?? permission.split(':')[1]}
-                              <span className="block font-mono text-xs text-on-surface-variant">{permission}</span>
-                            </td>
-                            {roles.map((role) => {
-                              const granted = has(role, permission)
-                              return adjustable(role).includes(permission) ? (
-                                <td
-                                  key={role.name}
-                                  className={`${tdClass} text-center ${changed(role, permission) ? 'bg-warning-container' : ''}`}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    className="size-5 cursor-pointer accent-primary"
-                                    aria-label={`${nameOf(role)} – ${permissionLabel(permission)}`}
-                                    checked={granted}
-                                    onChange={() => toggle(role, permission)}
-                                  />
-                                </td>
-                              ) : (
-                                <td key={role.name} className={`${tdClass} text-center`}>
-                                  <span
-                                    role="img"
-                                    title="Cố định, không đổi được"
-                                    aria-label={`${nameOf(role)} ${granted ? 'có' : 'không có'} quyền ${permission}`}
-                                    className={granted ? 'text-primary' : 'text-outline-variant'}
-                                  >
-                                    <Icon name={granted ? 'check_circle' : 'remove'} size={18} filled={granted} />
-                                  </span>
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
+          <p className="permission-note">
+            <span>
+              <Icon name="check_box" size={18} /> Đổi được, bấm vào ô để bật hoặc tắt
+            </span>
+            <span>
+              <Icon name="lock" size={18} /> Cố định, luôn có
+            </span>
+            <span>
+              <Icon name="remove" size={18} /> Không cấp được cho vai trò này
+            </span>
+          </p>
+          <PermissionMatrix roles={roles} permissions={permissions} has={has} changed={changed} onToggle={toggle} />
           {edited.length > 0 && (
-            <ul className="mt-4 text-body-sm text-on-surface-variant">
+            <ul className="permission-edited">
               {edited.map((role) => (
                 <li key={role.name}>
                   {nameOf(role)}: sửa lần cuối bởi {role.updatedByName}, {formatDateTime(role.updatedAt!)}.

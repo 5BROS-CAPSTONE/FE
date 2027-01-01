@@ -11,37 +11,28 @@ import {
 
 export type NumberKey = keyof typeof numberSettings
 
-/** Một con số: kéo thanh trượt hoặc bấm trừ, cộng. Không thể ra ngoài mức cho phép. */
+/** Một con số: gõ thẳng, kéo thanh trượt hoặc bấm trừ, cộng. Nút và thanh trượt không ra ngoài mức cho phép. */
 export function SettingSlider({
   name,
   draft,
   saved,
+  error,
   onChange,
 }: {
   name: NumberKey
   draft: SettingsDraft
   saved: SystemSettings
+  error?: string
   onChange: (next: Partial<SettingsDraft>) => void
 }) {
   const { min, max, unit } = numberSettings[name]
-  const value = Number(draft[name])
+  const typed = Number(draft[name])
+  const value = Number.isFinite(typed) ? Math.min(max, Math.max(min, typed)) : min
   const set = (next: number) => onChange({ [name]: String(Math.min(max, Math.max(min, next))) })
   const label = settingLabels[name]
-  const changed = value !== saved[name]
   return (
-    <div>
-      <div className="flex items-end justify-between gap-3">
-        <p>
-          <span className="text-display tabular-nums text-on-surface">{value}</span>
-          <span className="ml-1.5 text-body-lg text-on-surface-variant">{unit}</span>
-        </p>
-        {changed && (
-          <span className="settings-enter mb-2 rounded-full bg-primary-fixed px-2.5 py-1 text-label-sm text-on-primary-fixed">
-            Trước: {settingText(name, saved[name])}
-          </span>
-        )}
-      </div>
-      <div className="mt-2 flex items-center gap-3">
+    <div className="settings-number">
+      <div>
         <button
           type="button"
           className={roundButton}
@@ -51,18 +42,19 @@ export function SettingSlider({
         >
           <Icon name="remove" size={18} />
         </button>
-        <input
-          type="range"
-          className="settings-range"
-          style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
-          aria-label={label}
-          aria-valuetext={`${value} ${unit}`}
-          min={min}
-          max={max}
-          step={1}
-          value={value}
-          onChange={(event) => set(Number(event.target.value))}
-        />
+        <label data-invalid={!!error || undefined}>
+          <input
+            id={name}
+            type="text"
+            inputMode="numeric"
+            maxLength={3}
+            aria-label={`${label}, gõ số`}
+            aria-invalid={!!error}
+            value={draft[name]}
+            onChange={(event) => onChange({ [name]: event.target.value.replace(/\D/g, '') })}
+          />
+          {unit}
+        </label>
         <button
           type="button"
           className={roundButton}
@@ -73,35 +65,78 @@ export function SettingSlider({
           <Icon name="add" size={18} />
         </button>
       </div>
+      <input
+        type="range"
+        className="settings-range"
+        style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
+        aria-label={label}
+        aria-valuetext={`${value} ${unit}`}
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        onChange={(event) => set(Number(event.target.value))}
+      />
+      {error ? (
+        <p role="alert" className="text-error">
+          {error}
+        </p>
+      ) : (
+        <p>
+          <span>
+            {min} đến {max} {unit}
+          </span>
+          {typed !== saved[name] && <strong className="settings-enter">Trước: {settingText(name, saved[name])}</strong>}
+        </p>
+      )}
     </div>
   )
 }
 
-/** Thẻ của một quy định: tên, thanh trượt, rồi câu ví dụ đổi theo giá trị đang chọn. */
-export function SettingCard({
+/** Một nhóm cấu hình: tiêu đề rồi các dòng bên trong. */
+export function SettingGroup({
   icon,
   title,
-  example,
+  note,
   children,
 }: {
   icon: string
   title: string
+  note?: string
+  children: ReactNode
+}) {
+  return (
+    <section className="settings-group">
+      <header>
+        <Icon name={icon} />
+        <h2>{title}</h2>
+        {note && <p>{note}</p>}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+/** Một dòng: bên trái là tên và câu ví dụ theo giá trị đang chọn, bên phải là chỗ chỉnh. */
+export function SettingRow({
+  title,
+  changed,
+  example,
+  children,
+}: {
+  title: string
+  changed: boolean
   example: ReactNode
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-on-primary-fixed">
-          <Icon name={icon} size={22} />
-        </span>
-        <h2 className="text-title-md text-on-surface">{title}</h2>
+    <div className="settings-row" data-changed={changed || undefined}>
+      <div>
+        <h3>{title}</h3>
+        {example && <p>{example}</p>}
       </div>
-      <div className="flex-1">{children}</div>
-      <div className="mt-4 flex min-h-16 items-center rounded-lg bg-surface-container-low px-3 py-2 text-body-sm text-on-surface-variant">
-        <div className="flex-1">{example}</div>
-      </div>
-    </section>
+      {children}
+    </div>
   )
 }
 
@@ -110,7 +145,10 @@ export function LoginPreview({ draft }: { draft: SettingsDraft }) {
   const phone = draft.contactPhone.trim()
   const email = draft.contactEmail.trim()
   return (
-    <section aria-label="Xem trước trang đăng nhập" className="flex flex-col rounded-xl bg-primary p-5 text-on-primary">
+    <section
+      aria-label="Xem trước trang đăng nhập"
+      className="settings-preview flex flex-col rounded-xl bg-primary p-5 text-on-primary"
+    >
       <p className="mb-4 flex items-center gap-2 text-label-lg">
         <Icon name="visibility" size={18} />
         Người dùng sẽ thấy
@@ -134,26 +172,5 @@ export function LoginPreview({ draft }: { draft: SettingsDraft }) {
         </p>
       </div>
     </section>
-  )
-}
-
-/** Vẽ số lần gõ sai rồi tới ổ khóa, để thấy ngay luật chặn. */
-export function LockSteps({ failures, minutes }: { failures: number; minutes: number }) {
-  return (
-    <div aria-hidden="true" className="flex flex-wrap items-center gap-1.5">
-      {Array.from({ length: failures }, (_, index) => (
-        <span
-          key={index}
-          className="settings-enter flex h-7 w-7 items-center justify-center rounded-full bg-error-container text-error"
-        >
-          <Icon name="close" size={16} />
-        </span>
-      ))}
-      <Icon name="arrow_forward" size={18} className="mx-1 text-on-surface-variant" />
-      <span className="flex h-7 items-center gap-1 rounded-full bg-primary px-3 text-label-sm text-on-primary">
-        <Icon name="lock" size={16} />
-        {minutes} phút
-      </span>
-    </div>
   )
 }

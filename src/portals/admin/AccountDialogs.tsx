@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Button from '@/components/ui/Button'
+import Icon from '@/components/ui/Icon'
 import Modal, { InfoNote, ModalSectionLabel } from '@/components/ui/Modal'
 import { Notice, inputClass, labelClass, textareaClass } from '@/features/operations/OperationUi'
 import { roleLabels, type AppRole, type AuthUser } from '@/auth/model'
@@ -17,6 +18,7 @@ import {
   type CustomerProfileInput,
   type NewAccount,
 } from './accountsApi'
+import { roleDescriptions, roleIcons } from './roleInfo'
 
 // Mỗi tài khoản đúng một vai trò, theo BPMN "S5 - Người dùng & Phân quyền / Phân quyền"
 // (bước "Chọn 1 role"). Dùng radio để người dùng thấy ngay là chỉ chọn được một.
@@ -34,18 +36,22 @@ function RolePicker({
   return (
     <fieldset className="mt-4">
       <legend className={labelClass}>Vai trò</legend>
-      <div className="flex flex-col gap-2">
+      <div className="role-picker">
         {roles.map((role) => (
-          <label key={role} className="flex items-center gap-2 text-sm">
+          <label key={role}>
             <input
               type="radio"
+              className="sr-only"
               name={name}
               aria-label={roleLabels[role]}
               checked={selected === role}
               onChange={() => onChange(role)}
             />
-            <span>{roleLabels[role]}</span>
-            <span className="text-xs text-on-surface-variant">{role}</span>
+            <Icon name={roleIcons[role]} />
+            <span>
+              <strong>{roleLabels[role]}</strong>
+              <small>{roleDescriptions[role]}</small>
+            </span>
           </label>
         ))}
       </div>
@@ -96,10 +102,13 @@ const emptyProfile: CustomerProfileInput = { displayName: '', phone: '' }
 
 export function CreateAccountDialog({
   busy,
+  error,
   onClose,
   onSubmit,
 }: {
   busy: boolean
+  /** Lỗi máy chủ trả về cho lần gửi vừa rồi. */
+  error?: string
   onClose: () => void
   onSubmit: (account: NewAccount) => void
 }) {
@@ -131,7 +140,11 @@ export function CreateAccountDialog({
     <Modal
       tone="info"
       title="Cấp tài khoản"
-      description="Người được cấp dùng ngay email và mật khẩu này để đăng nhập."
+      description={
+        role === 'CUSTOMER'
+          ? 'Khách nhận link kích hoạt để tự đặt mật khẩu.'
+          : 'Người được cấp dùng ngay email và mật khẩu này để đăng nhập.'
+      }
       onClose={onClose}
       footer={
         <>
@@ -144,7 +157,7 @@ export function CreateAccountDialog({
         </>
       }
     >
-      {problem && <Notice tone="error">{problem}</Notice>}
+      {(problem || error) && <Notice tone="error">{problem || error}</Notice>}
       <label className="mt-3 block">
         <span className={labelClass}>Email</span>
         <input
@@ -204,11 +217,14 @@ export function CreateAccountDialog({
 export function EditAccountDialog({
   user,
   busy,
+  error,
   onClose,
   onSubmit,
 }: {
   user: AuthUser
   busy: boolean
+  /** Lỗi máy chủ trả về cho lần gửi vừa rồi. */
+  error?: string
   onClose: () => void
   onSubmit: (edit: AccountEdit) => void
 }) {
@@ -250,7 +266,7 @@ export function EditAccountDialog({
         </>
       }
     >
-      {problem && <Notice tone="error">{problem}</Notice>}
+      {(problem || error) && <Notice tone="error">{problem || error}</Notice>}
       <label className="mt-3 block">
         <span className={labelClass}>Email</span>
         <input
@@ -281,11 +297,14 @@ export function EditAccountDialog({
 export function RolesDialog({
   user,
   busy,
+  error,
   onClose,
   onSubmit,
 }: {
   user: AuthUser
   busy: boolean
+  /** Lỗi máy chủ trả về cho lần gửi vừa rồi. */
+  error?: string
   onClose: () => void
   onSubmit: (roles: AppRole[]) => void
 }) {
@@ -321,7 +340,7 @@ export function RolesDialog({
         </>
       }
     >
-      {problem && <Notice tone="error">{problem}</Notice>}
+      {(problem || error) && <Notice tone="error">{problem || error}</Notice>}
       {customer ? (
         <InfoNote icon="lock">
           Tài khoản khách hàng không đổi sang vai trò nhân viên được, vì phiếu và trang trại của khách gắn với tài khoản
@@ -395,11 +414,14 @@ export function ActivationLinkDialog({
 export function PasswordDialog({
   user,
   busy,
+  error,
   onClose,
   onSubmit,
 }: {
   user: AuthUser
   busy: boolean
+  /** Lỗi máy chủ trả về cho lần gửi vừa rồi. */
+  error?: string
   onClose: () => void
   onSubmit: (password: string) => void
 }) {
@@ -433,7 +455,7 @@ export function PasswordDialog({
         </>
       }
     >
-      {problem && <Notice tone="error">{problem}</Notice>}
+      {(problem || error) && <Notice tone="error">{problem || error}</Notice>}
       <label className="mt-3 block">
         <span className={labelClass}>Mật khẩu mới</span>
         <input
@@ -456,11 +478,14 @@ export function PasswordDialog({
 export function LockAccountDialog({
   user,
   busy,
+  error,
   onClose,
   onConfirm,
 }: {
   user: AuthUser
   busy: boolean
+  /** Lỗi máy chủ trả về cho lần gửi vừa rồi. */
+  error?: string
   onClose: () => void
   onConfirm: (reason: string) => void
 }) {
@@ -492,7 +517,7 @@ export function LockAccountDialog({
         </>
       }
     >
-      {problem && <Notice tone="error">{problem}</Notice>}
+      {(problem || error) && <Notice tone="error">{problem || error}</Notice>}
       <label className="block">
         <span className={labelClass}>{locking ? 'Lý do khóa' : 'Lý do mở khóa (không bắt buộc)'}</span>
         <textarea

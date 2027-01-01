@@ -7,11 +7,24 @@ export const resourceLabels: Record<string, string> = {
   'uav-profile': 'UAV Profile',
   drone: 'Drone',
   battery: 'Pin',
-  audit: 'Nhật ký thao tác',
+  audit: 'Nhật ký hoạt động',
   'mission-type': 'Loại nhiệm vụ',
   'operating-config': 'Thiết lập vận hành',
   'system-setting': 'Cấu hình hệ thống',
   weather: 'Thời tiết',
+}
+
+export const resourceIcons: Record<string, string> = {
+  user: 'group',
+  area: 'landscape',
+  'uav-profile': 'badge',
+  drone: 'flight',
+  battery: 'battery_charging_full',
+  audit: 'history',
+  'mission-type': 'category',
+  'operating-config': 'tune',
+  'system-setting': 'settings_applications',
+  weather: 'partly_cloudy_day',
 }
 
 export const actionText: Record<string, string> = {
@@ -31,6 +44,15 @@ export const roleDescriptions: Partial<Record<AppRole, string>> = {
   OPERATOR: 'Kiểm tra trước bay, thực hiện và ghi kết quả lượt bay.',
   TECHNICIAN: 'Quản lý drone, pin và bảo trì.',
   CUSTOMER: 'Gửi phiếu yêu cầu, theo dõi nhiệm vụ của trang trại mình.',
+}
+
+export const roleIcons: Record<AppRole, string> = {
+  ADMIN: 'admin_panel_settings',
+  MANAGER: 'assignment_ind',
+  EXPERT: 'psychology',
+  OPERATOR: 'flight_takeoff',
+  TECHNICIAN: 'build',
+  CUSTOMER: 'agriculture',
 }
 
 /** Ví dụ "Drone: Sửa". */

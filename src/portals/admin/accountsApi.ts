@@ -372,3 +372,24 @@ export async function listAllAccounts(
   }
   return { items, totalElements, truncated: items.length < totalElements }
 }
+
+/** Khách chưa đặt mật khẩu lần đầu. Máy chủ không có bộ lọc này nên lọc trên danh sách đầy đủ rồi tự chia trang. */
+export async function listPendingAccounts(
+  mode: string,
+  token: string | undefined,
+  { search, role, page, size }: Omit<AccountQuery, 'status'>,
+): Promise<AccountPage> {
+  const keyword = search.trim().toLowerCase()
+  const { items } = await listAllAccounts(mode, token)
+  const found = items.filter(
+    (user) =>
+      user.activationPending &&
+      (!role || user.roles.includes(role as AppRole)) &&
+      `${user.email} ${user.fullName} ${user.customerProfile?.displayName ?? ''}`.toLowerCase().includes(keyword),
+  )
+  return {
+    items: found.slice(page * size, (page + 1) * size),
+    totalElements: found.length,
+    totalPages: Math.ceil(found.length / size),
+  }
+}

@@ -8,12 +8,12 @@ import { expertRoutes } from '@/features/expert/routes'
 import { managerRoutes } from '@/features/manager/routes'
 import { operatorRoutes } from '@/features/operator/routes'
 import { newUavProfileRoutes, uavProfileFormRoutes, uavProfileRoutes } from '@/features/uav-profiles/routes'
-import AuditLogPage from '@/portals/admin/AuditLogPage'
 import MissionTypesPage from '@/portals/admin/MissionTypesPage'
 import OperatingConfigPage from '@/portals/admin/OperatingConfigPage'
 import WeatherPage from '@/features/weather/WeatherPage'
 import ComingSoonPage from '@/pages/ComingSoonPage'
 import NotFoundPage from '@/pages/NotFoundPage'
+import ActivityLogPage from './ActivityLogPage'
 import StaffLayout from './StaffLayout'
 import StaffHomePage from './StaffHomePage'
 import { staffNavigation } from './navigation'
@@ -62,7 +62,7 @@ export const staffRoute: RouteObject = {
     },
     {
       element: <RequireAccess permission="audit:read-operations" />,
-      children: [{ path: 'nhat-ky', element: <AuditLogPage /> }],
+      children: [{ path: 'nhat-ky', element: <ActivityLogPage /> }],
     },
     {
       element: <RequireAccess permission="weather:read" />,

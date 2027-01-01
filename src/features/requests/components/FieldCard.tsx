@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react'
+import Loading from '@/components/ui/Loading'
 import { Link, useNavigate } from 'react-router-dom'
 import FieldShape from '@/components/brand/FieldShape'
 import { Badge } from '@/components/ui/Badge'
@@ -32,7 +33,7 @@ export default function FieldCard({ field, tickets, layer }: FieldCardProps) {
     <li className="field-card" data-inactive={!active}>
       <div className="field-card-map">
         {start ? (
-          <Suspense fallback={<p className="p-4 text-sm">Đang mở bản đồ…</p>}>
+          <Suspense fallback={<Loading>Đang mở bản đồ</Loading>}>
             <LiveMap card title={`Bản đồ ${name}`} shapes={shapes} selectedId={id} center={start} layer={layer} />
           </Suspense>
         ) : (

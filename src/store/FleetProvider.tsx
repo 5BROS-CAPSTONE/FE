@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import Loading from '@/components/ui/Loading'
 import { useLocation } from 'react-router-dom'
 import { authMode, errorMessage } from '@/auth/api'
 import { loadFleet, type FleetSnapshot } from '@/features/fleet/fleetApi'
@@ -60,6 +61,12 @@ function SharedFleet({ session, children }: { session: AuthSession | null; child
   )
 }
 
+/**
+ * UAV Profile, Drone và Pin mỗi tab là một màn: chọn mục khác trong cùng tab thì không che cả trang.
+ * Phiếu bảo trì là trang riêng, phải chờ tải xong.
+ */
+const screenOf = (path: string) => path.match(/^\/staff\/(uav-profiles|pin|drones(?!\/[^/]+\/bao-tri))\b/)?.[1]
+
 const empty: FleetData = { profiles: [], batteries: [], drones: [], maintenance: [] }
 const blocked = () => ({ ok: false as const, error: 'Chưa có quyền truy cập đội drone.' })
 function EmptyFleet({ children }: { children: ReactNode }) {
@@ -93,7 +100,11 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
   const [loaded, setLoaded] = useState('')
   const token = session.accessToken
   const permissions = session.permissions
-  const scope = pathname.match(/^\/staff\/(?:drones|uav-profiles|pin|bao-tri)(?:\/[^/]+)?/)?.[0] ?? '/'
+  // Tổng quan của Kỹ thuật viên vẽ cả lịch bảo trì nên cần đủ phiếu như tab Bảo trì.
+  const showsRepairs = /^\/staff\/?$/.test(pathname) && session.user.roles.includes('TECHNICIAN')
+  const scope = showsRepairs
+    ? '/staff/bao-tri'
+    : (pathname.match(/^\/staff\/(?:drones|uav-profiles|pin|bao-tri)(?:\/[^/]+)?/)?.[0] ?? '/')
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const request = ++generation.current
@@ -111,6 +122,16 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
     },
     [token, permissions, scope],
   )
+  const reload = useCallback(async () => {
+    if (writing.current) return
+    const request = ++generation.current
+    try {
+      const next = await loadFleet(token, permissions, scope)
+      if (generation.current === request) setSnapshot(next)
+    } catch {
+      // Lần tải ngầm sau sẽ thử lại.
+    }
+  }, [token, permissions, scope])
   useEffect(() => {
     const controller = new AbortController()
     queueMicrotask(() => {
@@ -138,12 +159,9 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         </button>
       </div>
     )
-  if (!snapshot || loaded !== scope)
-    return (
-      <p role="status" className="p-6">
-        Đang tải đội drone và pin…
-      </p>
-    )
+  const refreshing = loaded !== scope
+  if (!snapshot || (refreshing && (!screenOf(pathname) || screenOf(loaded) !== screenOf(pathname))))
+    return <Loading variant="page">Đang tải đội drone và pin</Loading>
   const records = snapshot
   const data: FleetData = {
     profiles: snapshot.profiles,
@@ -172,6 +190,8 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         ...data,
         data,
         send,
+        refreshing,
+        reload,
         toast,
         notify: setToast,
         apply: blocked,
@@ -180,11 +200,7 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         batteriesOf: (id) => attachedTo(data, id),
       }}
     >
-      {pending && (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-surface/60" role="status">
-          Đang lưu…
-        </div>
-      )}
+      {pending && <Loading variant="overlay">Đang lưu</Loading>}
       {children}
     </FleetContext.Provider>
   )

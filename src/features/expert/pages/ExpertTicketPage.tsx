@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { useUrlChoice } from '@/hooks/useUrlFilter'
 import Button from '@/components/ui/Button'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
@@ -24,7 +25,7 @@ import { expertPaths } from '../paths'
 export default function ExpertTicketPage() {
   const { code } = useParams()
   const { data, userName, act } = useRequests()
-  const [tab, setTab] = useState<'info' | 'messages'>('info')
+  const [tab, setTab] = useUrlChoice('phan', ['info', 'messages'], 'info')
   const [answering, setAnswering] = useState(false)
   const ticket = expertTickets(data, userName).find((item) => item.code === code)
   if (!ticket) return <TicketNotFound backTo={expertPaths.tickets} text="Phiếu này không được giao cho bạn" />

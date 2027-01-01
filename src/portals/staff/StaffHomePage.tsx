@@ -9,12 +9,15 @@ import ExpertHomePage from '@/features/expert/pages/ExpertHomePage'
 import OperatorHomePage from '@/features/operator/pages/OperatorHomePage'
 import TechnicianHomePage from '@/features/fleet/pages/TechnicianHomePage'
 import Icon from '@/components/ui/Icon'
+import RecentActivity from './RecentActivity'
 export default function StaffHomePage() {
-  const { session } = useAuth()
+  const { session, can } = useAuth()
   if (session?.user.roles.includes('MANAGER'))
     return (
       <TicketGate>
-        <ManagerHomePage />
+        <ManagerHomePage
+          activity={session.mode === 'api' && can('audit:read-operations') ? <RecentActivity /> : undefined}
+        />
       </TicketGate>
     )
   if (session?.user.roles.includes('OPERATOR')) return <OperatorHomePage />

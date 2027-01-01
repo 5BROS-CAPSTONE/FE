@@ -74,10 +74,12 @@ describe('cổng Admin', () => {
     unmount()
 
     render(renderWorkspace(<AuditLogPage />))
-    const row = (await screen.findByText('Tạm dừng')).closest('tr') as HTMLElement
-    expect(within(row).getByText('Ngưng sử dụng')).toBeTruthy()
-    await user.click(within(row).getByRole('button', { name: 'Chi tiết' }))
-    expect(within(screen.getByRole('dialog')).getByText('Đang dùng')).toBeTruthy()
+    const row = (await screen.findByRole('button', { name: /ngưng sử dụng loại nhiệm vụ/ })).closest(
+      'li',
+    ) as HTMLElement
+    await user.click(within(row).getByRole('button', { name: /ngưng sử dụng/ }))
+    expect(within(row).getByText('Tạm dừng')).toBeTruthy()
+    expect(within(row).getByText('Đang dùng')).toBeTruthy()
   })
 
   it('không cho bỏ trường cánh đồng khỏi phiếu', async () => {

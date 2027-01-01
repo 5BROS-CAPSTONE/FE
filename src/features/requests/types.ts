@@ -93,6 +93,8 @@ export interface FieldTicketInput {
 }
 
 interface TicketBase {
+  /** Mã máy của phiếu, chỉ có khi lấy từ máy chủ. */
+  id?: string
   code: string
   title: string
   customerId: string
@@ -114,6 +116,8 @@ interface TicketBase {
   history: HistoryEntry[]
   messages: Message[]
   submittedAt: string | null
+  /** Lần gửi kết quả gần nhất từ máy chủ, có cả ở danh sách. */
+  resolvedAt?: string | null
   updatedAt: string
 }
 
@@ -362,8 +366,6 @@ export interface MissionTicket extends TicketBase {
   results: MissionResult[]
   /** Tên các tài liệu khách gửi kèm. */
   attachments?: string[]
-  /** Lần gửi kết quả gần nhất từ máy chủ, có cả ở danh sách. */
-  resolvedAt?: string | null
   logs: FlightLog[]
   planDraft: PlanDraft | null
 }

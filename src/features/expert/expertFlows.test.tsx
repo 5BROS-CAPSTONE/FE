@@ -180,7 +180,9 @@ it('chi tiết phiếu ghi rõ loại, trạng thái, người xử lý và tài
 
 it('tắt luật ngay trên bảng phải có lý do', async () => {
   const user = open('/staff/luat-an-toan')
-  expect(headers()).toEqual(['Luật', 'Loại', 'Vi phạm khi', 'Phạm vi', 'Phiên bản', 'Đang bật', 'Thao tác'])
+  const card = within(screen.getByRole('region', { name: /^Luật cứng/ })).getByRole('article', { name: 'HR-WIND-01' })
+  for (const part of ['Gió vượt giới hạn dòng drone', 'Gió > sức chịu gió của drone', 'Mọi chuyến bay', 'v2'])
+    expect(card.textContent).toContain(part)
   await user.click(screen.getByRole('switch', { name: 'Tắt luật HR-WIND-01' }))
   expect(dialog().getByRole('button', { name: 'Chạy thử trước' })).toBeTruthy()
   await confirm(user, 'Tắt luật')
@@ -193,21 +195,43 @@ it('tắt luật ngay trên bảng phải có lý do', async () => {
   expect(screen.getByRole('switch', { name: 'Bật luật HR-WIND-01' }).getAttribute('aria-checked')).toBe('false')
 })
 
-it('bảng bộ ngưỡng và hành động tách đủ cột', () => {
+it('thẻ bộ ngưỡng và hành động ghi đủ thông tin', () => {
   open('/staff/bo-nguong')
-  expect(headers()).toEqual([
-    'Mã',
-    'Loại nhiệm vụ',
-    'UAV Profile',
-    'Thang điểm',
-    'Có điều kiện từ',
-    'Bay từ',
-    'Phiên bản',
-    'Tình trạng',
-    'Thao tác',
-  ])
+  const set = screen.getByRole('article', { name: 'TH-SPRAY-T25' })
+  for (const part of ['Phun bảo vệ thực vật', 'Agras T25', '0,60', '0,82', 'v1', 'Ưu tiên 1'])
+    expect(set.textContent).toContain(part)
   open('/staff/bay-co-dieu-kien')
-  expect(headers()).toEqual(['Tên', 'Loại', 'Tham số', 'Đơn vị', 'Trạng thái', 'Thao tác'])
+  const action = screen.getByRole('article', { name: 'Giảm tải trọng mỗi lượt' })
+  for (const part of ['Giảm tải trọng', 'Tải tối đa', 'kg']) expect(action.textContent).toContain(part)
+  expect(screen.getByRole('article', { name: 'Bay kèm quan sát viên' }).textContent).toContain('Đã ngưng')
+})
+
+it('thử một chuyến bay: đổi loại và dòng drone thì đổi bộ áp dụng, kéo điểm thì đổi kết quả', async () => {
+  const user = open('/staff/bo-nguong')
+  const result = () => screen.getByText(/^Dùng bộ/).textContent
+  expect(result()).toContain('TH-DEFAULT')
+  await user.selectOptions(screen.getByLabelText('Loại nhiệm vụ của chuyến thử'), 'SPRAY')
+  expect(result()).toContain('TH-SPRAY,')
+  await user.selectOptions(screen.getByLabelText('Dòng drone của chuyến thử'), 'p-t25')
+  expect(result()).toContain('TH-SPRAY-T25')
+  expect(result()).toContain('Không bay')
+  const score = screen.getByRole('slider', { name: /Điểm khả thi/ })
+  fireEvent.change(score, { target: { value: '0.6' } })
+  expect(result()).toContain('Bay có điều kiện')
+  fireEvent.change(score, { target: { value: '0.82' } })
+  expect(result()).toContain('Có thể bay')
+  expect(screen.getByText('Đang áp dụng').closest('article')?.getAttribute('aria-label')).toBe('TH-SPRAY-T25')
+})
+
+it('bật tắt hành động ngay trên thẻ, không cho tắt hành động cuối cùng', async () => {
+  const user = open('/staff/bay-co-dieu-kien')
+  const names = ['Giảm tải trọng mỗi lượt', 'Thu hẹp diện tích lượt này', 'Giới hạn tốc độ bay']
+  for (const name of names) await user.click(screen.getByRole('switch', { name: `Ngưng ${name}` }))
+  await user.click(screen.getByRole('switch', { name: 'Ngưng Quay về sớm hơn khi pin giảm' }))
+  expect(text()).toContain('Phải còn ít nhất một hành động đang dùng')
+  expect(screen.getByRole('switch', { name: 'Ngưng Quay về sớm hơn khi pin giảm' })).toBeTruthy()
+  await user.click(screen.getByRole('switch', { name: `Dùng lại ${names[0]}` }))
+  expect(text()).not.toContain('Phải còn ít nhất một hành động đang dùng')
 })
 
 it('nghi luật thì gắn thêm được bộ ngưỡng, nút sửa vẫn mở đúng luật', async () => {

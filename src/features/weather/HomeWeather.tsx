@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Skeleton from '@/components/ui/Skeleton'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import Icon from '@/components/ui/Icon'
@@ -57,8 +58,15 @@ function DayShifts({ weather, day, title }: { weather: FieldWeather; day: string
   )
 }
 
+interface HomeWeatherProps {
+  /** Cánh đồng đứng đầu được chọn sẵn. */
+  fields: FieldRecord[]
+  /** Trang thời tiết đầy đủ của vai trò đang xem. */
+  page?: string
+}
+
 /** Thẻ xem nhanh ở Tổng quan: lúc này và các ca còn lại của hôm nay, ngày mai của một cánh đồng. */
-export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
+export default function HomeWeather({ fields, page = customerWeatherPath }: HomeWeatherProps) {
   const { session } = useAuth()
   const located = fields.filter((field) => field.polygon.length || field.pin)
   const [picked, setPicked] = useState('')
@@ -106,10 +114,12 @@ export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
             <DayShifts weather={weather} day={addDays(weather.from, 1)} title="Ngày mai" />
           </div>
         </>
-      ) : (
+      ) : error ? (
         <p role="status" className="p-5 text-sm text-on-surface-variant">
-          {error ?? 'Đang lấy thời tiết…'}
+          {error}
         </p>
+      ) : (
+        <Skeleton rows={3}>Đang lấy thời tiết</Skeleton>
       )}
       <div className="weather-card-foot">
         {weather && (
@@ -121,7 +131,7 @@ export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
             (CC BY 4.0), cập nhật {hourText(weather.fetchedAt)}
           </p>
         )}
-        <Link to={`${customerWeatherPath}?canhDong=${field.id}`}>Xem các ngày tới</Link>
+        <Link to={`${page}?canhDong=${field.id}`}>Xem các ngày tới</Link>
       </div>
     </section>
   )

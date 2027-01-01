@@ -221,9 +221,22 @@ it('hiển thị tên người mở phiếu và ẩn ID tại danh sách lẫn c
   expect(document.body.textContent).not.toContain('period-uuid')
   expect(document.body.textContent).toContain('Người mở phiếu')
   await user.click(link)
-  expect(await screen.findByRole('heading', { level: 1, name: 'Phiếu bảo trì' })).toBeTruthy()
+  expect(await screen.findByRole('article', { name: 'Phiếu bảo trì Drone Test' })).toBeTruthy()
   expect(document.body.textContent).not.toContain('period-uuid')
   expect(document.body.textContent).toContain('Người đóng phiếu')
+})
+
+it('Tổng quan của Kỹ thuật viên tải cả phiếu bảo trì đã đóng', async () => {
+  mockFleet()
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Routes />
+      </FleetProvider>,
+      { portal: 'staff', route: '/staff', mode: 'api', user: { roles: ['TECHNICIAN'] } },
+    ),
+  )
+  expect(await screen.findByText('1 lần bảo trì')).toBeTruthy()
 })
 
 it('ẩn sửa và ngưng với pin đã ngưng kể cả khi thiếu ngày', async () => {
@@ -236,9 +249,11 @@ it('ẩn sửa và ngưng với pin đã ngưng kể cả khi thiếu ngày', as
       { portal: 'staff', route: '/staff/pin', mode: 'api', user: { roles: ['TECHNICIAN'] } },
     ),
   )
-  expect(await screen.findByRole('link', { name: 'Xem chi tiết PIN-01' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Chỉnh sửa PIN-01' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Ngưng sử dụng PIN-01' })).toBeNull()
+  await userEvent.setup().click(await screen.findByRole('link', { name: /PIN-01/ }))
+  expect((await screen.findByRole('article', { name: 'PIN-01' })).textContent).toContain('Chưa có ngày')
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ngưng sử dụng' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Lưu bản đo' })).toBeNull()
 })
 
 it('tra cứu UUID theo serial, gửi đúng slot và version của drone', async () => {
@@ -408,4 +423,48 @@ it('Expert đọc nhiều trang profile và giữ thông số ngoài form khi s�
     specifications: { reserveEnergyWh: 80, maxTakeoffWeightKg: 54 },
   })
   expect(server.mock.calls).toHaveLength(2)
+})
+
+it('đổi dòng drone ở UAV Profile: danh sách và thông số vẫn hiện trong lúc tải phần riêng', async () => {
+  const first = { ...profile, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }
+  const other = { ...first, id: 'profile-b', modelName: 'Agras T50' }
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const path = new URL(input).pathname.slice('/api/v1'.length)
+      if (path === '/uav-profiles/profile-b/versions') await held
+      if (path.endsWith('/versions')) return Response.json(group([{ ...first, changeReason: 'Khởi tạo' }]))
+      if (path.endsWith('/lifecycle'))
+        return Response.json({
+          drones: [{ id: 'd1', name: 'Drone ' + path.slice(14, 23), serial: 'S', status: 'AVAILABLE' }],
+        })
+      if (path === '/uav-profiles') return Response.json(group([first, other]))
+      throw new Error(path)
+    }),
+  )
+  render(
+    renderWorkspace(
+      <FleetProvider>
+        <Routes />
+      </FleetProvider>,
+      {
+        portal: 'staff',
+        mode: 'api',
+        route: '/staff/uav-profiles',
+        user: { roles: ['EXPERT'] },
+        permissions: ['uav-profile:read'],
+      },
+    ),
+  )
+  const user = userEvent.setup()
+  expect(await screen.findByText('Drone profile-i')).toBeTruthy()
+  await user.click(screen.getByRole('link', { name: /Agras T50/ }))
+  const sheet = within(screen.getByRole('article', { name: 'Agras T50' }))
+  expect(sheet.getByText('Đang tải lịch sử phiên bản')).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Agras T25/ })).toBeTruthy()
+  release()
+  expect(await sheet.findByText('Drone profile-b')).toBeTruthy()
+  expect(sheet.queryByText('Đang tải lịch sử phiên bản')).toBeNull()
 })

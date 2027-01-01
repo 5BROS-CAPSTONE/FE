@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import Loading from '@/components/ui/Loading'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
@@ -32,13 +33,14 @@ import {
 import { formatDateTime, formatRelative, initials } from './adminHelpers'
 import { groupPermissions, roleDescriptions } from './roleInfo'
 import { useNow } from './adminOverview'
-import { AuditDetail } from './AuditLogPage'
+import AuditDetail from './AuditDetail'
 import {
   actionLabel,
   actorLabel,
   emptyAuditFilter,
   entityLabel,
   listAuditRecords,
+  logTime,
   reasonLabel,
   type AuditPage,
   type AuditRecord,
@@ -140,9 +142,7 @@ export default function AccountDetailPage() {
       <>
         {back}
         {loading ? (
-          <p role="status" className="p-5 text-center text-sm">
-            Đang tải tài khoản…
-          </p>
+          <Loading>Đang tải tài khoản</Loading>
         ) : (
           <Panel title="Không mở được tài khoản">
             <EmptyState icon="person_off" title="Không tìm thấy tài khoản">
@@ -160,6 +160,11 @@ export default function AccountDetailPage() {
   const role = user.roles[0] as AppRole | undefined
   const roleRecord = role ? rolesState.roles.find((item) => item.name === role) : undefined
   const permissions = roleRecord?.permissions ?? []
+
+  const open = (next: Dialog) => {
+    setError('')
+    setDialog(next)
+  }
 
   const copyId = async () => {
     try {
@@ -195,10 +200,10 @@ export default function AccountDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" icon="edit" onClick={() => setDialog({ kind: 'edit' })}>
+            <Button variant="outline" icon="edit" onClick={() => open({ kind: 'edit' })}>
               Sửa
             </Button>
-            <Button variant="outline" icon="verified_user" onClick={() => setDialog({ kind: 'roles' })}>
+            <Button variant="outline" icon="verified_user" onClick={() => open({ kind: 'roles' })}>
               Vai trò
             </Button>
             {customer ? (
@@ -216,7 +221,7 @@ export default function AccountDetailPage() {
                 {user.activationPending ? 'Link kích hoạt' : 'Link đặt lại mật khẩu'}
               </Button>
             ) : (
-              <Button variant="danger-outline" icon="key" onClick={() => setDialog({ kind: 'password' })}>
+              <Button variant="danger-outline" icon="key" onClick={() => open({ kind: 'password' })}>
                 Mật khẩu
               </Button>
             )}
@@ -225,7 +230,7 @@ export default function AccountDetailPage() {
               icon={active ? 'lock' : 'lock_open'}
               disabled={busy || self}
               title={self ? 'Không tự khóa tài khoản đang đăng nhập' : undefined}
-              onClick={() => setDialog({ kind: 'lock' })}
+              onClick={() => open({ kind: 'lock' })}
             >
               {active ? 'Khóa' : 'Mở khóa'}
             </Button>
@@ -233,7 +238,7 @@ export default function AccountDetailPage() {
         </div>
       </section>
 
-      {(error || done) && <Notice tone={error ? 'error' : 'info'}>{error || done}</Notice>}
+      {((error && !dialog) || done) && <Notice tone={error ? 'error' : 'info'}>{error || done}</Notice>}
 
       <div className="mb-5 grid gap-5 xl:grid-cols-[3fr_2fr]">
         <Panel title="Thông tin tài khoản">
@@ -314,9 +319,7 @@ export default function AccountDetailPage() {
             {rolesState.error ? (
               <Notice tone="error">{rolesState.error}</Notice>
             ) : rolesState.loading ? (
-              <p role="status" className="text-sm text-on-surface-variant">
-                Đang tải quyền theo vai trò…
-              </p>
+              <Loading variant="inline">Đang tải quyền theo vai trò</Loading>
             ) : permissions.length ? (
               <dl className="space-y-3">
                 {groupPermissions(permissions).map((group) => (
@@ -375,6 +378,7 @@ export default function AccountDetailPage() {
         <EditAccountDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onSubmit={(edit: AccountEdit) =>
             run(async () => {
@@ -388,6 +392,7 @@ export default function AccountDetailPage() {
         <RolesDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onSubmit={(roles) =>
             run(
@@ -401,6 +406,7 @@ export default function AccountDetailPage() {
         <PasswordDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onSubmit={(password) =>
             run(
@@ -414,6 +420,7 @@ export default function AccountDetailPage() {
         <LockAccountDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onConfirm={(reason) =>
             run(
@@ -494,7 +501,7 @@ function RecentLogins({ userId, reload, now }: { userId: string; reload: number;
   if (logins.mode === 'demo')
     return <p className="px-5 py-4 text-sm text-on-surface-variant">Chế độ demo không ghi lịch sử đăng nhập.</p>
   if (logins.error) return <p className="px-5 py-4 text-sm text-error">{logins.error}</p>
-  if (logins.loading) return <p className="px-5 py-4 text-sm text-on-surface-variant">Đang tải…</p>
+  if (logins.loading) return <Loading>Đang tải</Loading>
   const items = logins.page?.items ?? []
   const failed = failures.page?.totalElements ?? 0
   return (
@@ -503,7 +510,7 @@ function RecentLogins({ userId, reload, now }: { userId: string; reload: number;
         <ul className="divide-y divide-outline-variant/30">
           {items.map((item) => (
             <li key={item.id} className="flex items-center justify-between px-5 py-2.5 text-sm">
-              <span>{formatDateTime(item.occurredAt)}</span>
+              <span>{logTime(item.occurredAt)}</span>
               <span className="text-xs text-on-surface-variant">{formatRelative(item.occurredAt, now)}</span>
             </li>
           ))}
@@ -540,7 +547,7 @@ function AccountHistory({ userId, reload, now }: { userId: string; reload: numbe
       ) : history.error ? (
         <p className="px-5 py-4 text-sm text-error">{history.error}</p>
       ) : history.loading ? (
-        <p className="px-5 py-4 text-sm text-on-surface-variant">Đang tải lịch sử…</p>
+        <Loading>Đang tải lịch sử</Loading>
       ) : items.length ? (
         <ol className="px-5 py-4 text-sm">
           {items.map((item) => {
@@ -561,7 +568,7 @@ function AccountHistory({ userId, reload, now }: { userId: string; reload: numbe
                     {item.reason ? ` · ${reasonLabel(item.reason)}` : ''}
                   </span>
                   <span className="block text-xs text-on-surface-variant">
-                    {formatDateTime(item.occurredAt)} · {formatRelative(item.occurredAt, now)}
+                    {logTime(item.occurredAt)} · {formatRelative(item.occurredAt, now)}
                   </span>
                 </button>
               </li>

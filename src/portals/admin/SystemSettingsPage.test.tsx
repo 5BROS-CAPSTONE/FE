@@ -52,8 +52,9 @@ describe('Cấu hình hệ thống', () => {
     unmount()
 
     render(renderWorkspace(<AuditLogPage />))
-    const row = (await screen.findByText('Rút ngắn phiên')).closest('tr') as HTMLElement
-    expect(within(row).getByText('Cấu hình hệ thống')).toBeTruthy()
+    const row = (await screen.findByRole('button', { name: /đổi cấu hình hệ thống/ })).closest('li') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: /đổi cấu hình hệ thống/ }))
+    expect(within(row).getByText('Rút ngắn phiên')).toBeTruthy()
   })
 
   it('không chỉnh được số ra ngoài mức cho phép, và hoàn tác trả lại giá trị đang dùng', async () => {
@@ -71,6 +72,36 @@ describe('Cấu hình hệ thống', () => {
     await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
     expect(slider.value).toBe('5')
     expect(screen.queryByText('Trước: 5 lần')).toBeNull()
+  })
+
+  it('gõ thẳng được con số, sai mức thì báo ngay và không cho lưu', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<SystemSettingsPage />))
+    const input = (await screen.findByRole('textbox', { name: 'Hạn của link kích hoạt, gõ số' })) as HTMLInputElement
+    await user.clear(input)
+    await user.type(input, '200')
+    expect(screen.getByText('Nhập số nguyên từ 1 đến 168 giờ.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(input)
+
+    await user.clear(input)
+    await user.type(input, '4a8')
+    expect(input.value).toBe('48')
+    expect((screen.getByRole('slider', { name: 'Hạn của link kích hoạt' }) as HTMLInputElement).value).toBe('48')
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(within(screen.getByRole('dialog')).getByText('48 giờ')).toBeTruthy()
+  })
+
+  it('nhắc nhập liên hệ khi còn trống, đủ rồi thì thôi', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<SystemSettingsPage />))
+    expect(await screen.findByText('Chưa nhập số điện thoại liên hệ và email liên hệ.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Nhập ngay' }))
+    expect(document.activeElement).toBe(screen.getByLabelText('Số điện thoại liên hệ'))
+    await user.type(screen.getByLabelText('Số điện thoại liên hệ'), '0277 382 4567')
+    await user.type(screen.getByLabelText('Email liên hệ'), 'lienhe@htx.vn')
+    expect(screen.queryByRole('button', { name: 'Nhập ngay' })).toBeNull()
   })
 
   it('khung xem trước đổi ngay khi đang nhập, và bắt nhập nội dung khi bật bảo trì', async () => {

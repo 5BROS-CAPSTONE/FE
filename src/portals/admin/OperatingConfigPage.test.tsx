@@ -123,6 +123,46 @@ describe('Thiết lập vận hành', () => {
     await expect(saveOperatingConfig({ mode: 'demo', actor: 'Expert' }, config, 'Đè', 0)).rejects.toThrow(/người khác/)
   })
 
+  it('gõ số ngoài mức thì báo ngay, không đợi bấm Lưu', async () => {
+    const user = userEvent.setup()
+    render(staff('EXPERT'))
+    await user.type(await screen.findByLabelText('Hạn dùng số đo độ chai pin (ngày)'), '999')
+    expect(screen.getByText('Nhập từ 1 đến 365 ngày.')).toBeTruthy()
+    expect(screen.queryByText('Chưa nhập số.')).toBeNull()
+  })
+
+  it('viên pin đổi theo số đang chọn, chưa đủ số sạc thì chưa tính giờ', async () => {
+    const user = userEvent.setup()
+    render(staff('EXPERT'))
+    await user.type(await screen.findByLabelText('Pin luôn chừa lại (%)'), '25')
+    expect(screen.getByText('75%', { selector: 'strong' })).toBeTruthy()
+    expect(screen.getByText('25%')).toBeTruthy()
+    expect(screen.getByText('Nhập cả hai ô để biết sạc mất bao lâu.')).toBeTruthy()
+    expect(screen.getByText('Đã nhập 1/6')).toBeTruthy()
+  })
+
+  it('máy không giảm chuyển động thì có nút bay thử, bấm là pin chạy rồi dừng', async () => {
+    installMatchMedia(false)
+    const user = userEvent.setup()
+    await saveConfigVersion('Expert', config, 'Lần đầu')
+    render(staff('EXPERT'))
+    await user.click(await screen.findByRole('button', { name: 'Bay thử' }))
+    expect(((await screen.findByRole('button', { name: 'Đang chạy…' })) as HTMLButtonElement).disabled).toBe(true)
+    expect(await screen.findByRole('button', { name: 'Bay thử' }, { timeout: 4_000 })).toBeTruthy()
+  })
+
+  it('lịch sử hiện 3 lần mới nhất, bấm thì xem đủ', async () => {
+    const user = userEvent.setup()
+    for (const minutes of [5, 6, 8, 9])
+      await saveConfigVersion('Expert', { ...config, weatherTtlMinutes: minutes }, `Hạn ${minutes}`)
+    render(staff('MANAGER'))
+    const history = within(await screen.findByRole('list', { name: 'Lịch sử thay đổi' }))
+    expect(history.getByText('Hạn 9')).toBeTruthy()
+    expect(history.queryByText('Nhập lần đầu')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Xem cả 4 lần' }))
+    expect(history.getByText('Nhập lần đầu')).toBeTruthy()
+  })
+
   it('chế độ API gửi đủ số, lý do và phiên bản đang xem', async () => {
     const user = userEvent.setup()
     const version = {

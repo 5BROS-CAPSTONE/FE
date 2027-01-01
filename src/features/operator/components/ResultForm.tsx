@@ -21,29 +21,37 @@ interface ResultFormProps {
   areaHa: number
   drone: FlightDrone
   places: { value: string; label: string }[]
+  draft?: ResultInput
+  onDraft: (input: ResultInput) => void
   onSave: (input: ResultInput) => string | null | Promise<string | null>
 }
 
-export default function ResultForm({ log, type, areaHa, drone, places, onSave }: ResultFormProps) {
-  const [input, setInput] = useState<ResultInput>(() => ({
-    outcome: null,
-    landedAt: toInputTime(log.safeAt!),
-    landing: places.some((place) => place.value === log.landing) ? log.landing : '',
-    areaHa: '',
-    material: '',
-    summary: '',
-    stopReason: '',
-    areaNote: '',
-    evidence: '',
-    batteries: drone.batteries.map(() => ''),
-    batteryAt: toInputTime(new Date()),
-  }))
+export default function ResultForm({ log, type, areaHa, drone, places, draft, onDraft, onSave }: ResultFormProps) {
+  const [input, setInput] = useState<ResultInput>(
+    () =>
+      draft ?? {
+        outcome: null,
+        landedAt: toInputTime(log.safeAt!),
+        landing: places.some((place) => place.value === log.landing) ? log.landing : '',
+        areaHa: '',
+        material: '',
+        summary: '',
+        stopReason: '',
+        areaNote: '',
+        evidence: '',
+        batteries: drone.batteries.map(() => ''),
+        batteryAt: toInputTime(new Date()),
+      },
+  )
   const [error, setError] = useState('')
   const { sending, send } = useSending()
   const change = (patch: Partial<ResultInput>) => {
-    setInput((value) => ({ ...value, ...patch }))
+    const next = { ...input, ...patch }
+    setInput(next)
+    onDraft(next)
     setError('')
   }
+  const areaShare = ((Number(input.areaHa.replace(',', '.')) || 0) / (areaHa || 1)) * 100
   const material = type && materials[type]
   const note = (key: 'summary' | 'stopReason' | 'areaNote' | 'evidence', label: string, required = false) => (
     <Field label={label} htmlFor={`result-${key}`} required={required}>
@@ -102,6 +110,9 @@ export default function ResultForm({ log, type, areaHa, drone, places, onSave }:
         </Field>
         <Field label="Diện tích đã làm" htmlFor="done-area" required hint={`Cánh đồng rộng ${formatArea(areaHa)} ha.`}>
           <NumberInput id="done-area" value={input.areaHa} unit="ha" onChange={(value) => change({ areaHa: value })} />
+          <div className="preflight-meter" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, Math.max(0, areaShare))}%` }} />
+          </div>
         </Field>
         {material && (
           <Field label={material.label} htmlFor="material" hint="Để trống nếu chưa đo.">

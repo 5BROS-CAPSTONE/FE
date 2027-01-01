@@ -1,17 +1,15 @@
 import type { RouteObject } from 'react-router-dom'
-import DroneDetailPage from './pages/DroneDetailPage'
 import DroneFormPage from './pages/DroneFormPage'
-import DroneListPage from './pages/DroneListPage'
-import MaintenanceFormPage from './pages/MaintenanceFormPage'
-import MaintenanceListPage from './pages/MaintenanceListPage'
+import DronePage from './pages/DronePage'
 import MaintenancePage from './pages/MaintenancePage'
-import MaintenanceResultPage from './pages/MaintenanceResultPage'
+import MaintenanceRedirect from './pages/MaintenanceRedirect'
+import MaintenanceViewPage from './pages/MaintenanceViewPage'
 
 /** Cần drone:read. */
 export const droneRoutes: RouteObject[] = [
-  { path: 'drones', element: <DroneListPage /> },
-  { path: 'drones/:id', element: <DroneDetailPage /> },
-  { path: 'drones/:id/bao-tri/:ticket', element: <MaintenancePage /> },
+  { path: 'drones', element: <DronePage /> },
+  { path: 'drones/:id', element: <DronePage /> },
+  { path: 'drones/:id/bao-tri/:ticket', element: <MaintenanceViewPage /> },
 ]
 
 /** Cần drone:create. */
@@ -19,8 +17,8 @@ export const newDroneRoutes: RouteObject[] = [{ path: 'drones/new', element: <Dr
 
 /** Sửa và bảo trì, cần drone:update. */
 export const droneFormRoutes: RouteObject[] = [
-  { path: 'bao-tri', element: <MaintenanceListPage /> },
+  { path: 'bao-tri', element: <MaintenancePage /> },
   { path: 'drones/:id/edit', element: <DroneFormPage /> },
-  { path: 'drones/:id/bao-tri/moi', element: <MaintenanceFormPage /> },
-  { path: 'drones/:id/bao-tri/:ticket/ket-qua', element: <MaintenanceResultPage /> },
+  { path: 'drones/:id/bao-tri/moi', element: <MaintenanceRedirect /> },
+  { path: 'drones/:id/bao-tri/:ticket/ket-qua', element: <MaintenanceRedirect /> },
 ]

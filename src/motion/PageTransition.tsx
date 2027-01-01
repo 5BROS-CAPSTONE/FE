@@ -5,6 +5,8 @@ import { gsap, useGSAP } from './gsap'
 export default function PageTransition({ children }: { children: ReactNode }) {
   const container = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
+  // Chọn mục khác ở UAV Profile, Drone, Pin và Chuyến bay vẫn là một màn, không làm mờ cả trang.
+  const page = pathname.replace(/^(\/staff\/(?:uav-profiles|pin|chuyen-bay|drones(?!\/[^/]+\/bao-tri)))\/.*/, '$1')
   useGSAP(
     () => {
       const media = gsap.matchMedia()
@@ -22,7 +24,7 @@ export default function PageTransition({ children }: { children: ReactNode }) {
       )
       return () => media.revert()
     },
-    { scope: container, dependencies: [pathname], revertOnUpdate: true },
+    { scope: container, dependencies: [page], revertOnUpdate: true },
   )
   return (
     <div ref={container} className="page-transition">

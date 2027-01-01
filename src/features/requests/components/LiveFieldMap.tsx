@@ -25,6 +25,10 @@ const layers = {
 interface LiveProps extends FieldMapProps {
   /** Bản đồ nhỏ trên thẻ: lấp đầy khung chứa, không hiện tên và không giành thao tác cuộn trang. */
   card?: boolean
+  /** Đi cùng `card` cho bản đồ nhiều cánh đồng: mở ở hình đang chọn, hiện tên và luôn có nút xem tất cả. */
+  browse?: boolean
+  /** Đổi số này để đưa bản đồ về hình đang chọn, kể cả khi hình đó đã được chọn từ trước. */
+  focus?: number
   layer: keyof typeof layers
   center: Point
   target?: Point | null
@@ -42,13 +46,27 @@ function overview(map: L.Map, { shapes, draft = [], center }: LiveProps) {
   else map.setView(latLng(center), 15)
 }
 
+/** Tên nào đè lên tên khác thì tạm ẩn, phóng to ra sẽ hiện lại. `labels` xếp theo thứ tự ưu tiên. */
+function hideOverlaps(labels: (HTMLElement | undefined)[]) {
+  const shown: DOMRect[] = []
+  for (const label of labels) {
+    if (!label) continue
+    const box = label.getBoundingClientRect()
+    const covered = shown.some(
+      (other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top,
+    )
+    label.style.visibility = covered ? 'hidden' : ''
+    if (!covered) shown.push(box)
+  }
+}
+
 export default function LiveFieldMap(props: LiveProps) {
   const { title, layer, shapes, draft = [], onSelect, onAddPoint, onCloseBoundary, selectedId } = props
-  const { card, target, onClearTarget } = props
+  const { card, browse, focus = 0, target, onClearTarget } = props
   const container = useRef<HTMLDivElement>(null)
   const instance = useRef<L.Map | null>(null)
   const initial = useRef(props)
-  const previous = useRef(selectedId)
+  const previous = useRef({ selectedId, focus })
 
   const [moved, setMoved] = useState(false)
   const [failed, setFailed] = useState<LiveProps['layer'] | null>(null)
@@ -65,7 +83,10 @@ export default function LiveFieldMap(props: LiveProps) {
       zoomSnap: 0.25,
     })
     instance.current = map
-    overview(map, initial.current)
+    const { browse: many, shapes: all, selectedId: first } = initial.current
+    const start = many ? all.filter((shape) => shape.id === first) : all
+    overview(map, { ...initial.current, shapes: start.length ? start : all })
+    if (many) map.setZoom(Math.min(map.getZoom() - 0.5, 17), { animate: false })
     if (small) {
       // Bấm vào bản đồ rồi mới lăn chuột để phóng, rời chuột ra thì trả lại cuộn trang.
       map.on('click', () => map.scrollWheelZoom.enable())
@@ -116,10 +137,14 @@ export default function LiveFieldMap(props: LiveProps) {
     const map = instance.current!
     const group = L.layerGroup().addTo(map)
     const selected = shapes.find((shape) => shape.id === selectedId)
-    if (previous.current !== selectedId) {
-      previous.current = selectedId
+    if (previous.current.selectedId !== selectedId || previous.current.focus !== focus) {
+      previous.current = { selectedId, focus }
       if (selected && pointsOf(selected).length)
-        map.fitBounds(pointsOf(selected).map(latLng), { maxZoom: 18, padding: [36, 36], animate: false })
+        map.fitBounds(pointsOf(selected).map(latLng), {
+          maxZoom: browse ? 17 : 18,
+          padding: browse ? [72, 72] : [36, 36],
+          animate: false,
+        })
     }
     const click = (event: L.LeafletMouseEvent) => {
       const { lng, lat } = event.latlng.wrap()
@@ -128,6 +153,7 @@ export default function LiveFieldMap(props: LiveProps) {
     // Leaflet tự thêm lớp CSS vào container, React đổi className sẽ làm mất lớp này.
     map.getContainer().classList.toggle('!cursor-crosshair', !!onAddPoint)
     if (onAddPoint) map.on('click', click)
+    const labels: { layer: L.Layer; active: boolean }[] = []
     for (const shape of shapes) {
       const positions = pointsOf(shape).map(latLng)
       if (!positions.length) continue
@@ -155,15 +181,31 @@ export default function LiveFieldMap(props: LiveProps) {
       feature.addTo(group)
       const label = document.createElement('span')
       label.textContent = shape.label
-      if (!card)
+      if (!card || browse)
         feature.bindTooltip(label, {
-          permanent: !onAddPoint && (active || !onSelect),
+          permanent: !onAddPoint && (active || !onSelect || !!browse),
+          interactive: !!browse,
           direction: shape.polygon.length ? 'center' : 'top',
           className: 'field-map-label',
           opacity: 1,
         })
       if (interactive) feature.on('click', () => onSelect?.(shape.id))
+      if (browse) {
+        // Thu nhỏ quá thì ruộng chỉ còn một chấm, nên tên cũng bấm được.
+        feature.getTooltip()?.on('click', () => onSelect?.(shape.id))
+        labels.push({ layer: feature, active })
+      }
       if (active) feature.bringToFront()
+    }
+    const tidy = () =>
+      hideOverlaps(
+        labels
+          .toSorted((a, b) => Number(b.active) - Number(a.active))
+          .map(({ layer }) => layer.getTooltip()?.getElement()),
+      )
+    if (labels.length) {
+      tidy()
+      map.on('zoomend', tidy)
     }
     const line = draft.map(latLng)
     // Khi dán tọa độ ở nơi khác, đưa bản đồ tới vùng vừa nhập.
@@ -198,10 +240,10 @@ export default function LiveFieldMap(props: LiveProps) {
         if (!i) marker.on('click', onCloseBoundary)
       })
     return () => {
-      map.off('click', click)
+      map.off('click', click).off('zoomend', tidy)
       group.remove()
     }
-  }, [card, draft, onAddPoint, onCloseBoundary, onSelect, selectedId, shapes])
+  }, [browse, card, draft, focus, onAddPoint, onCloseBoundary, onSelect, selectedId, shapes])
 
   return (
     <>
@@ -209,7 +251,7 @@ export default function LiveFieldMap(props: LiveProps) {
         <div ref={container} aria-label={title} role="region" className={card ? 'h-full w-full' : 'h-96 w-full'} />
         <button
           type="button"
-          hidden={card && !moved}
+          hidden={browse ? shapes.length < 2 : card && !moved}
           className="absolute right-3 top-3 z-[1000] rounded-md bg-surface px-3 py-2 text-sm font-semibold text-primary shadow"
           onClick={() => {
             onClearTarget?.()
@@ -217,7 +259,7 @@ export default function LiveFieldMap(props: LiveProps) {
             setMoved(false)
           }}
         >
-          {card ? 'Về cánh đồng' : 'Xem tất cả'}
+          {card && !browse ? 'Về cánh đồng' : 'Xem tất cả'}
         </button>
       </div>
       {failed === layer && (

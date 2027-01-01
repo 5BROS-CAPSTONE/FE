@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type MouseEvent } from 'react'
+import Loading from '@/components/ui/Loading'
 import FieldSearch from './FieldSearch'
 import Segmented from '@/components/ui/Segmented'
 import Icon from '@/components/ui/Icon'
@@ -94,7 +95,7 @@ export default function FieldMap(props: FieldMapProps) {
       {layer === 'grid' ? (
         <Diagram {...props} />
       ) : (
-        <Suspense fallback={<p className="p-4">Đang mở bản đồ…</p>}>
+        <Suspense fallback={<Loading>Đang mở bản đồ</Loading>}>
           <LiveMap
             {...props}
             layer={layer}

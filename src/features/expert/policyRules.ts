@@ -74,6 +74,14 @@ export function conditionText({ variable, operator, limitField, limit }: RuleCon
   return `${label} ${operatorSigns[operator]} ${bound}`
 }
 
+/** Hai đầu của thanh đo. Giới hạn lấy theo drone thì đo bằng phần trăm thông số, chừa thêm phần vượt quá. */
+export function gaugeRange({ variable, limitField, limit }: RuleCondition): [number, number] {
+  const { unit, min, max } = ruleVariables[variable]
+  if (limitField) return [0, 120]
+  if (unit === '%' || min < 0) return [min, max]
+  return [min, [10, 20, 40, 60].find((end) => end < max && limit * 1.25 <= end) ?? max]
+}
+
 export function scopeText({ type, profileId }: PolicyScope, profiles: Named[], all = 'Mọi chuyến bay') {
   const model = profiles.find((profile) => profile.id === profileId)?.model ?? profileId
   return [type && missionTypeLabels[type], model].filter(Boolean).join(' · ') || all
@@ -97,12 +105,18 @@ export function checkRule(rule: SafetyRule, { type, profileId, values }: Assessm
 export const evidenceText = (message: string, actual: string, limit: string) =>
   message.replaceAll('{giá trị}', actual).replaceAll('{giới hạn}', limit)
 
+/** Thứ tự được xét của một phạm vi, từ 1 (khớp cả hai) đến 4 (mặc định). */
+export const scopeRank = ({ type, profileId }: PolicyScope) => 4 - (type ? 2 : 0) - (profileId ? 1 : 0)
+
+/** Chỉ xét điểm, chưa xét luật. */
+export const decisionOf = ({ degraded, fly }: Pick<ThresholdSet, 'degraded' | 'fly'>, score: number): DssDecision =>
+  score >= fly ? 'FLY' : score >= degraded ? 'DEGRADED' : 'NO_FLY'
+
 /** Khớp cả hai, rồi loại nhiệm vụ, rồi dòng drone, cuối cùng là bộ mặc định. */
 export function thresholdFor(policy: SafetyPolicy, type: MissionType | null, profileId: string | undefined) {
-  const weight = (set: ThresholdSet) => (set.type ? 2 : 0) + (set.profileId ? 1 : 0)
   return policy.thresholds
     .filter((set) => set.active && covers(set, type, profileId))
-    .toSorted((a, b) => weight(b) - weight(a))[0] as ThresholdSet | undefined
+    .toSorted((a, b) => scopeRank(a) - scopeRank(b))[0] as ThresholdSet | undefined
 }
 
 export const isDefaultSet = (set: PolicyScope) => !set.type && !set.profileId

@@ -48,7 +48,7 @@ export default function DroneActionDialog({ drone, action, onClose }: DroneActio
         title={`${drone.name} đang bảo trì`}
         action={{
           label: 'Ghi kết quả bảo trì',
-          onClick: () => navigate(fleetPaths.maintenanceResult(drone.id, ticket.id)),
+          onClick: () => navigate(fleetPaths.maintenanceResult(ticket.id)),
         }}
         onClose={onClose}
       >

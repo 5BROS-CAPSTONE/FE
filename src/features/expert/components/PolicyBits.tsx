@@ -1,8 +1,9 @@
 import { Badge } from '@/components/ui/Badge'
 import Notice from '@/components/ui/Notice'
 import Panel from '@/components/ui/Panel'
+import { dssLabels } from '@/features/manager/reports'
 import { formatMoment } from '@/features/requests/dates'
-import type { OverrideCase } from '@/features/requests/types'
+import type { DssDecision, OverrideCase } from '@/features/requests/types'
 import { ruleKindLabels, scoreText } from '../policyRules'
 import type { PolicyChange, RuleKind, ThresholdSet } from '../policyTypes'
 
@@ -14,37 +15,46 @@ export const OnBadge = ({ on, labels = ['Đang bật', 'Đang tắt'] }: { on: b
   <Badge tone={on ? 'success' : 'muted'}>{labels[on ? 0 : 1]}</Badge>
 )
 
-/** Ba đoạn của thang điểm; `labelled` thêm chú thích để không phải đoán theo màu. */
-export function ScoreScale({
-  degraded,
-  fly,
-  labelled,
-}: Pick<ThresholdSet, 'degraded' | 'fly'> & { labelled?: boolean }) {
+/** Thang điểm 0 đến 1 chia ba vùng; có `score` thì hiện thêm con trỏ ở điểm đó. */
+export function ScoreScale({ degraded, fly, score }: Pick<ThresholdSet, 'degraded' | 'fly'> & { score?: number }) {
+  const zones = [
+    { decision: 'NO_FLY', from: 0, to: degraded },
+    { decision: 'DEGRADED', from: degraded, to: fly },
+    { decision: 'FLY', from: fly, to: 1 },
+  ] as const
   const text = `Dưới ${scoreText(degraded)} không bay, từ ${scoreText(degraded)} có điều kiện, từ ${scoreText(fly)} bay`
   return (
-    <div>
-      <div className="score-scale" role="img" aria-label={text}>
-        {[degraded, fly - degraded, 1 - fly].map((part, index) => (
-          <i key={index} style={{ width: `${part * 100}%` }} />
+    <div className="score-bar">
+      <div role="img" aria-label={text}>
+        {zones.map(({ decision, from, to }) => (
+          <i
+            key={decision}
+            data-decision={decision}
+            style={{ left: `${from * 100}%`, width: `${(to - from) * 100}%` }}
+          />
         ))}
+        {score !== undefined && <b style={{ left: `${score * 100}%` }} />}
       </div>
-      {labelled && (
-        <dl className="mt-3 grid gap-2 text-body-sm sm:grid-cols-3">
-          {[
-            ['Không bay', `dưới ${scoreText(degraded)}`],
-            ['Bay có điều kiện', `${scoreText(degraded)} đến dưới ${scoreText(fly)}`],
-            ['Có thể bay', `từ ${scoreText(fly)}`],
-          ].map(([label, range]) => (
-            <div key={label}>
-              <dt className="font-semibold">{label}</dt>
-              <dd className="text-on-surface-variant">{range}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <p aria-hidden="true">
+        <span>0</span>
+        {[degraded, fly].map((mark, index) => (
+          <strong key={index} style={{ left: `${mark * 100}%` }}>
+            {scoreText(mark)}
+          </strong>
+        ))}
+        <span>1</span>
+      </p>
     </div>
   )
 }
+
+/** Kết quả của DSS: chấm màu kèm chữ. */
+export const DecisionTag = ({ decision }: { decision: DssDecision }) => (
+  // Đổi key để kết quả mới hiện ra có chuyển động.
+  <span key={decision} className="decision-tag" data-decision={decision}>
+    {dssLabels[decision]}
+  </span>
+)
 
 export function PolicyHistory({ changes, className }: { changes: PolicyChange[]; className?: string }) {
   return (

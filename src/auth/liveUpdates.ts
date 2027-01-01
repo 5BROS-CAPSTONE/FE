@@ -12,9 +12,14 @@ const visible = () => document.visibilityState === 'visible'
  *
  * Chỉ nối khi tab đang hiện: trình duyệt cho mỗi địa chỉ HTTP/1.1 tối đa 6 đường nối, nên mở nhiều tab mà tab nào
  * cũng giữ một đường thì các lời gọi API khác bị kẹt. Tab hiện lại thì nối lại và tải lại một lần.
+ * `onState` báo lúc nối được và lúc mất nối.
  * Không nối được thì vẫn gọi `onChange` mỗi 30 giây.
  */
-export function listenForChanges(token: string, onChange: () => void): () => void {
+export function listenForChanges(
+  token: string,
+  onChange: () => void,
+  onState?: (connected: boolean) => void,
+): () => void {
   let attempt: AbortController | null = null
   let timer = 0
   let delay = firstDelayMs
@@ -33,6 +38,7 @@ export function listenForChanges(token: string, onChange: () => void): () => voi
       await openEventStream('/me/events', token, controller.signal, heard, (name) => {
         if (name === 'ready') {
           delay = firstDelayMs
+          onState?.(true)
           // Lúc mất nối có thể đã lỡ tin.
           if (missed) onChange()
           missed = false
@@ -46,6 +52,7 @@ export function listenForChanges(token: string, onChange: () => void): () => voi
     if (attempt !== controller) return
     attempt = null
     missed = true
+    onState?.(false)
     if (delay >= maxDelayMs) onChange()
     timer = window.setTimeout(() => void connect(), delay)
     delay = Math.min(delay * 2, maxDelayMs)

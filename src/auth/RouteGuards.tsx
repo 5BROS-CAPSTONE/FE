@@ -1,4 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import Loading from '@/components/ui/Loading'
 import { useAuth } from './authContext'
 import { canUsePortal, loginPath, type AppRole, type Permission, type Portal } from './model'
 import ForbiddenPage from '@/pages/ForbiddenPage'
@@ -6,12 +7,7 @@ import ForbiddenPage from '@/pages/ForbiddenPage'
 export function RequirePortal({ portal }: { portal: Portal }) {
   const { session, loading } = useAuth()
   const location = useLocation()
-  if (loading)
-    return (
-      <div role="status" className="grid min-h-screen place-items-center">
-        Đang kiểm tra phiên đăng nhập…
-      </div>
-    )
+  if (loading) return <Loading variant="page">Đang kiểm tra phiên đăng nhập</Loading>
   if (!session) return <Navigate to={loginPath(portal)} state={{ from: location.pathname + location.search }} replace />
   if (session.portal !== portal || !canUsePortal(session.user, portal)) return <ForbiddenPage />
   return <Outlet />
@@ -27,12 +23,7 @@ export function RequireAccess({ permission, roles }: { permission?: Permission; 
 export function PortalRedirect({ legacy = false }: { legacy?: boolean }) {
   const { session, loading, portal } = useAuth()
   const location = useLocation()
-  if (loading)
-    return (
-      <div role="status" className="p-10">
-        Đang kiểm tra phiên đăng nhập…
-      </div>
-    )
+  if (loading) return <Loading variant="page">Đang kiểm tra phiên đăng nhập</Loading>
   if (!session)
     return (
       <Navigate

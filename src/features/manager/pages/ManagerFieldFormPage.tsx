@@ -110,7 +110,8 @@ function FieldForm({ field, ticket }: { field?: FieldRecord; ticket?: FieldTicke
       ? [{ id: 'suggested', label: 'Khách đề xuất', polygon: suggested.polygon, tone: 'proposal' as const }]
       : []),
   ]
-  const back = () => navigate(ticket ? staffPaths.fieldTicket(ticket.code) : staffPaths.fields)
+  const back = () =>
+    navigate(ticket ? staffPaths.fieldTicket(ticket.code) : field ? staffPaths.field(field.id) : staffPaths.fields)
   const save = () =>
     send(
       () =>

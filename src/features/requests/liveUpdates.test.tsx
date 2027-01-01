@@ -135,6 +135,24 @@ it('có tin thì trang tự hiện nội dung mới, nhiều tin sát nhau chỉ
   expect(reads).toBe(2)
 })
 
+it('biết đang nghe được tin hay đã mất nối, và số liệu lấy lúc nào', async () => {
+  function State() {
+    const { live } = useRequests()
+    return <p>{live && `${live.connected ? 'nối' : 'mất'} ${new Date(live.at).toISOString()}`}</p>
+  }
+  vi.setSystemTime('2027-01-01T03:00:00Z')
+  await open(undefined, <State />)
+  expect(screen.getByText('nối 2027-01-01T03:00:00.000Z')).toBeTruthy()
+  vi.setSystemTime('2027-01-01T03:05:00Z')
+  await say('tickets')
+  await flush(400)
+  expect(screen.getByText('nối 2027-01-01T03:05:00.400Z')).toBeTruthy()
+  streamStatus = 503
+  streams[0].end()
+  await flush()
+  expect(screen.getByText('mất 2027-01-01T03:05:00.400Z')).toBeTruthy()
+})
+
 it('tải ngầm bị lỗi thì giữ nguyên trang đang xem', async () => {
   await open()
   ticketStatus = 500

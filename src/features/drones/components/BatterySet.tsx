@@ -1,25 +1,31 @@
 import { attachBattery, replaceBattery, detachBattery } from '@/features/fleet/fleetCommands'
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
-import DataTable from '@/components/ui/DataTable'
-import EmptyState from '@/components/ui/EmptyState'
 import { Field, Select } from '@/components/ui/FormFields'
+import { useReducedMotion } from '@/hooks/useMotion'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
-import Panel from '@/components/ui/Panel'
 import BlockedDialog from '@/features/fleet/components/BlockedDialog'
-import { SohValue } from '@/features/fleet/components/FleetBadges'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
-import { attachedTo, batteryCount, currentSoh, freeSlots, spareBatteries } from '@/features/fleet/fleetRules'
+import {
+  attachedTo,
+  batteryCount,
+  currentSoh,
+  freeSlots,
+  isSohExpired,
+  spareBatteries,
+} from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import ActionDialog from '@/features/manager/components/ActionDialog'
 import { FactRows } from '@/features/requests/components/TicketParts'
-import { formatMoment } from '@/features/requests/dates'
+import { formatDay, formatMoment } from '@/features/requests/dates'
 import type { Battery, Drone } from '@/types'
+import { poseOf, slotsOf } from '../dronePose'
+import DroneStage from './DroneStage'
 
 type Dialog = { kind: 'attach' } | { kind: 'replace' | 'detach'; battery: Battery }
 
@@ -29,74 +35,120 @@ const spareLabel = (battery: Battery) =>
 export default function BatterySet({
   drone,
   editable,
+  target,
   onUnavailable,
+  children,
 }: {
   drone: Drone
   editable: boolean
+  /** Mở từ thông báo thiếu pin hay từ tab Pin thì nhấp nháy phần này. */
+  target?: boolean
+  /** Phần đặt đè lên mô hình 3D: tên drone và nút chuyển drone. */
+  children?: ReactNode
   /** Mở hộp thoại chuyển Không khả dụng, vì tháo pin cần làm bước đó trước. */
   onUnavailable: () => void
 }) {
   const { can } = useAuth()
-  const { fleet } = useFleetWork()
+  const { fleet, refreshing } = useFleetWork()
+  const reduced = useReducedMotion()
+  const rows = useRef<HTMLUListElement>(null)
+  const [selected, setSelected] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const batteries = attachedTo(fleet, drone.id)
-  const missing = freeSlots(fleet, drone).length
+  const free = freeSlots(fleet, drone)
+  const missing = free.length
   const flying = drone.status === 'in-mission'
   const close = () => setDialog(null)
+  const pick = (slot: number) => {
+    const battery = batteries.find((item) => item.slot === slot)
+    if (battery) {
+      setSelected(battery.code === selected ? null : battery.code)
+      // Nút Thay, Tháo nằm ở dòng của pin, có thể đang khuất dưới màn.
+      rows.current
+        ?.querySelector(`[data-row="${slot}"]`)
+        ?.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' })
+    } else if (editable && free.includes(slot)) setDialog({ kind: 'attach' })
+  }
   return (
-    <div className="space-y-4">
-      <Panel
-        title={`Bộ pin ${batteryCount(fleet, drone)}`}
-        aside={
-          editable && (
+    <div className="drone-main">
+      <DroneStage
+        id={drone.id}
+        pose={poseOf(drone)}
+        slots={slotsOf(fleet, drone)}
+        selected={batteries.find((item) => item.code === selected)?.slot}
+        onPick={pick}
+      >
+        {children}
+      </DroneStage>
+      <section data-section="pin" data-target={target || undefined}>
+        <div className="drone-title">
+          <h3>Bộ pin {batteryCount(fleet, drone)}</h3>
+          {editable && (
             <Button variant={missing ? 'primary' : 'outline'} icon="add" onClick={() => setDialog({ kind: 'attach' })}>
               Gắn pin
             </Button>
-          )
-        }
-      >
-        {batteries.length ? (
-          <DataTable
-            label="Bộ pin"
-            rows={batteries}
-            keyOf={(battery) => battery.code}
-            columns={[
-              { label: 'Vị trí lắp', cell: (battery) => battery.slot },
-              {
-                label: 'Mã pin',
-                cell: ({ code }) => (can('battery:read') ? <Link to={fleetPaths.battery(code)}>{code}</Link> : code),
-              },
-              { label: 'Dung lượng', cell: (battery) => `${battery.capacityAh} Ah` },
-              { label: 'SoH hiện hành', cell: (battery) => <SohValue battery={battery} /> },
-              { label: 'Ngày gắn', cell: (battery) => battery.attachedAt && formatMoment(battery.attachedAt) },
-              ...(editable
-                ? [
-                    {
-                      label: 'Thao tác',
-                      cell: (battery: Battery) => (
-                        <span className="flex gap-3">
-                          <Button variant="outline" onClick={() => setDialog({ kind: 'replace', battery })}>
-                            Thay
-                          </Button>
-                          <Button variant="danger-outline" onClick={() => setDialog({ kind: 'detach', battery })}>
-                            Tháo
-                          </Button>
-                        </span>
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        ) : (
-          <EmptyState icon="battery_alert" title="Drone chưa gắn pin nào" />
+          )}
+        </div>
+        <ul ref={rows} className="drone-slots" aria-label="Bộ pin">
+          {batteries.map((battery) => {
+            const soh = currentSoh(battery)
+            const expired = isSohExpired(battery, new Date())
+            return (
+              <li
+                key={battery.code}
+                data-row={battery.slot}
+                data-expired={expired || undefined}
+                data-current={battery.code === selected || undefined}
+              >
+                <span className="pin-body" data-low={(soh?.value ?? 0) < 65 || undefined}>
+                  <i aria-hidden="true" style={{ height: `${soh?.value ?? 0}%` }} />
+                  <b>{soh?.value == null ? '—' : `${soh.value}%`}</b>
+                </span>
+                <div>
+                  {can('battery:read') ? (
+                    <Link to={fleetPaths.battery(battery.code)}>{battery.code}</Link>
+                  ) : (
+                    <b>{battery.code}</b>
+                  )}
+                  <small>
+                    Vị trí {battery.slot} · {battery.capacityAh} Ah
+                  </small>
+                  {battery.attachedAt && <small>Gắn {formatMoment(battery.attachedAt)}</small>}
+                  {soh?.date && <small>Đo SoH {formatDay(soh.date)}</small>}
+                  {expired && <em>SoH quá hạn</em>}
+                </div>
+                {editable && (
+                  <span>
+                    <Button variant="outline" onClick={() => setDialog({ kind: 'replace', battery })}>
+                      Thay
+                    </Button>
+                    <Button variant="danger-outline" onClick={() => setDialog({ kind: 'detach', battery })}>
+                      Tháo
+                    </Button>
+                  </span>
+                )}
+              </li>
+            )
+          })}
+          {drone.status !== 'retired' &&
+            !refreshing &&
+            free.map((slot) => (
+              <li key={`trong-${slot}`} data-empty>
+                <span className="pin-body" />
+                <div>
+                  <b>Vị trí {slot}</b>
+                  <small>Chưa có pin</small>
+                </div>
+              </li>
+            ))}
+        </ul>
+        {drone.status === 'retired' && !batteries.length && <p className="drone-none">Drone chưa gắn pin nào.</p>}
+        {editable && !flying && batteries.length > 0 && drone.status === 'available' && (
+          <p className="text-body-sm text-on-surface-variant">
+            Thay pin làm được ngay. Tháo pin chỉ khi drone ở trạng thái Không khả dụng.
+          </p>
         )}
-      </Panel>
-      {editable && !flying && batteries.length > 0 && drone.status === 'available' && (
-        <p className="text-body-sm text-on-surface-variant">
-          Thay pin làm được ngay. Tháo pin chỉ khi drone ở trạng thái Không khả dụng.
-        </p>
-      )}
+      </section>
       {dialog && flying && (
         <BlockedDialog title={`${drone.name} đang bay`} onClose={close}>
           Chỉ gắn, thay hoặc tháo pin sau khi chuyến bay kết thúc.

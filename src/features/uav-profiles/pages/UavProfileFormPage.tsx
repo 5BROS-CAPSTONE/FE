@@ -7,8 +7,6 @@ import { Field, FormActionBar, NumberInput } from '@/components/ui/FormFields'
 import Icon from '@/components/ui/Icon'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
-import PageHeading from '@/components/ui/PageHeading'
-import Panel from '@/components/ui/Panel'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
 import { activeDrones } from '@/features/fleet/fleetRules'
 import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
@@ -20,7 +18,8 @@ import { vnDate } from '@/features/requests/dates'
 import { FactRows } from '@/features/requests/components/TicketParts'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import type { Capability, UavProfile } from '@/types'
-import ProfileVersions from '../components/ProfileVersions'
+import ProfileWorkspace from '../components/ProfileWorkspace'
+import { TempRange, WeightBar } from '../components/SpecVisuals'
 import {
   emptyForm,
   numericFields,
@@ -35,7 +34,7 @@ import {
 } from '../profileFields'
 
 const hints: Partial<Record<NumericKey, string>> = {
-  batteryEnergyWh: 'Không bắt buộc. Để trống nếu hãng không công bố',
+  batteryEnergyWh: 'Trống nếu hãng không công bố',
   batteriesPerDrone: 'Số viên lắp đồng thời khi bay',
   maxFlightTimeMin: 'Điều kiện không tải',
 }
@@ -54,7 +53,11 @@ export default function UavProfileFormPage() {
         text={profile ? `${profile.model} chỉ còn xem được, không sửa được` : 'Không có profile này'}
       />
     )
-  return <ProfileForm key={id ?? 'new'} profile={profile} />
+  return (
+    <ProfileWorkspace current={id} editing>
+      <ProfileForm key={id ?? 'new'} profile={profile} />
+    </ProfileWorkspace>
+  )
 }
 
 function ProfileForm({ profile }: { profile?: UavProfile }) {
@@ -87,8 +90,10 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
     using.map((drone) => drone.id),
   )
   const filled = requiredKeys.filter((key) => values[key].trim()).length
-  const percent = Math.round((filled / requiredKeys.length) * 100)
-  const ready = !Object.keys(errors).length
+  const draft = toSpecs(values)
+  const valid = (...keys: NumericKey[]) => keys.every((key) => values[key].trim() && !errors[key])
+  const weightReady = valid('emptyWeightKg', 'maxPayloadKg', 'mtowKg')
+  const tempReady = valid('minTempC', 'maxTempC')
   const next = (profile?.version ?? 0) + 1
   const names = (items: Capability[]) =>
     capabilities
@@ -160,12 +165,12 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
     return (
       <Field
         key={key}
-        label={label}
+        label={key === 'mtowKg' ? 'Cất cánh tối đa (MTOW)' : label}
         htmlFor={key}
         required={required}
         hint={
           locked ? (
-            `Không đổi được khi còn ${using.length} drone hoạt động thuộc profile`
+            `Khóa vì còn ${using.length} drone đang dùng`
           ) : changed ? (
             <Badge tone="success">
               <Icon name="edit" size={14} />
@@ -192,201 +197,140 @@ function ProfileForm({ profile }: { profile?: UavProfile }) {
       </Field>
     )
   }
+  const textField = (key: 'manufacturer' | 'model', label: string, placeholder: string) => (
+    <Field label={label} htmlFor={key} required aside={profile && lock} error={errorOf(key)}>
+      <input
+        id={key}
+        className={inputClass(errorOf(key))}
+        maxLength={60}
+        placeholder={placeholder}
+        disabled={!!profile}
+        value={values[key]}
+        onChange={(event) => set(key)(event.target.value)}
+      />
+    </Field>
+  )
   return (
     <>
-      <PageHeading
-        crumbs={[
-          { label: 'UAV Profile', to: '/uav-profiles' },
-          ...(profile
-            ? [{ label: profile.model, to: `/uav-profiles/${profile.id}` }, { label: 'Chỉnh sửa' }]
-            : [{ label: 'Tạo mới' }]),
-        ]}
-        title={profile ? `Chỉnh sửa UAV Profile – ${profile.model}` : 'Tạo UAV Profile'}
-        badge={profile && <Badge tone="info">Phiên bản hiện tại: v{profile.version}</Badge>}
-        subtitle={!profile && 'Nhập thông số kỹ thuật chuẩn hóa từ tài liệu chính thức của nhà sản xuất.'}
-      />
-      {profile && (
-        <Notice tone="warning" title="Lưu thay đổi sẽ ảnh hưởng tới đánh giá DSS">
-          Phiên bản v{next} được tạo mới, phiên bản cũ giữ nguyên.{' '}
-          {flights.length
-            ? `${flights.length} đánh giá DSS chưa bay đang dùng drone thuộc dòng này sẽ hết hiệu lực và Mission Manager sẽ được thông báo.`
-            : 'Hiện không có đánh giá DSS nào chưa bay đang dùng drone thuộc dòng này.'}
-        </Notice>
-      )}
-      {problem && (
-        <Notice tone="error" alert>
-          {problem}
-        </Notice>
-      )}
       <form
-        className={`ui-form-layout ${profile ? '' : 'ticket-layout'}`}
+        className="profile-sheet ui-form-layout"
+        aria-label={profile ? `Chỉnh sửa ${profile.model}` : 'Tạo UAV Profile'}
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
           save()
         }}
       >
-        <div className="min-w-0 space-y-5">
-          <Panel title="1. Định danh" icon="badge" aside="Tên thương hiệu và tên model chính thức">
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field
-                label="Hãng sản xuất"
-                htmlFor="manufacturer"
-                required
-                hint={profile && 'Không sửa hãng và model'}
-                aside={profile && lock}
-                error={errorOf('manufacturer')}
-              >
-                <input
-                  id="manufacturer"
-                  className={inputClass(errorOf('manufacturer'))}
-                  maxLength={60}
-                  placeholder="Ví dụ: DJI, XAG, Hylio..."
-                  disabled={!!profile}
-                  value={values.manufacturer}
-                  onChange={(event) => set('manufacturer')(event.target.value)}
-                />
-              </Field>
-              <Field
-                label="Tên model"
-                htmlFor="model"
-                required
-                hint={profile ? 'Không sửa hãng và model' : 'Không trùng với dòng đã có'}
-                aside={profile && lock}
-                error={errorOf('model')}
-              >
-                <input
-                  id="model"
-                  className={inputClass(errorOf('model'))}
-                  maxLength={60}
-                  placeholder="Ví dụ: Agras T40, P100 Pro..."
-                  disabled={!!profile}
-                  value={values.model}
-                  onChange={(event) => set('model')(event.target.value)}
-                />
-              </Field>
+        <header>
+          <div>
+            <h2>{profile ? `Chỉnh sửa ${profile.model}` : 'Tạo UAV Profile'}</h2>
+            <p>
+              {profile
+                ? `Lưu xong sẽ thành phiên bản v${next}, bản v${profile.version} vẫn giữ để xem lại.`
+                : 'Nhập theo tài liệu của hãng. Ô có dấu * là bắt buộc.'}
+            </p>
+          </div>
+        </header>
+        {problem && (
+          <Notice tone="error" alert>
+            {problem}
+          </Notice>
+        )}
+        {flights.length > 0 && (
+          <Notice tone="warning" title="Lưu thay đổi sẽ ảnh hưởng tới đánh giá DSS">
+            {`${flights.length} đánh giá DSS chưa bay đang dùng drone thuộc dòng này sẽ hết hiệu lực và Mission Manager sẽ được thông báo.`}
+          </Notice>
+        )}
+        <section className="profile-row">
+          <h3>Định danh</h3>
+          <div className="profile-fields">
+            {textField('manufacturer', 'Hãng sản xuất', 'Ví dụ: DJI, XAG...')}
+            {textField('model', 'Tên model', 'Ví dụ: Agras T40...')}
+          </div>
+        </section>
+        {specGroups.map(({ title, keys }) => (
+          <section key={title} className="profile-row">
+            <h3>{title}</h3>
+            <div>
+              <div className="profile-fields">{keys.map(numberField)}</div>
+              {keys.includes('mtowKg') && weightReady && <WeightBar {...draft} brief />}
+              {keys.includes('minTempC') && tempReady && <TempRange {...draft} />}
             </div>
-          </Panel>
-          {specGroups.map((group, index) => (
-            <Panel key={group.title} icon={group.icon} title={`${index + 2}. ${group.title}`} aside={group.hint}>
-              <div
-                className={`grid gap-4 p-5 sm:grid-cols-2 sm:[&>:last-child:nth-child(odd)]:col-span-2 ${
-                  group.icon === 'scale' || group.keys.length < 3
-                    ? ''
-                    : 'xl:grid-cols-3 xl:[&>:last-child:nth-child(odd)]:col-span-1'
-                }`}
-              >
-                {group.keys.map(numberField)}
-              </div>
-            </Panel>
-          ))}
-          <Panel title="6. Năng lực *" icon="verified" aside="Chọn ít nhất 1 năng lực">
-            <div className="space-y-3 p-5">
-              {submitted && errors.capabilities && (
-                <p role="alert" className="text-body-sm text-error">
-                  {errors.capabilities}
-                </p>
-              )}
-              <div className="choice-tiles" role="group" aria-label="Năng lực">
-                {capabilities.map((item) => (
-                  <label key={item}>
-                    <input type="checkbox" checked={values.capabilities.includes(item)} onChange={() => toggle(item)} />
-                    <strong>{capabilityLabels[item]}</strong>
-                  </label>
-                ))}
-              </div>
+          </section>
+        ))}
+        <section className="profile-row">
+          <h3>Năng lực *</h3>
+          <div>
+            <div className="choice-tiles" role="group" aria-label="Năng lực">
+              {capabilities.map((item) => (
+                <label key={item}>
+                  <input type="checkbox" checked={values.capabilities.includes(item)} onChange={() => toggle(item)} />
+                  <strong>{capabilityLabels[item]}</strong>
+                </label>
+              ))}
             </div>
-          </Panel>
-          <Panel title="7. Nguồn thông số" icon="link" aside="Không bắt buộc">
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <Field label="Link nguồn thông số" htmlFor="sourceUrl" error={errorOf('sourceUrl')}>
-                <input
-                  id="sourceUrl"
-                  type="url"
-                  className={inputClass(errorOf('sourceUrl'))}
-                  maxLength={300}
-                  placeholder="https://..."
-                  value={values.sourceUrl}
-                  onChange={(event) => set('sourceUrl')(event.target.value)}
-                />
-              </Field>
-              <Field
-                label="Ngày truy cập nguồn"
-                htmlFor="sourceDate"
-                hint="Không ở tương lai"
-                error={errorOf('sourceDate')}
-              >
-                <input
-                  id="sourceDate"
-                  type="date"
-                  className={inputClass(errorOf('sourceDate'))}
-                  max={vnDate(new Date())}
-                  value={values.sourceDate}
-                  onChange={(event) => set('sourceDate')(event.target.value)}
-                />
-              </Field>
-            </div>
-          </Panel>
-          {profile && (
-            <>
-              <Panel title="Lý do sửa" icon="edit_note" aside="Không bắt buộc">
-                <div className="p-5">
-                  <textarea
-                    id="profile-reason"
-                    aria-label="Lý do sửa"
-                    className={inputClass()}
-                    maxLength={300}
-                    placeholder="Ví dụ: Cập nhật sức chịu gió theo tài liệu hãng mới"
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                  />
-                </div>
-              </Panel>
-              <ProfileVersions profile={profile} />
-            </>
-          )}
-        </div>
-        {!profile && (
-          <aside className="lg:sticky lg:top-24">
-            <Panel title="Tổng kết hồ sơ" icon="assignment_turned_in">
-              <div className="space-y-3 p-5 text-body-sm">
-                <Badge tone="success">Sẽ lưu thành phiên bản 1</Badge>
-                <p className="flex justify-between gap-3">
-                  <span>Tiến độ hoàn tất hồ sơ</span>
-                  <strong className="font-semibold">{percent}%</strong>
-                </p>
-                <progress
-                  className="profile-progress"
-                  aria-label="Số ô bắt buộc đã nhập"
-                  value={filled}
-                  max={requiredKeys.length}
-                />
-                <p className="flex items-center gap-2">
-                  <Icon
-                    name={filled === requiredKeys.length ? 'check_circle' : 'radio_button_unchecked'}
-                    size={18}
-                    className="text-primary"
-                  />
-                  {filled}/{requiredKeys.length} trường bắt buộc đã nhập
-                </p>
-              </div>
-            </Panel>
-          </aside>
+            {submitted && errors.capabilities && (
+              <p role="alert" className="mt-2 text-body-sm text-error">
+                {errors.capabilities}
+              </p>
+            )}
+          </div>
+        </section>
+        <section className="profile-row">
+          <h3>Nguồn</h3>
+          <div className="profile-fields">
+            <Field label="Link nguồn thông số" htmlFor="sourceUrl" error={errorOf('sourceUrl')}>
+              <input
+                id="sourceUrl"
+                type="url"
+                className={inputClass(errorOf('sourceUrl'))}
+                maxLength={300}
+                placeholder="https://..."
+                value={values.sourceUrl}
+                onChange={(event) => set('sourceUrl')(event.target.value)}
+              />
+            </Field>
+            <Field label="Ngày truy cập nguồn" htmlFor="sourceDate" error={errorOf('sourceDate')}>
+              <input
+                id="sourceDate"
+                type="date"
+                className={inputClass(errorOf('sourceDate'))}
+                max={vnDate(new Date())}
+                value={values.sourceDate}
+                onChange={(event) => set('sourceDate')(event.target.value)}
+              />
+            </Field>
+          </div>
+        </section>
+        {profile && (
+          <section className="profile-row">
+            <h3>Lý do sửa</h3>
+            <input
+              id="profile-reason"
+              aria-label="Lý do sửa"
+              className={inputClass()}
+              maxLength={300}
+              placeholder="Không bắt buộc. Ví dụ: Cập nhật sức chịu gió theo tài liệu hãng mới"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </section>
         )}
         <FormActionBar
           status={
             profile ? (
+              changes.length ? (
+                `Đã đổi ${changes.length} mục`
+              ) : (
+                'Chưa đổi mục nào'
+              )
+            ) : (
               <>
-                <Icon name="layers" size={18} />
-                <span>
-                  Phiên bản dự kiến: <strong className="font-semibold">v{next}</strong>
-                  {changes.length > 0 && ` · ${changes.length} thay đổi`}
+                <span>{`${filled}/${requiredKeys.length} trường bắt buộc đã nhập`}</span>
+                <span className="draft-progress" aria-hidden="true">
+                  <i style={{ width: `${(filled / requiredKeys.length) * 100}%` }} />
                 </span>
               </>
-            ) : (
-              `Trạng thái: ${
-                ready ? 'Sẵn sàng tạo hồ sơ' : filled < requiredKeys.length ? 'Còn thiếu thông tin' : 'Còn chỗ cần sửa'
-              }`
             )
           }
         >

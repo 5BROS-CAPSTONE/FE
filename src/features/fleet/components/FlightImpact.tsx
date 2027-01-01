@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { apiRequest, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
 import { formatMoment } from '@/features/requests/dates'
@@ -68,7 +69,7 @@ function ServerImpact({ target }: { target: string }) {
     return () => controller.abort()
   }, [target, token])
   if (problem) return <Notice tone="warning">Chưa kiểm tra được ảnh hưởng tới kế hoạch. {problem}</Notice>
-  if (!rows) return <p role="status">Đang kiểm tra các đánh giá liên quan…</p>
+  if (!rows) return <Loading variant="inline">Đang kiểm tra các đánh giá liên quan</Loading>
   if (!rows.length) return <p>Chưa có đánh giá nào bị ảnh hưởng.</p>
   return (
     <Notice tone="warning">
