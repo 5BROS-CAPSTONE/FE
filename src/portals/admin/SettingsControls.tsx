@@ -140,34 +140,6 @@ export function SettingRow({
   )
 }
 
-/** Thẻ của một quy định: tên, thanh trượt, rồi câu ví dụ đổi theo giá trị đang chọn. */
-export function SettingCard({
-  icon,
-  title,
-  example,
-  children,
-}: {
-  icon: string
-  title: string
-  example: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <section className="flex flex-col rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-fixed text-on-primary-fixed">
-          <Icon name={icon} size={22} />
-        </span>
-        <h2 className="text-title-md text-on-surface">{title}</h2>
-      </div>
-      <div className="flex-1">{children}</div>
-      <div className="mt-4 flex min-h-16 items-center rounded-lg bg-surface-container-low px-3 py-2 text-body-sm text-on-surface-variant">
-        <div className="flex-1">{example}</div>
-      </div>
-    </section>
-  )
-}
-
 /** Trang đăng nhập thu nhỏ, đổi ngay theo những gì đang nhập. */
 export function LoginPreview({ draft }: { draft: SettingsDraft }) {
   const phone = draft.contactPhone.trim()
