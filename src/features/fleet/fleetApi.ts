@@ -225,6 +225,7 @@ function batteryView(b: BatteryDto, details?: BatteryDetails): Battery {
     reason: i.reason ?? '',
   }))
   return {
+    id: b.id,
     code: b.serial,
     profileId: b.uavProfileId,
     capacityAh: b.nominalCapacityAh,
@@ -398,6 +399,7 @@ export async function loadFleet(
     for (const { life, drone } of details)
       for (const b of life?.installedBatteries ?? []) {
         batteries.push({
+          id: b.id,
           code: b.serial,
           profileId: b.uavProfileId,
           capacityAh: b.nominalCapacityAh,

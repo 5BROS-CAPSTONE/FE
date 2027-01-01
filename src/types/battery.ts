@@ -23,6 +23,8 @@ export interface BatteryMount {
 }
 
 export interface Battery {
+  /** Mã máy, chỉ có khi lấy từ máy chủ. */
+  id?: string
   expired?: boolean
   retired?: boolean
   code: string

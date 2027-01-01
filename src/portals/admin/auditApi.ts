@@ -46,6 +46,8 @@ export interface AuditFilter {
   involving?: string
   /** Mọi việc thuộc phiếu này. */
   ticketId?: string
+  /** Đúng một đối tượng, theo mã máy. */
+  entityKey?: string
 }
 
 /** Loại đối tượng người chỉ có quyền audit:read-operations xem được; khớp AuditCodes.Entity.OPERATIONS bên BE. */
@@ -126,6 +128,8 @@ export const auditActionLabels: Record<string, string> = {
   RESET_PASSWORD: 'Đặt lại mật khẩu',
   ISSUE_ACTIVATION_LINK: 'Cấp link kích hoạt',
   REPLACE_BOUNDARY: 'Thay ranh giới',
+  DEACTIVATE_FIELD: 'Ngưng cánh đồng',
+  FIELD_PROPOSAL_SAVED: 'Lưu đề xuất cánh đồng',
   MIGRATE_MISSION_FIELDS: 'Chuyển dữ liệu phiếu',
   SUBMIT: 'Gửi phiếu',
   START_REVIEW: 'Bắt đầu xem xét',
@@ -318,6 +322,10 @@ export const actionLabel = (code: string) => auditActionLabels[code] ?? code
 export const entityLabel = (code: string) => auditEntityLabels[code] ?? code
 export const reasonLabel = (reason: string | null) => (reason ? (auditReasonLabels[reason] ?? reason) : null)
 
+/** Thời điểm trong nhật ký, có cả giây vì nhiều việc xảy ra trong cùng một phút. */
+export const logTime = (value: string) =>
+  new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'medium' })
+
 /** Ai làm: tên, email, hoặc giải thích vì sao không có. */
 export function actorLabel(record: Pick<AuditRecord, 'actorName' | 'actorEmail' | 'actionCode'>) {
   if (record.actorName) return record.actorName
@@ -401,5 +409,6 @@ export async function listAuditRecords(
   if (filter.actorId) params.set('actorId', filter.actorId)
   if (filter.involving) params.set('involving', filter.involving)
   if (filter.ticketId) params.set('ticketId', filter.ticketId)
+  if (filter.entityKey) params.set('entityKey', filter.entityKey)
   return apiRequest<AuditPage>(`/audit-events?${params}`, token)
 }

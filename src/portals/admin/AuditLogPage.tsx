@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
@@ -8,11 +9,9 @@ import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import EmptyState from '@/components/ui/EmptyState'
-import { formatDateTime } from './adminHelpers'
 import {
   actionLabel,
   actorLabel,
-  accountActionCodes,
   auditActionLabels,
   auditEntityLabels,
   auditFieldLabels,
@@ -20,7 +19,7 @@ import {
   emptyAuditFilter,
   entityLabel,
   listAuditRecords,
-  operationEntityTypes,
+  logTime,
   reasonLabel,
   recordChanges,
   recordRoleLabel,
@@ -70,8 +69,6 @@ const show = (value: unknown): string =>
 
 export default function AuditLogPage() {
   const { session, expire, can } = useAuth()
-  // Manager chỉ được BE trả sự kiện nghiệp vụ, nên bộ lọc và lời giới thiệu cũng chỉ nói phần đó.
-  const everything = can('audit:read')
   const token = session?.accessToken
   const mode = session?.mode ?? 'demo'
   const [filter, setFilter] = useState<AuditFilter>(emptyAuditFilter)
@@ -88,10 +85,7 @@ export default function AuditLogPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const next =
-          mode === 'demo' && !everything
-            ? { items: [], totalElements: 0, totalPages: 0 }
-            : await listAuditRecords(mode, token, filter, page, pageSize)
+        const next = await listAuditRecords(mode, token, filter, page, pageSize)
         if (active) {
           setResult(next)
           setError('')
@@ -109,7 +103,7 @@ export default function AuditLogPage() {
       active = false
       window.clearTimeout(timer)
     }
-  }, [filter, page, mode, token, reload, expire, everything])
+  }, [filter, page, mode, token, reload, expire])
 
   const update = (patch: Partial<AuditFilter>) => {
     setFilter((value) => ({ ...value, ...patch }))
@@ -121,21 +115,13 @@ export default function AuditLogPage() {
     setSelected(null)
   }
   const pages = Math.max(1, result.totalPages)
-  const actionOptions = Object.entries(auditActionLabels).filter(
-    ([value]) => everything || !accountActionCodes.includes(value),
-  )
-  const entityOptions = Object.entries(auditEntityLabels).filter(
-    ([value]) => everything || operationEntityTypes.includes(value),
-  )
 
   return (
     <>
       <PageIntro
-        title={everything ? 'Nhật ký thao tác' : 'Nhật ký nghiệp vụ'}
+        title="Nhật ký thao tác"
         description={
-          everything
-            ? 'Ai đã làm gì, lúc nào, trên đối tượng nào, ở mọi vai trò. Nhật ký chỉ đọc, không sửa hay xoá được.'
-            : 'Thay đổi trên cánh đồng, đội drone, pin, lượt bay và phiếu: ai làm, lúc nào, trước và sau. Nhật ký chỉ đọc.'
+          'Ai đã làm gì, lúc nào, trên đối tượng nào, ở mọi vai trò. Nhật ký chỉ đọc, không sửa hay xoá được.'
         }
         actions={
           <Button variant="outline" icon="refresh" onClick={() => setReload((value) => value + 1)}>
@@ -145,9 +131,9 @@ export default function AuditLogPage() {
       />
       {mode === 'demo' && (
         <Notice tone="warning">
-          {everything
-            ? 'Chế độ demo không có máy chủ ghi nhật ký, nên ở đây chỉ có các thao tác cấu hình bạn làm trong phiên này. Chạy với BE thật để xem đăng nhập, tài khoản, khu vực canh tác và đội bay của mọi vai trò.'
-            : 'Chế độ demo không có máy chủ ghi nhật ký. Chạy với BE thật để xem.'}
+          {
+            'Chế độ demo không có máy chủ ghi nhật ký, nên ở đây chỉ có các thao tác cấu hình bạn làm trong phiên này. Chạy với BE thật để xem đăng nhập, tài khoản, khu vực canh tác và đội bay của mọi vai trò.'
+          }
         </Notice>
       )}
       {error && <Notice tone="error">{error}</Notice>}
@@ -181,7 +167,7 @@ export default function AuditLogPage() {
             onChange={(event) => update({ entityType: event.target.value })}
           >
             <option value="">Mọi đối tượng</option>
-            {entityOptions.map(([value, label]) => (
+            {Object.entries(auditEntityLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -194,7 +180,7 @@ export default function AuditLogPage() {
             onChange={(event) => update({ actionCode: event.target.value })}
           >
             <option value="">Mọi hành động</option>
-            {actionOptions.map(([value, label]) => (
+            {Object.entries(auditActionLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -231,9 +217,7 @@ export default function AuditLogPage() {
           </div>
         )}
         {loading && !result.items.length ? (
-          <p role="status" className="p-5 text-center text-sm">
-            Đang tải nhật ký…
-          </p>
+          <Loading>Đang tải nhật ký</Loading>
         ) : result.items.length ? (
           <div className="overflow-x-auto">
             <table className={tableClass}>
@@ -249,7 +233,7 @@ export default function AuditLogPage() {
               <tbody>
                 {result.items.map((record) => (
                   <tr key={record.id}>
-                    <td className={`${tdClass} whitespace-nowrap`}>{formatDateTime(record.occurredAt)}</td>
+                    <td className={`${tdClass} whitespace-nowrap`}>{logTime(record.occurredAt)}</td>
                     <td className={tdClass}>
                       {record.actorId && can('user:read') ? (
                         <Link
@@ -287,9 +271,7 @@ export default function AuditLogPage() {
           </div>
         ) : (
           <EmptyState icon="history" title="Chưa có sự kiện phù hợp">
-            {everything
-              ? 'Đăng nhập, thay đổi tài khoản, khu vực canh tác và đội bay của mọi vai trò đều được ghi ở đây.'
-              : 'Thay đổi trên cánh đồng, đội drone và phiếu sẽ hiện ở đây.'}
+            {'Đăng nhập, thay đổi tài khoản, khu vực canh tác và đội bay của mọi vai trò đều được ghi ở đây.'}
           </EmptyState>
         )}
         <div className="flex items-center justify-end gap-3 border-t border-outline-variant/30 p-4">
@@ -326,7 +308,7 @@ export function AuditDetail({ record, onClose, onTicket }: AuditDetailProps) {
     <Modal
       tone="info"
       title={`${actionLabel(record.actionCode)} · ${entityLabel(record.entityType)}`}
-      description={`${actorLabel(record)} · ${formatDateTime(record.occurredAt)}`}
+      description={`${actorLabel(record)} · ${logTime(record.occurredAt)}`}
       onClose={onClose}
       footer={
         <>

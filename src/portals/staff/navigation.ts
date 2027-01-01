@@ -58,6 +58,6 @@ export const staffNavigation: NavItem[] = [
       { to: '/staff/ra-soat-override', label: 'Rà soát override', roles: ['MANAGER', 'EXPERT'] },
     ],
   },
-  { to: '/staff/nhat-ky', label: 'Nhật ký nghiệp vụ', icon: 'history', permission: 'audit:read-operations' },
+  { to: '/staff/nhat-ky', label: 'Nhật ký hoạt động', icon: 'history', permission: 'audit:read-operations' },
   { to: '/staff/ho-so', label: 'Hồ sơ của tôi', icon: 'person' },
 ]

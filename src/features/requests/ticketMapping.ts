@@ -252,6 +252,7 @@ function baseOf(record: TicketRecord, me: Me) {
   const staff = ended || withCustomer ? null : summary.currentAssigneeId
   return {
     remote: true as const,
+    id: summary.id,
     code: summary.code,
     title: summary.title,
     customerId: summary.customerId,
@@ -264,6 +265,7 @@ function baseOf(record: TicketRecord, me: Me) {
     history: historyOf(record, name),
     messages: messagesOf(record, name),
     submittedAt: summary.submittedAt,
+    resolvedAt: summary.resolvedAt,
     updatedAt: summary.updatedAt,
     ...(record.files && {
       attachments: record.files.map((file) => file.fileName),
@@ -380,7 +382,6 @@ function missionOf(record: TicketRecord, me: Me, types: MissionTypeOption[]): Mi
         level: outcomeLabels[event.details?.outcome ?? ''],
         ...(event.reason && { reason: event.reason }),
       })),
-    resolvedAt: summary.resolvedAt,
     logs: [],
     planDraft: null,
   }
