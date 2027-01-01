@@ -7,7 +7,7 @@ export const resourceLabels: Record<string, string> = {
   'uav-profile': 'UAV Profile',
   drone: 'Drone',
   battery: 'Pin',
-  audit: 'Nhật ký thao tác',
+  audit: 'Nhật ký hoạt động',
   'mission-type': 'Loại nhiệm vụ',
   'operating-config': 'Thiết lập vận hành',
   'system-setting': 'Cấu hình hệ thống',

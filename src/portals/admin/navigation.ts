@@ -7,7 +7,7 @@ export const adminNavigation: NavItem[] = [
     children: [
       { to: '/admin/tai-khoan', label: 'Tài khoản', icon: 'group' },
       { to: '/admin/vai-tro', label: 'Vai trò và quyền', icon: 'verified_user' },
-      { to: '/admin/nhat-ky', label: 'Nhật ký thao tác', icon: 'history' },
+      { to: '/admin/nhat-ky', label: 'Nhật ký hoạt động', icon: 'history' },
     ],
   },
   {

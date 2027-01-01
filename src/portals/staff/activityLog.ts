@@ -1,9 +1,11 @@
+import { roleLabels, type AppRole } from '@/auth/model'
 import { flightStatusLabels, ticketStatusLabels } from '@/features/requests/labels'
 import { outcomeLabels } from '@/features/requests/ticketMapping'
 import type { RequestsData } from '@/features/requests/types'
 import type { FleetData } from '@/features/fleet/fleetRules'
 import {
   actionLabel,
+  actorLabel,
   auditFieldLabels,
   auditValueLabels,
   entityLabel,
@@ -56,7 +58,8 @@ export function namesFrom(
 function ownName({ before, after }: Pick<AuditRecord, 'before' | 'after'>) {
   for (const data of [after, before]) {
     if (!data) continue
-    for (const key of ['code', 'serial', 'name']) if (typeof data[key] === 'string' && data[key]) return data[key]
+    for (const key of ['code', 'serial', 'name', 'fullName', 'email'])
+      if (typeof data[key] === 'string' && data[key]) return data[key]
     if (typeof data.modelName === 'string') return [data.manufacturer, data.modelName].filter(Boolean).join(' ')
   }
   return ''
@@ -71,6 +74,10 @@ const nouns: Record<string, string> = {
   FLIGHT_RECORD: 'lượt bay',
   MISSION_TYPE: 'loại nhiệm vụ',
   OPERATING_CONFIG: 'thiết lập vận hành',
+  USER_ACCOUNT: 'tài khoản',
+  CUSTOMER_PROFILE: 'hồ sơ khách hàng',
+  DSS_MODEL_VERSION: 'model',
+  DSS_MODEL_DEPLOYMENT: 'cấu hình model',
 }
 
 /** Động từ đứng trước tên đối tượng, để mỗi dòng đọc thành một câu. */
@@ -117,11 +124,48 @@ const verbs: Record<string, string> = {
   BATTERY_DETACH: 'tháo pin khỏi',
   RECORD_SOH: 'ghi độ chai của',
   RECORD_PREFLIGHT_SOC: 'ghi mức pin trước bay của',
+  LOCK: 'khóa',
+  UNLOCK: 'mở khóa',
+  ASSIGN_ROLES: 'đổi vai trò của',
+  RESET_PASSWORD: 'đặt lại mật khẩu cho',
+  ISSUE_ACTIVATION_LINK: 'cấp link kích hoạt cho',
 }
+
+/** Việc tự nói đủ nghĩa, không cần kèm tên đối tượng. */
+const plainSentences: Record<string, string> = {
+  IMPORT_SOH: 'nhập độ chai pin từ file',
+  LOGIN: 'đăng nhập',
+  LOGOUT: 'đăng xuất',
+  CHANGE_PASSWORD: 'tự đổi mật khẩu',
+  ACTIVATE_ACCOUNT: 'kích hoạt tài khoản của mình',
+  ACCESS_DENIED: 'bị chặn vì không có quyền',
+  CONSENT_GIVEN: 'đồng ý cung cấp thông tin',
+  CONSENT_DECLINED: 'không đồng ý cung cấp thông tin',
+}
+
+export const isMachineId = (text: string) => uuid.test(text)
+
+/** Người đứng đầu câu. Đăng nhập sai thì chưa biết là ai, chỉ biết email họ gõ. */
+export const rowActor = (record: AuditRecord) =>
+  record.actionCode === 'LOGIN_FAILED' && !record.actorId ? 'Ai đó' : actorLabel(record)
 
 /** Phần sau tên người làm: động từ cùng loại đối tượng, rồi tên đối tượng khi biết. */
 export function sentence(record: AuditRecord, names: Names) {
-  if (record.actionCode === 'IMPORT_SOH') return { text: 'nhập độ chai pin từ file', name: '' }
+  const plain = plainSentences[record.actionCode]
+  if (plain) return { text: plain, name: '' }
+  if (record.actionCode === 'LOGIN_FAILED') {
+    const email = ownName(record) || names.get(record.entityKey)?.name || ''
+    return { text: email ? 'đăng nhập thất bại bằng' : 'đăng nhập thất bại', name: email }
+  }
+  if (record.entityType === 'ROLE')
+    return { text: 'đổi quyền của vai trò', name: roleLabels[record.entityKey as AppRole] ?? record.entityKey }
+  if (record.entityType === 'SYSTEM_SETTING') return { text: 'đổi cấu hình hệ thống', name: '' }
+  if (record.entityType === 'NOTIFICATION') {
+    const about = record.ticketId && names.get(record.ticketId)?.name
+    return { text: about ? 'đọc thông báo của phiếu' : 'đọc thông báo', name: about || '' }
+  }
+  if (record.entityType === 'USER_ACCOUNT' && record.actionCode === 'UPDATE' && record.entityKey === record.actorId)
+    return { text: 'cập nhật hồ sơ của mình', name: '' }
   const noun = nouns[record.entityType] ?? entityLabel(record.entityType)
   const verb = verbs[record.actionCode] ?? `${actionLabel(record.actionCode).toLowerCase()}:`
   // Tên lúc thao tác đúng hơn tên hiện tại, vì đối tượng có thể đã đổi tên.
@@ -161,12 +205,14 @@ const valueLabels: Record<string, Record<string, string>> = {
     MANUAL_COORDINATES: 'Nhập tọa độ',
     KML: 'File KML',
   },
+  roles: roleLabels,
   areaSource: { MANUAL: 'Tự khai', BOUNDARY: 'Tính từ ranh giới' },
 }
 const statusLabels: Record<string, Record<string, string>> = {
   TICKET: ticketStatusLabels,
   FLIGHT_RECORD: { ...flightStatusLabels, CANCELLED: 'Đã hủy' },
   FIELD: { ACTIVE: 'Đang sử dụng', INACTIVE: 'Ngưng sử dụng' },
+  USER_ACCOUNT: { ACTIVE: 'Đang hoạt động', DISABLED: 'Đã khóa' },
 }
 
 const isoTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/

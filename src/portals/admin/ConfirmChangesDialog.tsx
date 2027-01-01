@@ -32,7 +32,7 @@ export default function ConfirmChangesDialog({
     <Modal
       tone="info"
       title={title}
-      description="Có hiệu lực ngay sau khi lưu và được ghi vào nhật ký thao tác."
+      description="Có hiệu lực ngay sau khi lưu và được ghi vào nhật ký hoạt động."
       onClose={onClose}
       footer={
         <>

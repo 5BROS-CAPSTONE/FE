@@ -33,7 +33,7 @@ import {
 import { formatDateTime, formatRelative, initials } from './adminHelpers'
 import { groupPermissions, roleDescriptions } from './roleInfo'
 import { useNow } from './adminOverview'
-import { AuditDetail } from './AuditLogPage'
+import AuditDetail from './AuditDetail'
 import {
   actionLabel,
   actorLabel,

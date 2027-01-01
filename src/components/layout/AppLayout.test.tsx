@@ -147,7 +147,7 @@ describe('AppLayout menu theo quyền phiên', () => {
     expect(within(nav).getByRole('button', { name: 'Người dùng' })).toBeTruthy()
     expect(within(nav).getByRole('link', { name: 'Tài khoản' }).getAttribute('href')).toBe('/admin/tai-khoan')
     expect(within(nav).getByRole('link', { name: 'Vai trò và quyền' }).getAttribute('href')).toBe('/admin/vai-tro')
-    expect(within(nav).getByRole('link', { name: 'Nhật ký thao tác' }).getAttribute('href')).toBe('/admin/nhat-ky')
+    expect(within(nav).getByRole('link', { name: 'Nhật ký hoạt động' }).getAttribute('href')).toBe('/admin/nhat-ky')
   })
 
   it('ẩn toàn bộ mục cần quyền hoặc vai trò khi chưa đăng nhập', () => {

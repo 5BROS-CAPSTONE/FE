@@ -52,8 +52,9 @@ describe('Cấu hình hệ thống', () => {
     unmount()
 
     render(renderWorkspace(<AuditLogPage />))
-    const row = (await screen.findByText('Rút ngắn phiên')).closest('tr') as HTMLElement
-    expect(within(row).getByText('Cấu hình hệ thống')).toBeTruthy()
+    const row = (await screen.findByRole('button', { name: /đổi cấu hình hệ thống/ })).closest('li') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: /đổi cấu hình hệ thống/ }))
+    expect(within(row).getByText('Rút ngắn phiên')).toBeTruthy()
   })
 
   it('không chỉnh được số ra ngoài mức cho phép, và hoàn tác trả lại giá trị đang dùng', async () => {
