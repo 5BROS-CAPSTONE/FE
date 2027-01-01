@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRoutes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -24,8 +24,9 @@ it('mỗi thẻ có sẵn bản đồ của ruộng đó, phiếu đang mở n�
   expect(cards).toHaveLength(4)
   const first = within(cards[0])
   const map = await first.findByRole('region', { name: 'Bản đồ Cánh đồng số 3' })
-  expect(map.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1)
-  expect(screen.getByRole('region', { name: 'Bản đồ Cánh đồng số 5' })).toBeTruthy()
+  // Khung bản đồ vào DOM trước, Leaflet vẽ ranh giới sau đó trong useEffect.
+  await waitFor(() => expect(map.querySelectorAll('.leaflet-overlay-pane path')).toHaveLength(1))
+  expect(await screen.findByRole('region', { name: 'Bản đồ Cánh đồng số 5' })).toBeTruthy()
   await user.click(first.getByText('3 phiếu đang mở'))
   expect(first.getByRole('link', { name: /Khảo sát cuối vụ tại Cánh đồng số 3/ })).toBeTruthy()
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRoutes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -22,9 +22,10 @@ it('mỗi thẻ vẽ đúng ranh giới của ruộng mình, ruộng chưa có r
   render(renderWorkspace(<Router />, { portal: 'customer', route: '/customer/khu-vuc-canh-tac', user: customer }))
   const shape = async (name: string) => {
     const map = await screen.findByRole('region', { name: `Bản đồ ${name}` })
-    const paths = map.querySelectorAll('.leaflet-overlay-pane path')
-    expect(paths).toHaveLength(1)
-    return paths[0].getAttribute('d') ?? ''
+    const paths = () => map.querySelectorAll('.leaflet-overlay-pane path')
+    // Khung bản đồ vào DOM trước, Leaflet vẽ ranh giới sau đó trong useEffect.
+    await waitFor(() => expect(paths()).toHaveLength(1))
+    return paths()[0].getAttribute('d') ?? ''
   }
   const first = await shape('Cánh đồng số 3')
   const second = await shape('Cánh đồng số 5')
