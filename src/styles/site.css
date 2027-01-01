@@ -4753,3 +4753,224 @@
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Cánh đồng của Manager: danh sách bên trái, bản đồ và thông tin bên phải */
+.field-browser {
+  display: grid;
+  gap: 20px;
+}
+.field-browser > * {
+  min-width: 0;
+}
+.field-list {
+  position: relative;
+  align-self: start;
+  max-height: 380px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.field-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.field-list button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  transition: background 0.2s var(--ease-out);
+}
+.field-list button:hover {
+  background: var(--surface-subtle);
+}
+.field-list button[aria-current='true'] {
+  background: color-mix(in srgb, var(--lime) 38%, var(--paper));
+  box-shadow: inset 4px 0 0 var(--forest);
+}
+.field-list button:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
+.field-list button[data-inactive='true'] .field-list-shape {
+  opacity: 0.5;
+}
+.field-list-shape {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+.field-list-shape > svg {
+  width: 34px;
+  height: 34px;
+}
+.field-list-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.field-list-main strong {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.field-list-main small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.field-list-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.field-list-area {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.field-browser-view {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  scroll-margin-top: calc(var(--topbar-height) + 16px);
+}
+.field-browser-map {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 300px;
+  background: var(--map-ground);
+}
+.field-browser-map .leaflet-tooltip.leaflet-interactive {
+  cursor: pointer;
+}
+.field-browser-layers {
+  position: absolute;
+  /* Chừa chỗ cho dòng ghi nguồn ảnh, trên điện thoại dòng này dài hai hàng. */
+  bottom: 44px;
+  left: 12px;
+  z-index: 1;
+}
+.field-browser-layers .ui-segmented {
+  grid-auto-flow: column;
+  background: var(--paper);
+}
+.field-browser-layers .ui-segmented > label {
+  min-height: 38px;
+  padding-inline: 14px;
+}
+.field-browser-layers .ui-segmented > label + label {
+  border-top: 0;
+  border-left: 1px solid var(--line-strong);
+}
+.field-detail > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 20px;
+}
+.workspace .field-detail h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.field-detail > header p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.field-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.field-detail > dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  padding: 16px 20px;
+  border-block: 1px solid var(--line);
+}
+.field-detail > dl > :last-child {
+  grid-column: 1 / -1;
+}
+.field-detail dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.field-detail dd {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.field-detail-note {
+  padding: 16px 20px 0;
+  font-size: 14px;
+  white-space: pre-line;
+}
+.workspace .field-detail h3 {
+  padding: 18px 20px 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.field-detail h3 > span {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.field-detail-empty {
+  padding: 0 20px 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.field-detail-changes {
+  display: grid;
+  gap: 12px;
+  padding: 0 20px 20px;
+  font-size: 14px;
+}
+.field-detail-changes small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (min-width: 640px) {
+  .field-detail > dl {
+    grid-template-columns: 1fr 1fr 2fr;
+  }
+  .field-detail > dl > :last-child {
+    grid-column: auto;
+  }
+}
+@media (min-width: 1024px) {
+  .field-browser {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+  .field-list {
+    position: sticky;
+    top: calc(var(--topbar-height) + 16px);
+    max-height: calc(100vh - var(--topbar-height) - 40px);
+  }
+  .field-browser-map {
+    height: 400px;
+  }
+  .field-browser-layers {
+    bottom: 12px;
+  }
+}

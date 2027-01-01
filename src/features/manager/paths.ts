@@ -14,6 +14,8 @@ export const staffPaths = {
   logs: `${root}/log-bay`,
   log: (code: string, number: number) => `${root}/log-bay/${code}/${number}`,
   fields: `${root}/khu-vuc-canh-tac`,
+  /** Danh sách cánh đồng, mở sẵn một cánh đồng. */
+  field: (id: string) => `${root}/khu-vuc-canh-tac?canhDong=${encodeURIComponent(id)}`,
   newField: (ticketCode?: string) => `${root}/khu-vuc-canh-tac/moi${ticketCode ? `?phieu=${ticketCode}` : ''}`,
   editField: (id: string, ticketCode?: string) =>
     `${root}/khu-vuc-canh-tac/${id}/sua${ticketCode ? `?phieu=${ticketCode}` : ''}`,

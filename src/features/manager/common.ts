@@ -62,6 +62,10 @@ export function customerContact(data: RequestsData, id: string) {
 export const fieldName = (data: RequestsData, id: string | null) =>
   data.fields.find((field) => field.id === id)?.name ?? ''
 
+/** Diện tích ghi kiểu Việt Nam, luôn một số lẻ: 8,0 ha. */
+export const hectares = (value: number) =>
+  `${value.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha`
+
 export const resultLevels = ['Hoàn tất', 'Hoàn tất một phần', 'Dừng xử lý'] as const
 export type ResultLevel = (typeof resultLevels)[number]
 
