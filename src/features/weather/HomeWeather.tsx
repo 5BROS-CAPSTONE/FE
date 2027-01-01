@@ -58,8 +58,15 @@ function DayShifts({ weather, day, title }: { weather: FieldWeather; day: string
   )
 }
 
+interface HomeWeatherProps {
+  /** Cánh đồng đứng đầu được chọn sẵn. */
+  fields: FieldRecord[]
+  /** Trang thời tiết đầy đủ của vai trò đang xem. */
+  page?: string
+}
+
 /** Thẻ xem nhanh ở Tổng quan: lúc này và các ca còn lại của hôm nay, ngày mai của một cánh đồng. */
-export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
+export default function HomeWeather({ fields, page = customerWeatherPath }: HomeWeatherProps) {
   const { session } = useAuth()
   const located = fields.filter((field) => field.polygon.length || field.pin)
   const [picked, setPicked] = useState('')
@@ -124,7 +131,7 @@ export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
             (CC BY 4.0), cập nhật {hourText(weather.fetchedAt)}
           </p>
         )}
-        <Link to={`${customerWeatherPath}?canhDong=${field.id}`}>Xem các ngày tới</Link>
+        <Link to={`${page}?canhDong=${field.id}`}>Xem các ngày tới</Link>
       </div>
     </section>
   )

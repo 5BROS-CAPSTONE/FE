@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import EmptyState from '@/components/ui/EmptyState'
@@ -13,10 +13,26 @@ import TicketRow from '@/features/requests/components/TicketRow'
 import { vnDate } from '@/features/requests/dates'
 import { flightStatusLabels, flightStatusTones } from '@/features/requests/labels'
 import { useRequests } from '@/features/requests/requestsContext'
+import HomeWeather from '@/features/weather/HomeWeather'
+import { staffWeatherPath } from '@/features/weather/paths'
 import { useFleet } from '@/store/fleetContext'
 import { fieldName } from '../common'
 import DayColumns from '../components/DayColumns'
-import { bookedShifts, dailyTickets, droneSplit, openBySteps } from '../overview'
+import RankBars from '../components/RankBars'
+import SplitBar from '../components/SplitBar'
+import {
+  answerTimes,
+  bookedFields,
+  bookedShifts,
+  dailyTickets,
+  droneSplit,
+  openByHolder,
+  openBySteps,
+  requestKinds,
+  sentChange,
+  sentOutcome,
+  waitingByDay,
+} from '../overview'
 import { staffPaths } from '../paths'
 import { allLogs } from '../planning'
 import { staffItems } from '../staffItems'
@@ -85,7 +101,15 @@ function Tile({ label, value, note, icon, to, tone }: TileProps) {
   )
 }
 
-export default function ManagerHomePage() {
+function changeText(change: number, days: number) {
+  if (!change) return `Bằng ${days} ngày trước đó`
+  return `${change > 0 ? 'Nhiều hơn' : 'Ít hơn'} ${days} ngày trước đó ${Math.abs(change)} phiếu`
+}
+
+const decimal = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })
+
+/** `activity` là phần hoạt động mới nhất, do cổng nhân viên đưa vào vì lấy từ nhật ký. */
+export default function ManagerHomePage({ activity }: { activity?: ReactNode }) {
   const { data, userName } = useRequests()
   const { can } = useAuth()
   const { drones } = useFleetWork()
@@ -101,19 +125,32 @@ export default function ManagerHomePage() {
   ).length
   const overdue = items.filter((item) => item.deadline === 'overdue').length
   const near = items.filter((item) => item.deadline === 'near').length
+
   const today = vnDate(now)
+  const days = Number(range)
+  const daily = dailyTickets(data, now, days)
+  const [sentToday, resolvedToday] = daily.at(-1)!.values
+  const outcome = sentOutcome(data, now, days)
+  const backlog = waitingByDay(data, now, days)
+  const waitingNow = backlog.at(-1)!.values[0]
+  const kinds = requestKinds(data, now, days)
+  const times = answerTimes(data, now, days)
+
   const steps = openBySteps(data)
   const open = steps.reduce((sum, step) => sum + step.missions + step.fields, 0)
-  const widest = Math.max(1, ...steps.map((step) => step.missions + step.fields))
-  const booked = bookedShifts(data, now)
+  const holders = openByHolder(data)
   const seesDrones = can('drone:read')
   const fleet = droneSplit(drones)
   const offDrones = drones.filter((drone) => drone.status === 'unavailable')
-  const split = [
-    { label: 'Sẵn sàng', tone: 'green', count: fleet.ready },
-    { label: 'Đang bay', tone: 'blue', count: fleet.flying },
-    { label: 'Không dùng được', tone: 'amber', count: fleet.off },
-  ]
+
+  const activeFields = data.fields.filter((field) => field.active)
+  const area = activeFields.reduce((sum, field) => sum + field.areaHa, 0)
+  // Xem trước thời tiết của ruộng có ca gần nhất.
+  const nextFields = bookedFields(data, now)
+  const weatherFields = activeFields.toSorted((a, b) => {
+    const at = (id: string) => (nextFields.includes(id) ? nextFields.indexOf(id) : Infinity)
+    return at(a.id) === at(b.id) ? 0 : at(a.id) - at(b.id)
+  })
   const flights = allLogs(data)
     .filter(({ log }) => log.status === 'IN_FLIGHT' || (log.status === 'PLANNED' && log.date >= today))
     .toSorted((a, b) => `${a.log.date} ${a.log.start}`.localeCompare(`${b.log.date} ${b.log.start}`))
@@ -160,6 +197,13 @@ export default function ManagerHomePage() {
           note="Khách cần trả lời hoặc xác nhận"
           to="#home-working"
         />
+        <Tile
+          icon="inbox"
+          label="Phiếu mới hôm nay"
+          value={sentToday}
+          note={`${resolvedToday} phiếu có kết quả hôm nay`}
+          to={`${staffPaths.missionTickets}?nhom=all`}
+        />
         {seesDrones && (
           <Tile
             icon="flight"
@@ -169,18 +213,26 @@ export default function ManagerHomePage() {
             to={fleetPaths.drones}
           />
         )}
+        {can('area:read') && (
+          <Tile
+            icon="crop_free"
+            label="Cánh đồng"
+            value={activeFields.length}
+            note={`${decimal(area)} ha của ${new Set(activeFields.map((field) => field.customerId)).size} khách`}
+            to={staffPaths.fields}
+          />
+        )}
       </section>
 
+      <div className="overview-section">
+        <h2>Xu hướng phiếu</h2>
+        <Segmented name="overview-range" label="Khoảng ngày" options={ranges} value={range} onChange={setRange} />
+      </div>
       <div className="overview-row">
-        <Panel
-          title="Phiếu theo ngày"
-          aside={
-            <Segmented name="overview-range" label="Khoảng ngày" options={ranges} value={range} onChange={setRange} />
-          }
-        >
+        <Panel title="Phiếu theo ngày" aside={changeText(sentChange(data, now, days), days)}>
           <DayColumns
             label="Phiếu theo ngày"
-            days={dailyTickets(data, now, Number(range))}
+            days={daily}
             series={[
               { name: 'Khách gửi', tone: 'green' },
               { name: 'Đã có kết quả', tone: 'amber' },
@@ -188,26 +240,57 @@ export default function ManagerHomePage() {
             today={today}
           />
         </Panel>
-        <Panel title="Phiếu đang mở" aside={`${open} phiếu`}>
-          <ul className="step-bars">
-            {steps.map(({ label, missions, fields }) => (
-              <li key={label}>
-                <span>
-                  {label}
-                  <small>
-                    {missions} nhiệm vụ, {fields} cánh đồng
-                  </small>
-                </span>
-                <strong>{missions + fields}</strong>
-                <span className="step-bars-track" aria-hidden="true">
-                  <i style={{ width: `${((missions + fields) / widest) * 100}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
+        <Panel title="Phiếu đã gửi giờ ra sao" aside={`${outcome.total} phiếu`}>
+          <div className="overview-body">
+            <SplitBar
+              label="Phiếu đã gửi giờ ra sao"
+              parts={[
+                { label: 'Đang mở', tone: 'blue', count: outcome.open },
+                { label: 'Đã xong', tone: 'green', count: outcome.done },
+                { label: 'Từ chối', tone: 'amber', count: outcome.rejected },
+                { label: 'Đã hủy', tone: 'gray', count: outcome.cancelled },
+              ]}
+            />
+          </div>
+        </Panel>
+      </div>
+      <div className="overview-row overview-row--thirds">
+        <Panel title="Phiếu chờ kết quả" aside="Cuối mỗi ngày">
+          <p className="overview-figure">
+            <strong>{waitingNow}</strong> phiếu đang chờ
+          </p>
+          <DayColumns
+            line
+            label="Phiếu chờ kết quả"
+            days={backlog}
+            series={[{ name: 'Đang chờ', tone: 'green' }]}
+            today={today}
+          />
+        </Panel>
+        <Panel title="Khách yêu cầu gì">
+          {kinds.length ? (
+            <RankBars label="Khách yêu cầu gì" items={kinds} />
+          ) : (
+            <p className="overview-empty">Chưa có phiếu nào gửi trong {days} ngày qua.</p>
+          )}
+        </Panel>
+        <Panel title="Bao lâu có kết quả">
+          {times.average === null ? (
+            <p className="overview-empty">Chưa có phiếu nào có kết quả trong {days} ngày qua.</p>
+          ) : (
+            <>
+              <p className="overview-figure">
+                <strong>{decimal(times.average)}</strong> ngày, tính trung bình
+              </p>
+              <RankBars label="Bao lâu có kết quả" items={times.groups} />
+            </>
+          )}
         </Panel>
       </div>
 
+      <div className="overview-section">
+        <h2>Ngay lúc này</h2>
+      </div>
       <div className="overview-row">
         <section id="home-action" className="min-w-0">
           <Panel
@@ -233,26 +316,39 @@ export default function ManagerHomePage() {
             )}
           </Panel>
         </section>
+        <Panel title="Phiếu đang mở" aside={`${open} phiếu`}>
+          <RankBars
+            label="Phiếu đang mở"
+            items={steps.map(({ label, missions, fields }) => ({
+              label,
+              value: missions + fields,
+              note: `${missions} nhiệm vụ, ${fields} cánh đồng`,
+            }))}
+          />
+        </Panel>
+      </div>
+      <div className="overview-row overview-row--thirds">
+        <Panel title="Ai đang giữ phiếu">
+          {holders.length ? (
+            <RankBars label="Ai đang giữ phiếu" items={holders} highlight={userName} />
+          ) : (
+            <p className="overview-empty">Không có phiếu nào đang mở.</p>
+          )}
+        </Panel>
         {seesDrones && (
           <Panel title="Đội drone" aside={<Link to={fleetPaths.drones}>Xem tất cả</Link>}>
             {fleet.total ? (
-              <div className="fleet-split">
-                <div className="fleet-split-bar" aria-hidden="true">
-                  {split.map(({ label, tone, count }) => (
-                    <i key={label} data-tone={tone} style={{ flexGrow: count }} hidden={!count} />
-                  ))}
-                </div>
-                <ul>
-                  {split.map(({ label, tone, count }) => (
-                    <li key={label}>
-                      <i data-tone={tone} aria-hidden="true" />
-                      {label}
-                      <strong>{count}</strong>
-                    </li>
-                  ))}
-                </ul>
+              <div className="overview-body">
+                <SplitBar
+                  label="Đội drone"
+                  parts={[
+                    { label: 'Sẵn sàng', tone: 'green', count: fleet.ready },
+                    { label: 'Đang bay', tone: 'blue', count: fleet.flying },
+                    { label: 'Không dùng được', tone: 'amber', count: fleet.off },
+                  ]}
+                />
                 {offDrones.length > 0 && (
-                  <ul className="fleet-split-off">
+                  <ul className="fleet-off">
                     {offDrones.slice(0, 3).map((drone) => (
                       <li key={drone.id}>
                         <Link to={fleetPaths.drone(drone.id)}>{drone.name}</Link>
@@ -263,25 +359,10 @@ export default function ManagerHomePage() {
                 )}
               </div>
             ) : (
-              <p className="p-5 text-sm text-on-surface-variant">Chưa có drone nào.</p>
+              <p className="overview-empty">Chưa có drone nào.</p>
             )}
           </Panel>
         )}
-      </div>
-
-      <div className="overview-row">
-        <Panel title="Ca khách đặt 7 ngày tới" aside={<Link to={staffPaths.planning}>Lịch và kế hoạch bay</Link>}>
-          <DayColumns
-            stacked
-            label="Ca khách đặt 7 ngày tới"
-            days={booked}
-            series={[
-              { name: 'Ca sáng', tone: 'amber' },
-              { name: 'Ca chiều', tone: 'blue' },
-            ]}
-            today={today}
-          />
-        </Panel>
         <section id="home-working" className="min-w-0">
           <Panel
             title="Đang theo dõi"
@@ -290,16 +371,36 @@ export default function ManagerHomePage() {
           >
             {waiting.length ? (
               <div className="ticket-rows">
-                {waiting.slice(0, 4).map((item) => (
+                {waiting.slice(0, 3).map((item) => (
                   <TicketRow key={item.code} item={item} compact />
                 ))}
               </div>
             ) : (
-              <p className="p-5 text-sm text-on-surface-variant">Không có phiếu nào đang chờ khách hoặc chờ bay.</p>
+              <p className="overview-empty">Không có phiếu nào đang chờ khách hoặc chờ bay.</p>
             )}
           </Panel>
         </section>
       </div>
+
+      <div className="overview-section">
+        <h2>Sắp tới</h2>
+      </div>
+      <div className="overview-row">
+        <Panel title="Ca khách đặt 7 ngày tới" aside={<Link to={staffPaths.planning}>Lịch và kế hoạch bay</Link>}>
+          <DayColumns
+            stacked
+            label="Ca khách đặt 7 ngày tới"
+            days={bookedShifts(data, now)}
+            series={[
+              { name: 'Ca sáng', tone: 'amber' },
+              { name: 'Ca chiều', tone: 'blue' },
+            ]}
+            today={today}
+          />
+        </Panel>
+        {activity}
+      </div>
+      {can('weather:read') && <HomeWeather fields={weatherFields} page={staffWeatherPath} />}
 
       {flights.length > 0 && (
         <Panel title="Lịch bay" aside={<Link to={staffPaths.planning}>Xem lịch</Link>}>

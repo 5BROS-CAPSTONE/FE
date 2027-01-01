@@ -5,9 +5,11 @@ interface DayColumnsProps {
   /** Tên biểu đồ cho trình đọc màn hình. */
   label: string
   days: DayCount[]
-  series: [Series, Series]
+  series: Series[]
   /** Chồng hai loại lên nhau khi cộng lại thành một tổng có nghĩa. */
   stacked?: boolean
+  /** Vẽ thành đường, cho số lượng còn lại ở cuối mỗi ngày. Chỉ dùng với một loại số liệu. */
+  line?: boolean
   today: string
 }
 
@@ -21,13 +23,22 @@ const weekday = (day: string) =>
 const shortDay = (day: string) => day.split('-').reverse().slice(0, 2).join('/')
 
 /** Cột theo ngày với hai loại số liệu. Rê chuột, chạm hoặc bấm mũi tên trái phải để xem từng ngày. */
-export default function DayColumns({ label, days, series, stacked, today }: DayColumnsProps) {
+export default function DayColumns({ label, days, series, stacked, line, today }: DayColumnsProps) {
   const [active, setActive] = useState<number | null>(null)
-  const top = Math.max(...days.map(({ values: [a, b] }) => (stacked ? a + b : Math.max(a, b))))
+  const top = Math.max(
+    ...days.map(({ values }) => (stacked ? values.reduce((sum, value) => sum + value, 0) : Math.max(...values))),
+  )
   const ticks = axisTicks(top)
   const max = ticks.at(-1)!
-  const every = days.length > 20 ? 5 : days.length > 10 ? 2 : 1
+  // Biểu đồ đường nằm ở cột hẹp nên ghi ít ngày hơn.
+  const every = Math.ceil(days.length / (line ? 4 : 7))
   const picked = active === null ? undefined : days[active]
+  const points = days.map(({ values }, index) => ({
+    x: ((index + 0.5) / days.length) * 100,
+    y: 100 - (values[0] / max) * 100,
+  }))
+  const path = points.map(({ x, y }, index) => `${index ? 'L' : 'M'}${x} ${y}`).join('')
+  const marked = points[active ?? points.length - 1]
   const nameOf = (day: string) => (day === today ? 'Hôm nay' : weekday(day))
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -40,15 +51,17 @@ export default function DayColumns({ label, days, series, stacked, today }: DayC
 
   return (
     <div className="day-chart">
-      <ul className="day-chart-legend">
-        {series.map(({ name, tone }, index) => (
-          <li key={name}>
-            <i data-tone={tone} aria-hidden="true" />
-            {name}
-            <strong>{days.reduce((sum, { values }) => sum + values[index], 0)}</strong>
-          </li>
-        ))}
-      </ul>
+      {!line && (
+        <ul className="day-chart-legend">
+          {series.map(({ name, tone }, index) => (
+            <li key={name}>
+              <i data-tone={tone} aria-hidden="true" />
+              {name}
+              <strong>{days.reduce((sum, { values }) => sum + values[index], 0)}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
       <div
         className="day-chart-plot"
         role="group"
@@ -66,6 +79,15 @@ export default function DayColumns({ label, days, series, stacked, today }: DayC
           ))}
         </div>
         <div className="day-chart-area" aria-hidden="true">
+          {line && (
+            <>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                <path className="day-chart-fill" d={`${path}L${points.at(-1)!.x} 100L${points[0].x} 100Z`} />
+                <path className="day-chart-line" d={path} />
+              </svg>
+              <b style={{ left: `${marked.x}%`, top: `${marked.y}%` }} />
+            </>
+          )}
           {days.map(({ day, values }, index) => (
             <div
               key={day}
@@ -75,16 +97,18 @@ export default function DayColumns({ label, days, series, stacked, today }: DayC
               onPointerEnter={() => setActive(index)}
               onPointerDown={() => setActive(index)}
             >
-              <div className="day-chart-bars" data-stacked={!!stacked}>
-                {series.map(({ name, tone }, order) => (
-                  <i
-                    key={name}
-                    data-tone={tone}
-                    data-empty={!values[order]}
-                    style={{ height: `${(values[order] / max) * 100}%` }}
-                  />
-                ))}
-              </div>
+              {!line && (
+                <div className="day-chart-bars" data-stacked={!!stacked}>
+                  {series.map(({ name, tone }, order) => (
+                    <i
+                      key={name}
+                      data-tone={tone}
+                      data-empty={!values[order]}
+                      style={{ height: `${(values[order] / max) * 100}%` }}
+                    />
+                  ))}
+                </div>
+              )}
               {(days.length - 1 - index) % every === 0 && <span>{day === today ? 'Nay' : shortDay(day)}</span>}
             </div>
           ))}
@@ -124,8 +148,9 @@ export default function DayColumns({ label, days, series, stacked, today }: DayC
           {days.map(({ day, values }) => (
             <tr key={day}>
               <th scope="row">{shortDay(day)}</th>
-              <td>{values[0]}</td>
-              <td>{values[1]}</td>
+              {values.map((value, index) => (
+                <td key={series[index].name}>{value}</td>
+              ))}
             </tr>
           ))}
         </tbody>
