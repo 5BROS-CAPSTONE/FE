@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import Loading from '@/components/ui/Loading'
 import { useLocation } from 'react-router-dom'
 import { authMode, errorMessage } from '@/auth/api'
 import { loadFleet, type FleetSnapshot } from '@/features/fleet/fleetApi'
@@ -111,6 +112,16 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
     },
     [token, permissions, scope],
   )
+  const reload = useCallback(async () => {
+    if (writing.current) return
+    const request = ++generation.current
+    try {
+      const next = await loadFleet(token, permissions, scope)
+      if (generation.current === request) setSnapshot(next)
+    } catch {
+      // Lần tải ngầm sau sẽ thử lại.
+    }
+  }, [token, permissions, scope])
   useEffect(() => {
     const controller = new AbortController()
     queueMicrotask(() => {
@@ -138,12 +149,7 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         </button>
       </div>
     )
-  if (!snapshot || loaded !== scope)
-    return (
-      <p role="status" className="p-6">
-        Đang tải đội drone và pin…
-      </p>
-    )
+  if (!snapshot || loaded !== scope) return <Loading variant="page">Đang tải đội drone và pin</Loading>
   const records = snapshot
   const data: FleetData = {
     profiles: snapshot.profiles,
@@ -172,6 +178,7 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         ...data,
         data,
         send,
+        reload,
         toast,
         notify: setToast,
         apply: blocked,
@@ -180,11 +187,7 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
         batteriesOf: (id) => attachedTo(data, id),
       }}
     >
-      {pending && (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-surface/60" role="status">
-          Đang lưu…
-        </div>
-      )}
+      {pending && <Loading variant="overlay">Đang lưu</Loading>}
       {children}
     </FleetContext.Provider>
   )

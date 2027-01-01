@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import Loading from '@/components/ui/Loading'
 import { useLocation } from 'react-router-dom'
 import { ApiError, apiRequest, errorMessage } from '@/auth/api'
 import { listenForChanges } from '@/auth/liveUpdates'
@@ -45,7 +46,8 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
   const { pathname, search } = useLocation()
   const code = pathname.includes('/khu-vuc-canh-tac/') ? new URLSearchParams(search).get('phieu') : codeIn(pathname)
   const locationKey = JSON.stringify([pathname, code])
-  const [loaded, setLoaded] = useState<{ snapshot: TicketSnapshot; locationKey: string }>()
+  const [loaded, setLoaded] = useState<{ snapshot: TicketSnapshot; locationKey: string; at: number }>()
+  const [connected, setConnected] = useState(false)
   const [problem, setProblem] = useState('')
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -68,7 +70,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
       try {
         const snapshot = await loadTickets(token, viewer, session.user.id, readFields, code, signal)
         if (signal.aborted) return
-        setLoaded({ snapshot, locationKey })
+        setLoaded({ snapshot, locationKey, at: Date.now() })
         setProblem('')
       } catch (error) {
         if (signal.aborted) return
@@ -112,7 +114,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
         setLoaded((current) =>
           current && isForm(pathname)
             ? { ...current, snapshot: { ...current.snapshot, notices: snapshot.notices } }
-            : { snapshot, locationKey },
+            : { snapshot, locationKey, at: Date.now() },
         )
         setProblem('')
       } catch {
@@ -127,7 +129,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
     }
   }, [token, viewer, session.user.id, readFields, code, locationKey, pathname])
   // Một đường nối cho cả phiên, đổi trang không phải nối lại.
-  useEffect(() => listenForChanges(token, () => onChange.current()), [token])
+  useEffect(() => listenForChanges(token, () => onChange.current(), setConnected), [token])
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(null), 3500)
@@ -203,6 +205,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
       value={{
         data,
         remote: true,
+        live: loaded ? { connected, at: loaded.at } : undefined,
         gate: problem || waiting ? { problem, retry } : undefined,
         customerId: viewer === 'CUSTOMER' ? session.user.id : '',
         userName: me.name,
@@ -212,11 +215,7 @@ export function ApiRequests({ session, viewer, seed, children }: ApiRequestsProp
         markRead,
       }}
     >
-      {pending && (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-surface/60" role="status">
-          Đang lưu…
-        </div>
-      )}
+      {pending && <Loading variant="overlay">Đang lưu</Loading>}
       {children}
     </RequestsContext.Provider>
   )

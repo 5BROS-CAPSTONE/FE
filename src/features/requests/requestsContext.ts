@@ -7,6 +7,8 @@ export interface RequestsStore {
   data: RequestsData
   /** true khi phiếu và cánh đồng lấy từ máy chủ. */
   remote: boolean
+  /** Chỉ có khi lấy từ máy chủ: đang nghe được tin mới hay không, và lần tải gần nhất (mili giây). */
+  live?: { connected: boolean; at: number }
   /** Chưa hiện được nội dung trang: đang tải, hoặc tải lỗi kèm nút thử lại. */
   gate?: { problem: string; retry: () => void }
   /** Rỗng khi người dùng là nhân viên. */
