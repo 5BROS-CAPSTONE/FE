@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useUrlChoice } from '@/hooks/useUrlFilter'
 import { useAuth } from '@/auth/authContext'
 import EmptyState from '@/components/ui/EmptyState'
-import Icon from '@/components/ui/Icon'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
 import { fleetPaths } from '@/features/fleet/paths'
@@ -19,6 +18,7 @@ import { staffWeatherPath } from '@/features/weather/paths'
 import { useFleet } from '@/store/fleetContext'
 import { fieldName } from '../common'
 import DayColumns from '../components/DayColumns'
+import { LiveState, OverviewTile } from '../components/OverviewParts'
 import RankBars from '../components/RankBars'
 import SplitBar from '../components/SplitBar'
 import {
@@ -63,43 +63,6 @@ function useFreshFleet() {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [reload])
-}
-
-function LiveState() {
-  const { live } = useRequests()
-  if (!live) return null
-  const time = new Date(live.at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
-  return (
-    <span className="overview-live" data-connected={live.connected}>
-      <i aria-hidden="true" />
-      {live.connected ? 'Đang cập nhật trực tiếp' : 'Đang nối lại'} · số liệu lúc {time}
-    </span>
-  )
-}
-
-interface TileProps {
-  label: string
-  value: string | number
-  note: string
-  icon: string
-  to: string
-  tone?: 'main' | 'warning'
-}
-
-function Tile({ label, value, note, icon, to, tone }: TileProps) {
-  return (
-    <Link to={to} className="overview-tile" data-tone={tone}>
-      <span className="overview-tile-icon">
-        <Icon name={icon} size={22} />
-      </span>
-      <span>
-        <span>{label}</span>
-        {/* Đổi key để số mới hiện ra có chuyển động. */}
-        <strong key={value}>{value}</strong>
-      </span>
-      <small>{note}</small>
-    </Link>
-  )
 }
 
 function changeText(change: number, days: number) {
@@ -179,7 +142,7 @@ export default function ManagerHomePage({ activity }: { activity?: ReactNode }) 
       </header>
 
       <section className="overview-tiles" aria-label="Số liệu nhanh">
-        <Tile
+        <OverviewTile
           tone="main"
           icon="assignment_late"
           label="Cần tôi xử lý"
@@ -187,7 +150,7 @@ export default function ManagerHomePage({ activity }: { activity?: ReactNode }) 
           note={action.length ? 'Phiếu đang chờ bạn' : 'Không có phiếu nào chờ bạn'}
           to="#home-action"
         />
-        <Tile
+        <OverviewTile
           tone={overdue || near ? 'warning' : undefined}
           icon="schedule"
           label="Sát hoặc quá hạn"
@@ -195,14 +158,14 @@ export default function ManagerHomePage({ activity }: { activity?: ReactNode }) 
           note={overdue || near ? `${overdue} quá hạn, ${near} sát hạn` : 'Không có phiếu nào trễ'}
           to={`${staffPaths.missionTickets}?nhom=all`}
         />
-        <Tile
+        <OverviewTile
           icon="hourglass_top"
           label="Chờ khách"
           value={withCustomer}
           note="Khách cần trả lời hoặc xác nhận"
           to="#home-working"
         />
-        <Tile
+        <OverviewTile
           icon="inbox"
           label="Phiếu mới hôm nay"
           value={sentToday}
@@ -210,7 +173,7 @@ export default function ManagerHomePage({ activity }: { activity?: ReactNode }) 
           to={`${staffPaths.missionTickets}?nhom=all`}
         />
         {seesDrones && (
-          <Tile
+          <OverviewTile
             icon="flight"
             label="Drone sẵn sàng"
             value={`${fleet.ready}/${fleet.total}`}
@@ -219,7 +182,7 @@ export default function ManagerHomePage({ activity }: { activity?: ReactNode }) 
           />
         )}
         {can('area:read') && (
-          <Tile
+          <OverviewTile
             icon="crop_free"
             label="Cánh đồng"
             value={activeFields.length}

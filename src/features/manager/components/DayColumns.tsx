@@ -4,7 +4,7 @@ import { axisTicks, type DayCount } from '../overview'
 interface DayColumnsProps {
   /** Tên biểu đồ cho trình đọc màn hình. */
   label: string
-  days: DayCount[]
+  days: (DayCount & { name?: string })[]
   series: Series[]
   /** Chồng hai loại lên nhau khi cộng lại thành một tổng có nghĩa. */
   stacked?: boolean
@@ -12,12 +12,14 @@ interface DayColumnsProps {
   line?: boolean
   /** Nằm ở cột hẹp nên ghi ít ngày hơn. */
   narrow?: boolean
+  /** Mỗi cột là một tuần, `day` là ngày cuối tuần và `name` là khoảng ngày. */
+  weekly?: boolean
   today: string
 }
 
 interface Series {
   name: string
-  tone: 'green' | 'amber' | 'blue'
+  tone: 'green' | 'amber' | 'blue' | 'red'
 }
 
 const weekday = (day: string) =>
@@ -25,7 +27,16 @@ const weekday = (day: string) =>
 const shortDay = (day: string) => day.split('-').reverse().slice(0, 2).join('/')
 
 /** Cột theo ngày với hai loại số liệu. Rê chuột, chạm hoặc bấm mũi tên trái phải để xem từng ngày. */
-export default function DayColumns({ label, days, series, stacked, line, narrow = line, today }: DayColumnsProps) {
+export default function DayColumns({
+  label,
+  days,
+  series,
+  stacked,
+  line,
+  narrow = line,
+  weekly,
+  today,
+}: DayColumnsProps) {
   const [active, setActive] = useState<number | null>(null)
   const top = Math.max(
     ...days.map(({ values }) => (stacked ? values.reduce((sum, value) => sum + value, 0) : Math.max(...values))),
@@ -66,7 +77,7 @@ export default function DayColumns({ label, days, series, stacked, line, narrow 
       <div
         className="day-chart-plot"
         role="group"
-        aria-label={`${label}. Bấm mũi tên trái, phải để xem từng ngày.`}
+        aria-label={`${label}. Bấm mũi tên trái, phải để xem từng ${weekly ? 'tuần' : 'ngày'}.`}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onBlur={() => setActive(null)}
@@ -110,7 +121,9 @@ export default function DayColumns({ label, days, series, stacked, line, narrow 
                   ))}
                 </div>
               )}
-              {(days.length - 1 - index) % every === 0 && <span>{day === today ? 'Nay' : shortDay(day)}</span>}
+              {(days.length - 1 - index) % every === 0 && (
+                <span>{day === today ? (weekly ? 'Tuần này' : 'Nay') : shortDay(day)}</span>
+              )}
             </div>
           ))}
         </div>
@@ -121,9 +134,7 @@ export default function DayColumns({ label, days, series, stacked, line, narrow 
             data-side={active! >= days.length / 2 ? 'left' : 'right'}
             style={{ '--at': (active! + 0.5) / days.length } as CSSProperties}
           >
-            <span>
-              {nameOf(picked.day)}, {shortDay(picked.day)}
-            </span>
+            <span>{picked.name ?? `${nameOf(picked.day)}, ${shortDay(picked.day)}`}</span>
             {series.map(({ name, tone }, index) => (
               <span key={name}>
                 <i data-tone={tone} aria-hidden="true" />
@@ -133,29 +144,32 @@ export default function DayColumns({ label, days, series, stacked, line, narrow 
           </div>
         )}
       </div>
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Ngày</th>
-            {series.map(({ name }) => (
-              <th key={name} scope="col">
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {days.map(({ day, values }) => (
-            <tr key={day}>
-              <th scope="row">{shortDay(day)}</th>
-              {values.map((value, index) => (
-                <td key={series[index].name}>{value}</td>
+      {/* Bọc ngoài vì bảng không chịu thu nhỏ, để trần thì làm rộng cả trang trên điện thoại. */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{weekly ? 'Tuần' : 'Ngày'}</th>
+              {series.map(({ name }) => (
+                <th key={name} scope="col">
+                  {name}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map(({ day, name, values }) => (
+              <tr key={day}>
+                <th scope="row">{name ?? shortDay(day)}</th>
+                {values.map((value, index) => (
+                  <td key={series[index].name}>{value}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

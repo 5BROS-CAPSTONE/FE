@@ -6,6 +6,7 @@ import { roleLabels, type AuthUser } from '@/auth/model'
 import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
 import Panel from '@/components/ui/Panel'
+import { Donut, Gauge } from '@/components/ui/RingCharts'
 import Segmented from '@/components/ui/Segmented'
 import Skeleton from '@/components/ui/Skeleton'
 import DayColumns from '@/features/manager/components/DayColumns'
@@ -29,7 +30,7 @@ import {
   type Activity,
 } from './adminActivity'
 import { adminAttention } from './adminAttention'
-import { BusyHeatmap, Donut, DotPlot, Gauge, Sparkline } from './AdminCharts'
+import { BusyHeatmap, DotPlot, Sparkline } from './AdminCharts'
 import { formatDuration, formatRelative, initials } from './adminHelpers'
 import {
   greeting,
@@ -439,7 +440,12 @@ function ReadinessPanel({ config }: { config?: Overview['config'] }) {
   return (
     <Panel title="Cấu hình đã sẵn sàng chưa">
       <div className="overview-body">
-        <Gauge label="Mức sẵn sàng cấu hình" done={items.filter((item) => item.ok).length} total={items.length} />
+        <Gauge
+          unit="mục đã xong"
+          label="Mức sẵn sàng cấu hình"
+          done={items.filter((item) => item.ok).length}
+          total={items.length}
+        />
         <ul className="readiness">
           {items.map((item) => (
             <li key={item.label} data-ok={item.ok || undefined}>

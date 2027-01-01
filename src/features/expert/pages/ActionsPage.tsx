@@ -1,24 +1,42 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '@/components/ui/Button'
-import DataTable, { RowActions } from '@/components/ui/DataTable'
+import { RowActions } from '@/components/ui/DataTable'
 import { Field, Select } from '@/components/ui/FormFields'
+import Icon from '@/components/ui/Icon'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import ActionDialog from '@/features/manager/components/ActionDialog'
-import { OnBadge } from '../components/PolicyBits'
+import { expertPaths } from '../paths'
 import { actionTypes, saveAction, type ActionInput } from '../policyRules'
 import type { ActionType, ConditionalAction } from '../policyTypes'
 import { useDialogParam } from '../useDialogParam'
 import { usePolicyWork } from '../usePolicyWork'
 
+const typeIcons: Record<ActionType, string> = {
+  REDUCE_PAYLOAD: 'weight',
+  REDUCE_AREA: 'crop_free',
+  LIMIT_SPEED: 'speed',
+  EARLY_RETURN: 'u_turn_left',
+  OTHER: 'more_horiz',
+}
+
 export default function ActionsPage() {
-  const { policy } = usePolicyWork()
-  // Hộp thoại nằm trên địa chỉ nên bấm cả dòng là mở được.
+  const { policy, act } = usePolicyWork()
+  const [error, setError] = useState('')
+  // Hộp thoại nằm trên địa chỉ nên bấm tên hành động là mở được.
   const dialog = useDialogParam()
   const id = dialog.get('sua')
   const editing = policy.actions.find((action) => action.id === id)
+
+  const toggle = ({ id: target, ...action }: ConditionalAction) =>
+    setError(
+      act(
+        (draft, actor) => saveAction(draft, actor, { ...action, active: !action.active }, target),
+        action.active ? `Đã ngưng "${action.name}".` : `Đã dùng lại "${action.name}".`,
+      ) ?? '',
+    )
   return (
     <>
       <PageHeading
@@ -30,34 +48,74 @@ export default function ActionsPage() {
           </Button>
         }
       />
-      <div className="operation-panel overflow-hidden bg-surface-container-lowest">
-        <DataTable
-          label="Danh sách hành động"
-          rows={policy.actions}
-          keyOf={(action) => action.id}
-          columns={[
-            {
-              label: 'Tên',
-              cell: (action) => (
-                <>
-                  <Link {...dialog.link('sua', action.id)}>{action.name}</Link>
-                  {action.description && <small>{action.description}</small>}
-                </>
-              ),
-            },
-            { label: 'Loại', cell: (action) => actionTypes[action.type].label },
-            { label: 'Tham số', cell: (action) => action.parameter || '—' },
-            { label: 'Đơn vị', cell: (action) => action.unit || '—' },
-            {
-              label: 'Trạng thái',
-              cell: (action) => <OnBadge on={action.active} labels={['Đang dùng', 'Đã ngưng']} />,
-            },
-            {
-              label: 'Thao tác',
-              cell: (action) => <RowActions name={action.name} onEdit={() => dialog.open('sua', action.id)} />,
-            },
-          ]}
-        />
+      {error && (
+        <Notice tone="error" alert>
+          {error}
+        </Notice>
+      )}
+      <div className="policy-grid policy-grid--three">
+        {policy.actions.map((action) => {
+          const rules = policy.rules.filter((rule) => rule.actionId === action.id)
+          return (
+            <article
+              key={action.id}
+              className="policy-card policy-action"
+              aria-label={action.name}
+              data-off={!action.active || undefined}
+            >
+              <header>
+                <span>
+                  <Icon name={typeIcons[action.type]} size={22} />
+                </span>
+                <div>
+                  <h3>
+                    <Link {...dialog.link('sua', action.id)}>{action.name}</Link>
+                  </h3>
+                  <small>{actionTypes[action.type].label}</small>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={action.active}
+                  aria-label={`${action.active ? 'Ngưng' : 'Dùng lại'} ${action.name}`}
+                  className="settings-switch settings-switch--small"
+                  onClick={() => toggle(action)}
+                />
+              </header>
+              {action.description && <p>{action.description}</p>}
+              <div>
+                <small>Operator phải nhập</small>
+                {action.parameter ? (
+                  <p>
+                    <strong>{action.parameter}</strong>
+                    {action.unit && <span>{action.unit}</span>}
+                  </p>
+                ) : (
+                  <p>Không cần nhập số</p>
+                )}
+              </div>
+              <footer>
+                <span>
+                  {rules.length ? (
+                    <>
+                      Gợi ý bởi{' '}
+                      {rules.map((rule, index) => (
+                        <span key={rule.code}>
+                          {index > 0 && ', '}
+                          <Link to={expertPaths.rule(rule.code)}>{rule.code}</Link>
+                        </span>
+                      ))}
+                    </>
+                  ) : (
+                    'Chưa luật nào gợi ý'
+                  )}
+                </span>
+                {!action.active && <strong>Đã ngưng</strong>}
+                <RowActions name={action.name} onEdit={() => dialog.open('sua', action.id)} />
+              </footer>
+            </article>
+          )
+        })}
       </div>
       {(editing || id === 'moi') && <ActionForm key={id} action={editing} onClose={dialog.close} />}
     </>
