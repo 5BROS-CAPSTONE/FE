@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import Icon from '@/components/ui/Icon'
@@ -106,10 +107,12 @@ export default function HomeWeather({ fields }: { fields: FieldRecord[] }) {
             <DayShifts weather={weather} day={addDays(weather.from, 1)} title="Ngày mai" />
           </div>
         </>
-      ) : (
+      ) : error ? (
         <p role="status" className="p-5 text-sm text-on-surface-variant">
-          {error ?? 'Đang lấy thời tiết…'}
+          {error}
         </p>
+      ) : (
+        <Loading>Đang lấy thời tiết</Loading>
       )}
       <div className="weather-card-foot">
         {weather && (

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Loading from '@/components/ui/Loading'
 import { Outlet } from 'react-router-dom'
 import Button from '@/components/ui/Button'
 import Notice from '@/components/ui/Notice'
@@ -8,12 +9,7 @@ import { useRequests } from '../requestsContext'
 export default function TicketGate({ children = <Outlet /> }: { children?: ReactNode }) {
   const { gate } = useRequests()
   if (!gate) return children
-  if (!gate.problem)
-    return (
-      <p role="status" className="py-10 text-center text-on-surface-variant">
-        Đang tải dữ liệu phiếu…
-      </p>
-    )
+  if (!gate.problem) return <Loading>Đang tải dữ liệu phiếu</Loading>
   return (
     <>
       <Notice tone="error" alert>

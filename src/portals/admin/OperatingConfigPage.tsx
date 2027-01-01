@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import Loading from '@/components/ui/Loading'
 import { ApiError, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
@@ -164,7 +165,7 @@ export default function OperatingConfigPage() {
           <Notice tone="success">{done}</Notice>
         </div>
       )}
-      {!state && !error && <p role="status">Đang tải thiết lập…</p>}
+      {!state && !error && <Loading>Đang tải thiết lập</Loading>}
 
       {state && !current && !edits && (
         <Panel title="Đang áp dụng">

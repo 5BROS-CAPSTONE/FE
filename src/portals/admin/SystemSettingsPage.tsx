@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { ApiError, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
 import Button from '@/components/ui/Button'
@@ -102,7 +103,7 @@ export default function SystemSettingsPage() {
             {error}
           </Notice>
         ) : (
-          <p role="status">Đang tải cấu hình…</p>
+          <Loading>Đang tải cấu hình</Loading>
         )}
       </>
     )

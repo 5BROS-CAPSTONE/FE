@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
 import { allPermissions, roleLabels } from '@/auth/model'
@@ -166,7 +167,7 @@ export default function RolesPage() {
         </div>
       )}
       {loading ? (
-        <p role="status">Đang tải vai trò…</p>
+        <Loading>Đang tải vai trò</Loading>
       ) : (
         <>
           <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

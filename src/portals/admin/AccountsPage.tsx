@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import { ApiError, errorMessage } from '@/auth/api'
@@ -278,11 +279,7 @@ export default function AccountsPage() {
                 ))}
             </tbody>
           </table>
-          {loading && (
-            <p role="status" className="p-5 text-center text-sm">
-              Đang tải tài khoản…
-            </p>
-          )}
+          {loading && <Loading>Đang tải tài khoản</Loading>}
           {!loading && !result.items.length && (
             <p className="p-5 text-center text-sm text-on-surface-variant">Không có tài khoản phù hợp.</p>
           )}

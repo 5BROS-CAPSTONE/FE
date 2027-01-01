@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Loading from '@/components/ui/Loading'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
@@ -113,7 +114,7 @@ export default function WeatherPage() {
           {fieldsError}
         </Notice>
       )}
-      {live && !fields && !fieldsError && <Loading>Đang tải danh sách cánh đồng…</Loading>}
+      {live && !fields && !fieldsError && <Loading>Đang tải danh sách cánh đồng</Loading>}
       {fields && (
         <>
           {(field || search) && (
@@ -215,7 +216,7 @@ export default function WeatherPage() {
               {error}
             </Notice>
           ) : (
-            <Loading>Đang lấy thời tiết…</Loading>
+            <Loading>Đang lấy thời tiết</Loading>
           )}
           {customer && field?.hasLocation && (
             <Button
@@ -230,14 +231,6 @@ export default function WeatherPage() {
         </>
       )}
     </>
-  )
-}
-
-function Loading({ children }: { children: string }) {
-  return (
-    <p role="status" className="p-5 text-center text-sm text-on-surface-variant">
-      {children}
-    </p>
   )
 }
 
