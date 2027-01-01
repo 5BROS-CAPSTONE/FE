@@ -61,8 +61,11 @@ function SharedFleet({ session, children }: { session: AuthSession | null; child
   )
 }
 
-/** Các địa chỉ của UAV Profile là cùng một màn, đổi dòng drone thì không che cả trang. */
-const onProfiles = (scope: string) => scope.startsWith('/staff/uav-profiles')
+/**
+ * UAV Profile, Drone và Pin mỗi tab là một màn: chọn mục khác trong cùng tab thì không che cả trang.
+ * Phiếu bảo trì là trang riêng, phải chờ tải xong.
+ */
+const screenOf = (path: string) => path.match(/^\/staff\/(uav-profiles|pin|drones(?!\/[^/]+\/bao-tri))\b/)?.[1]
 
 const empty: FleetData = { profiles: [], batteries: [], drones: [], maintenance: [] }
 const blocked = () => ({ ok: false as const, error: 'Chưa có quyền truy cập đội drone.' })
@@ -153,7 +156,7 @@ function ApiFleet({ session, children }: { session: AuthSession; children: React
       </div>
     )
   const refreshing = loaded !== scope
-  if (!snapshot || (refreshing && !(onProfiles(loaded) && onProfiles(scope))))
+  if (!snapshot || (refreshing && (!screenOf(pathname) || screenOf(loaded) !== screenOf(pathname))))
     return <Loading variant="page">Đang tải đội drone và pin</Loading>
   const records = snapshot
   const data: FleetData = {

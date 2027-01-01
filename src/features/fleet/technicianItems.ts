@@ -52,7 +52,7 @@ export function technicianItems(
               `Đang bảo trì từ ${formatDay(ticket.startDate)}`,
               ticket.content,
               'Ghi kết quả',
-              fleetPaths.maintenanceResult(drone.id, ticket.id),
+              fleetPaths.maintenanceResult(ticket.id),
             )
           : missing
             ? act(`Thiếu ${missing} pin nên chưa bay được`, '', 'Gắn pin', fleetPaths.drone(drone.id, 'pin'))

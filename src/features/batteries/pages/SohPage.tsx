@@ -1,23 +1,21 @@
-import { recordSoh } from '@/features/fleet/fleetCommands'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
 import DataTable from '@/components/ui/DataTable'
-import { Field, NumberInput, Select } from '@/components/ui/FormFields'
+import { Field, Select } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import Segmented from '@/components/ui/Segmented'
-import FlightImpact from '@/features/fleet/components/FlightImpact'
 import { currentSoh, sohRowErrors, type SohRow } from '@/features/fleet/fleetRules'
-import { plannedFlights, reviewFlights } from '@/features/fleet/flightImpact'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import { formatDay, vnDate } from '@/features/requests/dates'
 import { RuleError } from '@/features/requests/ticketRules'
-import type { SohSource } from '@/types'
+import SohReadingForm from '../components/SohReadingForm'
 import { readSohFile, sohTemplate } from '../sohFile'
+import { useSaveSoh } from '../useSaveSoh'
 
 type Mode = 'manual' | 'file'
 
@@ -54,62 +52,19 @@ export default function SohPage() {
   )
 }
 
-/** Lưu bản đo rồi báo các chuyến bay có SoH hiện hành thay đổi. */
-function useSaveSoh(onSaved: (message: string) => void) {
-  const { requests, getDrone, act, remote } = useFleetWork()
-  return (rows: SohRow[], source: SohSource, done: string, original?: File) => {
-    onSaved('')
-    return act(
-      recordSoh(rows, source, original),
-      'Đã lưu SoH.',
-      (draft, actor, droneIds) => {
-        for (const id of droneIds)
-          reviewFlights(draft, actor, [id], `SoH pin của ${getDrone(id)?.name ?? id} vừa thay đổi.`)
-      },
-      (droneIds) => {
-        const flights = remote ? 0 : plannedFlights(requests, droneIds).length
-        onSaved(flights ? `${done} SoH thay đổi nên ${flights} chuyến bay cần Manager xem lại.` : done)
-      },
-    )
-  }
-}
-
 function ManualForm({ onSaved }: { onSaved: (message: string) => void }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const { fleet, requests, getProfile } = useFleetWork()
-  const save = useSaveSoh(onSaved)
+  const { fleet, getProfile } = useFleetWork()
   const batteries = fleet.batteries.filter((battery) => !battery.retired && !battery.retiredAt)
   const [code, setCode] = useState(() => batteries.find((item) => item.code === params.get('pin'))?.code ?? '')
-  const [value, setValue] = useState('')
-  const [date, setDate] = useState(() => vnDate(new Date()))
-  const [error, setError] = useState('')
-  const battery = batteries.find((item) => item.code === code)
-  const amount = value.trim() ? Number(value.replace(',', '.')) : NaN
-  const changes = !!battery?.droneId && !Number.isNaN(amount) && amount !== currentSoh(battery).value
   return (
-    <form
-      noValidate
-      onSubmit={async (event) => {
-        event.preventDefault()
-        if (!code) return setError('Vui lòng chọn pin')
-        const problem = await save(
-          [{ line: 1, serial: code, value: amount, date }],
-          'MANUAL',
-          `Đã lưu SoH ${amount}% cho ${code}.`,
-        )
-        setError(problem ?? '')
-        if (!problem) setValue('')
-      }}
-    >
-      <Panel title="Bản đo mới">
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
-          {error && (
-            <Notice tone="error" alert className="sm:col-span-2">
-              {error}
-            </Notice>
-          )}
-          <div className="sm:col-span-2">
+    <Panel title="Bản đo mới">
+      <div className="p-5">
+        <SohReadingForm
+          battery={batteries.find((item) => item.code === code)}
+          onSaved={onSaved}
+          picker={
             <Field label="Pin" htmlFor="soh-battery" required>
               <Select
                 id="soh-battery"
@@ -122,39 +77,18 @@ function ManualForm({ onSaved }: { onSaved: (message: string) => void }) {
                 }))}
               />
             </Field>
-          </div>
-          <Field label="SoH (%)" htmlFor="soh-value" required hint="Giá trị hợp lệ từ 0 đến 100">
-            <NumberInput id="soh-value" unit="%" value={value} onChange={setValue} />
-          </Field>
-          <Field label="Ngày đo" htmlFor="soh-date" required hint="Không ở tương lai">
-            <input
-              id="soh-date"
-              type="date"
-              className={inputClass()}
-              max={vnDate(new Date())}
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-          </Field>
-          {changes && battery.droneId && date >= currentSoh(battery).date && (
-            <div className="sm:col-span-2">
-              <FlightImpact
-                target={'/drones/' + battery.droneId}
-                flights={plannedFlights(requests, [battery.droneId])}
-              />
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap justify-end gap-3 border-t border-outline-variant p-5">
-          <Button variant="secondary" onClick={() => navigate(fleetPaths.batteries)}>
-            Về danh sách pin
-          </Button>
-          <Button type="submit" icon="save">
-            Lưu bản đo
-          </Button>
-        </div>
-      </Panel>
-    </form>
+          }
+          secondary={
+            <Button
+              variant="secondary"
+              onClick={() => navigate(code ? fleetPaths.battery(code) : fleetPaths.batteries)}
+            >
+              Về danh sách pin
+            </Button>
+          }
+        />
+      </div>
+    </Panel>
   )
 }
 

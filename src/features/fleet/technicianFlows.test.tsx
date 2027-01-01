@@ -176,31 +176,27 @@ it('mục Bảo trì ở menu: xem phiếu cả đội, lọc và mở phiếu m
   const user = open('/staff')
   await user.click(screen.getByRole('link', { name: 'Bảo trì' }))
   expect(screen.getByRole('heading', { name: 'Bảo trì' })).toBeTruthy()
-  expect(screen.getAllByRole('button', { name: /Xem phiếu/ })).toHaveLength(3)
+  const bars = () => screen.getAllByRole('link').filter((link) => link.classList.contains('repair-bar'))
+  expect(bars()).toHaveLength(3)
   expect(text()).toContain('Kiểm tra cảm biến radar')
   expect(text()).not.toContain('BT-001')
   await click(user, /^Đang bảo trì/)
-  expect(screen.getAllByRole('button', { name: /Xem phiếu/ })).toHaveLength(1)
+  expect(bars()).toHaveLength(1)
   expect(text()).not.toContain('Kiểm tra cảm biến radar')
 
   await click(user, 'Bắt đầu bảo trì')
-  const options = [...(dialog().getByLabelText(/Drone/) as HTMLSelectElement).options].map((item) => item.value)
+  const drones = () => screen.getByLabelText(/^Drone/) as HTMLSelectElement
+  const options = [...drones().options].map((item) => item.value)
   expect(options).toContain('d-t20p-1')
   expect(options).not.toContain('d-t25-2')
-  await confirm(user, 'Tiếp tục')
+  await click(user, 'Bắt đầu bảo trì')
   expect(text()).toContain('Vui lòng chọn drone')
-  await user.selectOptions(dialog().getByLabelText(/Drone/), 'd-t20p-1')
-  await confirm(user, 'Tiếp tục')
+  await user.selectOptions(drones(), 'd-t20p-1')
   await user.type(screen.getByLabelText(/Nội dung/), 'Kiểm tra vòi phun')
   await click(user, 'Bắt đầu bảo trì')
   open('/staff/bao-tri')
   expect(text()).toContain('Kiểm tra vòi phun')
 })
-
-const headers = (name: string) =>
-  within(screen.getByRole('table', { name }))
-    .getAllByRole('columnheader')
-    .map((item) => item.textContent)
 
 it('các danh sách đủ thông tin như prototype', () => {
   open('/staff/uav-profiles')
@@ -209,37 +205,34 @@ it('các danh sách đủ thông tin như prototype', () => {
   for (const part of ['DJI', 'v2', '20 kg', '6 m/s', '1 cái', '3 drone', 'Đang hoạt động'])
     expect(profile).toContain(part)
   open('/staff/drones')
-  expect(headers('Danh sách drone')).toEqual([
-    'Tên drone',
-    'Serial',
-    'UAV Profile',
-    'Pin đang gắn',
-    'Trạng thái',
-    'Nhiệm vụ đang giữ chỗ',
-    'Thao tác',
-  ])
+  const drones = within(screen.getByRole('region', { name: 'Danh sách drone' })).getAllByRole('link')
+  expect(drones).toHaveLength(7)
+  const card = drones.find((item) => item.textContent?.includes('T20P(1)'))!.textContent
+  for (const part of ['Pin 1/1', '96%', 'Sẵn sàng', 'S8-016 · Lần 1']) expect(card).toContain(part)
+  open('/staff/drones/d-t20p-1')
+  const drone = screen.getByRole('article', { name: 'T20P(1)' }).textContent
+  for (const part of ['1581F6T20P0001', 'Agras T20P – v2', 'PIN-T20P-01', 'S8-016 · Lần 1', 'Đã lên lịch'])
+    expect(drone).toContain(part)
   open('/staff/pin')
-  expect(headers('Danh sách pin')).toEqual([
-    'Mã pin',
-    'Dòng drone',
-    'Dung lượng danh định',
-    'Trạng thái',
-    'Drone đang gắn',
-    'SoH hiện hành',
-    'Thao tác',
-  ])
+  const pins = within(screen.getByRole('region', { name: 'Danh sách pin' }))
+  expect(pins.getAllByRole('link')).toHaveLength(7)
+  open('/staff/pin/PIN-T25-01')
+  const pin = screen.getByRole('article', { name: 'PIN-T25-01' }).textContent
+  for (const part of ['Agras T25', '15.5 Ah', 'Đang gắn', 'T25(2) · vị trí 1', '88%']) expect(pin).toContain(part)
   // Drone và pin đã ngưng chỉ còn xem.
-  expect(screen.getByRole('link', { name: 'Xem chi tiết PIN-T30-04' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Chỉnh sửa PIN-T30-04' })).toBeNull()
+  open('/staff/pin/PIN-T30-04')
+  expect(screen.getByRole('article', { name: 'PIN-T30-04' }).textContent).toContain('Ngưng sử dụng')
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
 })
 
-it('lọc drone bằng thẻ trạng thái rồi đặt lại bộ lọc', async () => {
+it('lọc drone theo trạng thái rồi đặt lại bộ lọc', async () => {
   const user = open('/staff/drones')
-  await click(user, /^Ngưng sử dụng1$/)
-  expect(text()).toContain('trong tổng số 1 drone')
-  expect(screen.queryByRole('link', { name: 'T20P(1)' })).toBeNull()
+  const drones = () => within(screen.getByRole('region', { name: 'Danh sách drone' })).getAllByRole('link')
+  await user.selectOptions(screen.getByLabelText('Lọc trạng thái'), 'Ngưng sử dụng (1)')
+  expect(drones()).toHaveLength(1)
+  expect(screen.queryByRole('link', { name: /T20P\(1\)/ })).toBeNull()
   await click(user, 'Đặt lại bộ lọc')
-  expect(text()).toContain('trong tổng số 7 drone')
+  expect(drones()).toHaveLength(7)
 })
 
 it('tạo UAV Profile không điền sẵn, đếm đủ 12 trường bắt buộc', async () => {
@@ -253,11 +246,16 @@ it('tạo UAV Profile không điền sẵn, đếm đủ 12 trường bắt bu�
 
 it('chi tiết drone có thông tin chung, lịch sử trạng thái và lịch sử thay đổi', async () => {
   const user = open('/staff/drones/d-t20p-2')
-  expect(headers('Pin đang gắn')).toHaveLength(6)
-  await user.click(screen.getByRole('tab', { name: /Lịch sử trạng thái/ }))
-  expect(headers('Lịch sử trạng thái')).toEqual(['Thời điểm', 'Từ → Sang', 'Lý do', 'Người thực hiện'])
-  expect(headers('Lịch sử thay đổi thông tin')).toEqual(['Thời điểm', 'Trường', 'Cũ → Mới', 'Người thực hiện'])
-  expect(text()).toContain('T20P-02 → T20P(2)')
+  const sheet = () => screen.getByRole('article', { name: 'T20P(2)' }).textContent
+  for (const part of ['1581F6T20P0002', 'Agras T20P – v2', 'PIN-T20P-02', 'Vị trí 1 · 13 Ah', 'Gắn 19/06/2026', '96%'])
+    expect(sheet()).toContain(part)
+  const more = screen.queryByRole('button', { name: /^Xem cả \d+ lần$/ })
+  if (more) await user.click(more)
+  const history = within(screen.getByRole('list', { name: 'Lịch sử drone' }))
+  expect(history.getByText('Không khả dụng → Sẵn sàng')).toBeTruthy()
+  expect(history.getByText('T20P-02 → T20P(2)')).toBeTruthy()
+  expect(history.getByText('Sửa Tên drone')).toBeTruthy()
+  expect(history.getAllByText(/Võ Minh Thành/).length).toBeGreaterThan(0)
 })
 
 it('sửa drone phải xác nhận thay đổi, không đổi gì thì không lưu', async () => {
@@ -278,8 +276,8 @@ it('chuông báo việc đang chờ Kỹ thuật viên và mở đúng chỗ x�
   await click(user, /^Thông báo, \d+ chưa đọc$/)
   const panel = within(screen.getByRole('region', { name: 'Danh sách thông báo' }))
   await user.click(panel.getByRole('button', { name: /T30\(1\).*Thiếu 1 pin/ }))
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('T30(1)')
-  expect(screen.getByRole('tab', { name: /Bộ pin/ }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByRole('article', { name: 'T30(1)' })).toBeTruthy()
+  expect(document.querySelector('[data-target]')?.textContent).toContain('Bộ pin 0/1')
   const manager = open('/staff', 'MANAGER')
   await click(manager, /^Thông báo/)
   expect(screen.getByRole('region', { name: 'Danh sách thông báo' }).textContent).not.toContain('Thiếu 1 pin')

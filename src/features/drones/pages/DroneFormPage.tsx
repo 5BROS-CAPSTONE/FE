@@ -5,8 +5,6 @@ import Button from '@/components/ui/Button'
 import { Field, Select } from '@/components/ui/FormFields'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
-import PageHeading from '@/components/ui/PageHeading'
-import Panel from '@/components/ui/Panel'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import FlightImpact from '@/features/fleet/components/FlightImpact'
 import { attachedTo, batteryCount, profileLabel } from '@/features/fleet/fleetRules'
@@ -17,6 +15,9 @@ import ActionDialog from '@/features/manager/components/ActionDialog'
 import { FactRows } from '@/features/requests/components/TicketParts'
 import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import type { Drone } from '@/types'
+import DroneStage from '../components/DroneStage'
+import DroneWorkspace from '../components/DroneWorkspace'
+import { poseOf } from '../dronePose'
 
 export default function DroneFormPage() {
   const { id } = useParams()
@@ -38,7 +39,21 @@ export default function DroneFormPage() {
         text="Hãy tạo UAV Profile trước khi thêm drone."
       />
     )
-  return <DroneForm key={id ?? 'new'} drone={drone} />
+  return (
+    <DroneWorkspace current={id} editing>
+      <div className="drone-view">
+        <div className="drone-main">
+          <DroneStage
+            id={id ?? 'new'}
+            pose={drone ? poseOf(drone) : 'waiting'}
+            slots={[]}
+            label={drone ? undefined : 'Drone mới'}
+          />
+        </div>
+        <DroneForm key={id ?? 'new'} drone={drone} />
+      </div>
+    </DroneWorkspace>
+  )
 }
 
 function DroneForm({ drone }: { drone?: Drone }) {
@@ -99,31 +114,32 @@ function DroneForm({ drone }: { drone?: Drone }) {
 
   return (
     <>
-      <PageHeading
-        crumbs={[
-          { label: 'Danh sách drone', to: '/drones' },
-          ...(drone
-            ? [{ label: drone.name, to: `/drones/${drone.id}` }, { label: 'Chỉnh sửa' }]
-            : [{ label: 'Thêm drone' }]),
-        ]}
-        title={drone ? `Chỉnh sửa drone ${drone.name}` : 'Thêm drone'}
-        badge={drone && <DroneBadge drone={drone} detailed />}
-      />
-      {problem && (
-        <Notice tone="error" alert>
-          {problem}
-        </Notice>
-      )}
       <form
-        className="ticket-layout"
+        className="profile-sheet"
+        aria-label={drone ? `Chỉnh sửa drone ${drone.name}` : 'Thêm drone'}
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
           save()
         }}
       >
-        <Panel title="Thông tin drone">
-          <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <header>
+          <div>
+            <h2>{drone ? `Chỉnh sửa drone ${drone.name}` : 'Thêm drone'}</h2>
+            {drone ? (
+              <DroneBadge drone={drone} detailed />
+            ) : (
+              <p>Drone mới ở trạng thái Không khả dụng. Gắn pin rồi bấm Mở lại drone.</p>
+            )}
+          </div>
+        </header>
+        {problem && (
+          <Notice tone="error" alert>
+            {problem}
+          </Notice>
+        )}
+        <div className="profile-row">
+          <div className="grid gap-4">
             <Field label="Tên drone" htmlFor="drone-name" required error={errorOf('name')}>
               <input
                 id="drone-name"
@@ -175,42 +191,28 @@ function DroneForm({ drone }: { drone?: Drone }) {
               />
             </Field>
           </div>
-        </Panel>
-        <aside className="space-y-5 lg:sticky lg:top-24">
-          {profile && (
-            <Panel title="Thông số theo UAV Profile" aside={profileLabel(profile)}>
-              <div className="p-5">
-                <FactRows
-                  items={[
-                    ['Tải trọng tối đa', `${profile.maxPayloadKg} kg`],
-                    ['Sức chịu gió tối đa', `${profile.maxWindMs} m/s`],
-                    ['Thời gian bay', `${profile.maxFlightTimeMin} phút`],
-                    ['Số pin trên một drone', String(profile.batteriesPerDrone)],
-                  ]}
-                />
-              </div>
-            </Panel>
-          )}
-          <Panel title={drone ? 'Lưu thay đổi' : 'Lưu drone'}>
-            <div className="space-y-3 p-5">
-              {!drone && (
-                <Notice className="">
-                  Drone mới được lưu ở trạng thái Không khả dụng · Chưa gắn pin. Gắn pin rồi bấm Mở lại drone.
-                </Notice>
-              )}
-              <Button type="submit" icon="save" className="w-full">
-                {drone ? 'Lưu thay đổi' : 'Lưu drone'}
-              </Button>
-              <Button
-                variant="secondary"
-                className="w-full"
-                onClick={() => navigate(drone ? fleetPaths.drone(drone.id) : fleetPaths.drones)}
-              >
-                Hủy
-              </Button>
-            </div>
-          </Panel>
-        </aside>
+        </div>
+        {profile && (
+          <section className="profile-row">
+            <h3>Thông số theo {profileLabel(profile)}</h3>
+            <FactRows
+              items={[
+                ['Tải trọng tối đa', `${profile.maxPayloadKg} kg`],
+                ['Sức chịu gió tối đa', `${profile.maxWindMs} m/s`],
+                ['Thời gian bay', `${profile.maxFlightTimeMin} phút`],
+                ['Số pin trên một drone', String(profile.batteriesPerDrone)],
+              ]}
+            />
+          </section>
+        )}
+        <div className="flex flex-wrap justify-end gap-3 border-t border-outline-variant p-5">
+          <Button variant="secondary" onClick={() => navigate(drone ? fleetPaths.drone(drone.id) : fleetPaths.drones)}>
+            Hủy
+          </Button>
+          <Button type="submit" icon="save">
+            {drone ? 'Lưu thay đổi' : 'Lưu drone'}
+          </Button>
+        </div>
       </form>
       {confirming && drone && (
         <ActionDialog

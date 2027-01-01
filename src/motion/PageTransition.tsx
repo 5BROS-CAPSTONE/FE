@@ -5,8 +5,8 @@ import { gsap, useGSAP } from './gsap'
 export default function PageTransition({ children }: { children: ReactNode }) {
   const container = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
-  // Chọn dòng drone khác ở UAV Profile vẫn là một màn, không làm mờ cả trang.
-  const page = pathname.replace(/^(\/staff\/uav-profiles)\/.*/, '$1')
+  // Chọn mục khác ở UAV Profile, Drone và Pin vẫn là một màn, không làm mờ cả trang.
+  const page = pathname.replace(/^(\/staff\/(?:uav-profiles|pin|drones(?!\/[^/]+\/bao-tri)))\/.*/, '$1')
   useGSAP(
     () => {
       const media = gsap.matchMedia()

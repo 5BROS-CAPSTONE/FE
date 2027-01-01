@@ -221,7 +221,7 @@ it('hiển thị tên người mở phiếu và ẩn ID tại danh sách lẫn c
   expect(document.body.textContent).not.toContain('period-uuid')
   expect(document.body.textContent).toContain('Người mở phiếu')
   await user.click(link)
-  expect(await screen.findByRole('heading', { level: 1, name: 'Phiếu bảo trì' })).toBeTruthy()
+  expect(await screen.findByRole('article', { name: 'Phiếu bảo trì Drone Test' })).toBeTruthy()
   expect(document.body.textContent).not.toContain('period-uuid')
   expect(document.body.textContent).toContain('Người đóng phiếu')
 })
@@ -236,9 +236,11 @@ it('ẩn sửa và ngưng với pin đã ngưng kể cả khi thiếu ngày', as
       { portal: 'staff', route: '/staff/pin', mode: 'api', user: { roles: ['TECHNICIAN'] } },
     ),
   )
-  expect(await screen.findByRole('link', { name: 'Xem chi tiết PIN-01' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Chỉnh sửa PIN-01' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Ngưng sử dụng PIN-01' })).toBeNull()
+  await userEvent.setup().click(await screen.findByRole('link', { name: /PIN-01/ }))
+  expect((await screen.findByRole('article', { name: 'PIN-01' })).textContent).toContain('Chưa có ngày')
+  expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Ngưng sử dụng' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Lưu bản đo' })).toBeNull()
 })
 
 it('tra cứu UUID theo serial, gửi đúng slot và version của drone', async () => {

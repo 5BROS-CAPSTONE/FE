@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRoutes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -36,7 +36,7 @@ const event = (reasonCode: string, newStatus: string, reasonDetail: string | nul
   reasonDetail,
 })
 const change = (field: string) => ({ field, previousValue: 'A', newValue: 'B', changedAt })
-function visit(tab = '') {
+function visit(tab = '', route = '/staff/drones/' + drone.id) {
   installMatchMedia(true)
   installLocalStorage()
   const post = vi.fn(async (body: unknown) => Response.json(body))
@@ -66,7 +66,7 @@ function visit(tab = '') {
       <FleetProvider>
         <Routes />
       </FleetProvider>,
-      { portal: 'staff', route: '/staff/drones/' + drone.id + tab, mode: 'api', user: { roles: ['TECHNICIAN'] } },
+      { portal: 'staff', route: route + tab, mode: 'api', user: { roles: ['TECHNICIAN'] } },
     ),
   )
   return post
@@ -78,7 +78,7 @@ afterEach(() => {
 
 it('dịch mã lịch sử drone và tên trường, giữ lý do kỹ thuật viên nhập', async () => {
   visit('?muc=lich-su')
-  const events = within(await screen.findByRole('table', { name: 'Lịch sử trạng thái' }))
+  const events = within(await screen.findByRole('list', { name: 'Lịch sử drone' }))
   for (const reason of [
     'Chưa đủ pin',
     'Mở lại drone',
@@ -88,9 +88,8 @@ it('dịch mã lịch sử drone và tên trường, giữ lý do kỹ thuật v
     'Hoàn thành bảo trì',
   ])
     expect(events.getByText(reason)).toBeTruthy()
-  const fields = within(screen.getByRole('table', { name: 'Lịch sử thay đổi thông tin' }))
-  expect(fields.getByText('Tên drone')).toBeTruthy()
-  expect(fields.getByText('UAV Profile')).toBeTruthy()
+  expect(events.getByText('Sửa Tên drone')).toBeTruthy()
+  expect(events.getByText('Sửa UAV Profile')).toBeTruthy()
 })
 it('báo ngay dưới ô lý do, không gửi chuỗi trắng và cho gửi lại sau khi nhập', async () => {
   const post = visit()
@@ -109,4 +108,11 @@ it('báo ngay dưới ô lý do, không gửi chuỗi trắng và cho gửi lạ
   expect(dialog.queryByRole('alert')).toBeNull()
   await user.click(confirm)
   await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({ reason: 'Gãy cánh quạt' })))
+})
+
+it('vào tab Danh sách drone thì mở sẵn drone đầu tiên và tải đủ chi tiết của drone đó', async () => {
+  visit('', '/staff/drones')
+  expect(await screen.findByRole('article', { name: 'Drone Test' })).toBeTruthy()
+  expect(await screen.findByRole('list', { name: 'Lịch sử drone' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Drone Test/ })).toBeTruthy()
 })

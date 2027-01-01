@@ -4,9 +4,12 @@ export const fleetPaths = {
   drone: (id: string, tab?: 'pin' | 'bao-tri' | 'lich-su') => `/staff/drones/${id}${tab ? `?muc=${tab}` : ''}`,
   editDrone: (id: string) => `/staff/drones/${id}/edit`,
   maintenanceList: '/staff/bao-tri',
-  newMaintenance: (id: string) => `/staff/drones/${id}/bao-tri/moi`,
-  maintenance: (id: string, ticket: string) => `/staff/drones/${id}/bao-tri/${ticket}`,
-  maintenanceResult: (id: string, ticket: string) => `/staff/drones/${id}/bao-tri/${ticket}/ket-qua`,
+  /** Mở phiếu, xem phiếu và ghi kết quả đều nằm ngay trong tab Bảo trì; không có drone thì chọn ở trong phiếu. */
+  newMaintenance: (droneId = 'chon') => `/staff/bao-tri?mo=${droneId}`,
+  maintenance: (ticket: string) => `/staff/bao-tri?phieu=${ticket}`,
+  maintenanceResult: (ticket: string) => `/staff/bao-tri?ghi=${ticket}`,
+  /** Cho người chỉ được xem drone, không có tab Bảo trì. */
+  maintenanceView: (id: string, ticket: string) => `/staff/drones/${id}/bao-tri/${ticket}`,
   profiles: '/staff/uav-profiles',
   newProfile: '/staff/uav-profiles/new',
   profile: (id: string) => `/staff/uav-profiles/${id}`,

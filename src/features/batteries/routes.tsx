@@ -1,16 +1,15 @@
 import type { RouteObject } from 'react-router-dom'
 import { RequireAccess } from '@/auth/RouteGuards'
-import BatteryDetailPage from './pages/BatteryDetailPage'
 import BatteryFormPage from './pages/BatteryFormPage'
-import BatteryListPage from './pages/BatteryListPage'
+import BatteryPage from './pages/BatteryPage'
 import SohPage from './pages/SohPage'
 
 export const batteryRoutes: RouteObject[] = [
   {
     element: <RequireAccess permission="battery:read" />,
     children: [
-      { path: 'pin', element: <BatteryListPage /> },
-      { path: 'pin/:code', element: <BatteryDetailPage /> },
+      { path: 'pin', element: <BatteryPage /> },
+      { path: 'pin/:code', element: <BatteryPage /> },
       {
         element: <RequireAccess permission="battery:create" />,
         children: [{ path: 'pin/moi', element: <BatteryFormPage /> }],

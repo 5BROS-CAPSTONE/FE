@@ -104,7 +104,11 @@ export default function TechnicianHomePage() {
               {fleet.maintenance.slice(0, maxRows).map((ticket) => (
                 <li key={ticket.id}>
                   <Link
-                    to={fleetPaths.maintenance(ticket.droneId, ticket.id)}
+                    to={
+                      can('drone:update')
+                        ? fleetPaths.maintenance(ticket.id)
+                        : fleetPaths.maintenanceView(ticket.droneId, ticket.id)
+                    }
                     className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-surface-container-low"
                   >
                     <span className="min-w-0">
