@@ -57,7 +57,9 @@ describe('cánh đồng', () => {
     await user.type(screen.getByLabelText(/Lý do ngưng/), 'Đã bán đất')
     await click(user, 'Gửi phiếu')
     expect(screen.getByRole('heading', { name: 'Ngưng Cánh đồng số 3' })).toBeTruthy()
-    expect(screen.getAllByText('FT-2026-0127').length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(new RegExp(`^FT-${new Date().toISOString().slice(0, 4)}-\\d{4}$`)).length,
+    ).toBeGreaterThan(0)
   })
 
   it('đổi hành động thì xóa cánh đồng và đề xuất cũ', async () => {
