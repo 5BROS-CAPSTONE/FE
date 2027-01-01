@@ -1,35 +1,26 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
 import Button from '@/components/ui/Button'
 import Notice from '@/components/ui/Notice'
-import PageHeading from '@/components/ui/PageHeading'
 import Panel from '@/components/ui/Panel'
 import { activeActions } from '@/features/expert/policyRules'
-import { customerName } from '@/features/manager/common'
 import { CheckSummary, ExecutionPanel, IncidentPanel } from '@/features/manager/components/FlightReport'
 import { LogBadge } from '@/features/manager/components/LogRow'
-import TakeoffMap from '@/features/manager/components/TakeoffMap'
 import VersionHistory from '@/features/manager/components/VersionHistory'
-import {
-  landingLabel,
-  missionArea,
-  sampleAssessment,
-  slotText,
-  startPlace,
-  takeoffLabel,
-} from '@/features/manager/planning'
-import { ConfirmDialog, FactRows, Facts, ReasonDialog } from '@/features/requests/components/TicketParts'
+import { landingLabel, missionArea, slotText } from '@/features/manager/planning'
+import { ConfirmDialog, Facts, ReasonDialog } from '@/features/requests/components/TicketParts'
 import { formatDay, formatMoment, vnDate } from '@/features/requests/dates'
-import TicketNotFound from '@/features/requests/pages/TicketNotFound'
 import { useRequests, type RequestsStore } from '@/features/requests/requestsContext'
 import { termRows } from '@/features/requests/termRows'
 import { problemOf } from '@/features/requests/ticketRules'
 import { useSending } from '@/features/requests/useSending'
-import type { FlightLog, MissionTicket } from '@/features/requests/types'
-import ConditionalForm from '../components/ConditionalForm'
-import IncidentDialog from '../components/IncidentDialog'
-import PreflightForm from '../components/PreflightForm'
-import ResultForm from '../components/ResultForm'
+import type { FlightLog, MissionTicket, PreflightCheck } from '@/features/requests/types'
+import ConditionalForm from './ConditionalForm'
+import FlightDronePanel from './FlightDronePanel'
+import FlightRoute from './FlightRoute'
+import IncidentDialog from './IncidentDialog'
+import PreflightForm from './PreflightForm'
+import ResultForm from './ResultForm'
+import { readingLeft } from '../flightClock'
 import {
   canRequestConditional,
   canReturn,
@@ -40,35 +31,36 @@ import {
   handOverResult,
   holdFlight,
   landingChoices,
-  ownFlights,
   reportIncident,
   requestConditional,
   returnFlight,
   savePreflight,
   takeOff,
+  type CheckInput,
+  type ResultInput,
 } from '../flightRules'
-import { flightStages, flightStep, stageOf } from '../operatorItems'
-import { operatorPaths } from '../paths'
+import { flightStep, stageOf } from '../operatorItems'
 import { currentCheck, isExpired, latestCheck } from '../preflight'
 import { useFlightDrone } from '../useFlightDrone'
 import { useNow } from '../useNow'
 
-export default function OperatorFlightPage() {
-  const { code, number } = useParams()
-  const { data, userName } = useRequests()
-  const flight = ownFlights(data, userName).find(
-    ({ ticket, log }) => ticket.code === code && String(log.number) === number,
-  )
-  if (!flight)
-    return (
-      <TicketNotFound backTo={operatorPaths.flights} title="Không tìm thấy chuyến bay" text="Không có chuyến bay này" />
-    )
-  return <Flight key={`${code}-${number}`} ticket={flight.ticket} log={flight.log} />
+/** Số đang nhập dở của một chuyến, giữ lại khi bấm sang chuyến khác rồi quay về. */
+export interface FlightDraft {
+  check?: CheckInput
+  result?: ResultInput
+}
+
+interface FlightViewProps {
+  ticket: MissionTicket
+  log: FlightLog
+  draft: FlightDraft
+  onDraft: (draft: FlightDraft) => void
 }
 
 type Act = (action: Parameters<RequestsStore['run']>[0], success: string) => string | null
 
-function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
+/** Chuyến đang chọn: đường bay ở trên, việc phải làm bên trái, drone và kế hoạch bên phải. */
+export default function FlightView({ ticket, log, draft, onDraft }: FlightViewProps) {
   const { data, run } = useRequests()
   const now = useNow()
   const [dialog, setDialog] = useState<'takeoff' | 'hold' | 'return' | 'incident' | 'land' | null>(null)
@@ -82,32 +74,20 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
   const wrongDay = log.status === 'PLANNED' && log.date !== vnDate(now)
   const dayNote = `Chuyến này lên lịch ngày ${formatDay(log.date)}, hôm nay là ${formatDay(vnDate(now))}.`
   return (
-    <>
-      <PageHeading
-        crumbs={[
-          { label: 'Chuyến bay của tôi', to: '/chuyen-bay' },
-          { label: `${ticket.code} · Chuyến ${log.number}` },
-        ]}
-        title={ticket.title}
-        subtitle={slotText(log)}
-        badge={<LogBadge ticket={ticket} log={log} />}
-      />
-      <div className="ticket-layout">
+    <article className="flight-view" aria-label={`${ticket.code}, chuyến ${log.number}`}>
+      <header className="flight-top">
+        <div>
+          <h2>{ticket.title}</h2>
+          <LogBadge ticket={ticket} log={log} />
+          <p>
+            {ticket.code} · Chuyến {log.number} · {slotText(log)}
+          </p>
+        </div>
+        {log.status !== 'CANCELLED' && <FlightRoute log={log} stage={stage} />}
+      </header>
+      <div className="flight-columns">
         <div className="min-w-0 space-y-5">
           <Panel title={step.title}>
-            {log.status !== 'CANCELLED' && (
-              <ol className="ticket-steps" aria-label="Các bước thực hiện chuyến bay">
-                {flightStages.map((label, index) => {
-                  const state = index < stage ? 'done' : index === stage ? 'current' : 'next'
-                  return (
-                    <li key={label} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
-                      <span aria-hidden="true" />
-                      {label}
-                    </li>
-                  )
-                })}
-              </ol>
-            )}
             <div className="space-y-5 p-5">
               {step.detail && <p className="text-body-md">{step.detail}</p>}
               {wrongDay && !flightHold(ticket, log) && (
@@ -116,7 +96,15 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                 </Notice>
               )}
               {log.status === 'PLANNED' && !flightHold(ticket, log) && (
-                <BeforeFlight ticket={ticket} log={log} now={now} act={act} onTakeOff={() => setDialog('takeoff')} />
+                <BeforeFlight
+                  ticket={ticket}
+                  log={log}
+                  now={now}
+                  act={act}
+                  draft={draft.check}
+                  onDraft={(check) => onDraft({ check })}
+                  onTakeOff={() => setDialog('takeoff')}
+                />
               )}
               {log.status === 'IN_FLIGHT' && !log.safeAt && (
                 <>
@@ -126,7 +114,7 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                       ['Hạ cánh dự kiến', `${log.end} tại ${landingLabel(log)}`],
                     ]}
                   />
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flight-actions">
                     <Button icon="flight_land" onClick={() => setDialog('land')}>
                       Đã hạ cánh an toàn
                     </Button>
@@ -143,12 +131,16 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
                   areaHa={missionArea(data, ticket)}
                   drone={drone}
                   places={landingChoices}
-                  onSave={(input) =>
-                    act(
-                      (draft, actor) => finishFlight(draft, actor, ticket.code, log.number, drone, input),
+                  draft={draft.result}
+                  onDraft={(result) => onDraft({ result })}
+                  onSave={(input) => {
+                    const problem = act(
+                      (data, actor) => finishFlight(data, actor, ticket.code, log.number, drone, input),
                       'Đã lưu kết quả, chờ bạn giao Manager.',
                     )
-                  }
+                    if (!problem) onDraft({})
+                    return problem
+                  }}
                 />
               )}
               {stage === 4 && (
@@ -219,25 +211,7 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
           </Panel>
           <VersionHistory history={log.history} />
         </div>
-        <Panel title="Kế hoạch bay" aside={`Phiên bản ${log.version}`}>
-          <div className="space-y-5 p-5">
-            <FactRows
-              items={[
-                ['Ngày bay', formatDay(log.date)],
-                ['Giờ bay', `${log.start}–${log.end}`],
-                ['Xuất phát', startPlace],
-                ['Cất cánh', takeoffLabel(log)],
-                ['Hạ cánh', landingLabel(log)],
-                ['Drone', `${drone.name} · ${drone.model}`],
-                ['Pin', drone.batteries.join(', ')],
-                ['Đánh giá lúc lập', sampleAssessment({ ...log, conditional: null })],
-                ['Khách hàng', customerName(data, ticket.customerId)],
-                ['Manager', ticket.manager],
-              ]}
-            />
-            <TakeoffMap data={data} ticket={ticket} plan={log} note="Vị trí minh họa, chốt lại tại ruộng." />
-          </div>
-        </Panel>
+        <FlightDronePanel ticket={ticket} log={log} />
       </div>
       {dialog === 'takeoff' && (
         <ConfirmDialog
@@ -297,7 +271,7 @@ function Flight({ ticket, log }: { ticket: MissionTicket; log: FlightLog }) {
           }
         />
       )}
-    </>
+    </article>
   )
 }
 
@@ -306,13 +280,15 @@ interface BeforeFlightProps {
   log: FlightLog
   now: Date
   act: Act
+  draft?: CheckInput
+  onDraft: (input?: CheckInput) => void
   onTakeOff: () => void
 }
 
-function BeforeFlight({ ticket, log, now, act, onTakeOff }: BeforeFlightProps) {
+function BeforeFlight({ ticket, log, now, act, draft, onDraft, onTakeOff }: BeforeFlightProps) {
   const { data } = useRequests()
   const drone = useFlightDrone(log.droneId)
-  const [measuring, setMeasuring] = useState(false)
+  const [measuring, setMeasuring] = useState(!!draft)
   const latest = latestCheck(ticket, log)
   const current = currentCheck(ticket, log, now)
   const { conditional } = log
@@ -327,18 +303,43 @@ function BeforeFlight({ ticket, log, now, act, onTakeOff }: BeforeFlightProps) {
       <PreflightForm
         drone={drone}
         current={current}
-        onCancel={latest ? () => setMeasuring(false) : undefined}
+        draft={draft}
+        onDraft={onDraft}
+        onCancel={
+          latest
+            ? () => {
+                setMeasuring(false)
+                onDraft()
+              }
+            : undefined
+        }
         onSave={(input) => {
           const problem = act(
-            (draft, actor) => savePreflight(draft, actor, ticket.code, log.number, drone, input),
+            (data, actor) => savePreflight(data, actor, ticket.code, log.number, drone, input),
             'Đã lưu kết quả kiểm tra.',
           )
-          if (!problem) setMeasuring(false)
+          if (!problem) {
+            setMeasuring(false)
+            onDraft()
+          }
           return problem
         }}
       />
     )
   const ready = canTakeOff(ticket, log, now)
+  // Bay được thì nút cất cánh nằm trên bảng số đo, khỏi phải cuộn xuống tìm.
+  const actions = (
+    <div className="flight-actions">
+      {ready && (
+        <Button icon="flight_takeoff" onClick={onTakeOff}>
+          Xác nhận cất cánh
+        </Button>
+      )}
+      <Button variant={current ? 'outline' : 'primary'} icon="refresh" onClick={() => setMeasuring(true)}>
+        Đo lại
+      </Button>
+    </div>
+  )
   return (
     <>
       {conditional?.status === 'APPROVED' && (
@@ -348,6 +349,8 @@ function BeforeFlight({ ticket, log, now, act, onTakeOff }: BeforeFlightProps) {
             : conditional.response || 'Áp dụng đúng các điều kiện đã cam kết khi bay.'}
         </Notice>
       )}
+      {current && <ReadingLeft check={current} now={now} />}
+      {ready && actions}
       <CheckSummary checks={log.checks!} />
       {canRequestConditional(ticket, log, now) && (
         <ConditionalForm
@@ -360,16 +363,22 @@ function BeforeFlight({ ticket, log, now, act, onTakeOff }: BeforeFlightProps) {
           }
         />
       )}
-      <div className="flex flex-wrap gap-3">
-        {ready && (
-          <Button icon="flight_takeoff" onClick={onTakeOff}>
-            Xác nhận cất cánh
-          </Button>
-        )}
-        <Button variant={current ? 'outline' : 'primary'} icon="refresh" onClick={() => setMeasuring(true)}>
-          Đo lại
-        </Button>
-      </div>
+      {!ready && actions}
     </>
+  )
+}
+
+/** Số đo cạn dần theo thời gian; hết thì phải đo lại mới cất cánh được. */
+function ReadingLeft({ check, now }: { check: PreflightCheck; now: Date }) {
+  const { minutes, share } = readingLeft(check, now)
+  return (
+    <div className="reading-left">
+      <p>
+        Số đo còn dùng được <strong>{minutes} phút</strong>
+      </p>
+      <div aria-hidden="true">
+        <i style={{ width: `${share}%` }} />
+      </div>
+    </div>
   )
 }

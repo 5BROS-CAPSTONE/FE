@@ -1,24 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import ChartLegend from '@/components/ui/ChartLegend'
 import { formatDay } from '@/features/requests/dates'
 import { flightStatusLabels } from '@/features/requests/labels'
 import { currentSoh } from '../fleetRules'
 import { fleetPaths } from '../paths'
 import type { batteryStock, FleetFlight, flightWeek, SohDot } from '../technicianOverview'
-
-type Tone = 'green' | 'amber' | 'blue' | 'red'
-
-/** Chú thích màu của biểu đồ. */
-export const ChartLegend = ({ items }: { items: readonly { tone: Tone; label: string }[] }) => (
-  <ul className="stock-legend" aria-hidden="true">
-    {items.map(({ tone, label }) => (
-      <li key={label}>
-        <i data-tone={tone} />
-        {label}
-      </li>
-    ))}
-  </ul>
-)
 
 /** Chừa mép để chấm ở rìa không bị cắt. */
 const inset = (share: number) => 3 + share * 94

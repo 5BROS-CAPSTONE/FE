@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Button from '@/components/ui/Button'
 import { Field, NumberInput } from '@/components/ui/FormFields'
+import Icon from '@/components/ui/Icon'
 import { inputClass } from '@/components/ui/inputClass'
 import Notice from '@/components/ui/Notice'
 import Segmented from '@/components/ui/Segmented'
@@ -16,12 +17,15 @@ interface PreflightFormProps {
   drone: FlightDrone
   /** Số đo trước còn hiệu lực: điền sẵn để sửa và phải nêu lý do. */
   current: PreflightCheck | null
+  draft?: CheckInput
+  onDraft: (input: CheckInput) => void
   onSave: (input: CheckInput) => string | null | Promise<string | null>
   onCancel?: () => void
 }
 
-export default function PreflightForm({ drone, current, onSave, onCancel }: PreflightFormProps) {
+export default function PreflightForm({ drone, current, draft, onDraft, onSave, onCancel }: PreflightFormProps) {
   const [input, setInput] = useState<CheckInput>(() => {
+    if (draft) return draft
     const now = toInputTime(new Date())
     return {
       batteries: drone.batteries.map(() => ''),
@@ -41,14 +45,20 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
   const [error, setError] = useState('')
   const { sending, send } = useSending()
   const change = (patch: Partial<CheckInput>) => {
-    setInput((value) => ({ ...value, ...patch }))
+    const next = { ...input, ...patch }
+    setInput(next)
+    onDraft(next)
     setError('')
   }
+  const batteriesDone = input.batteries.every((value) => value.trim()) && !!input.batteryAt
+  const weatherDone = !!input.wind.trim() && !!input.rain && !!input.weatherAt
+  const droneDone = input.droneConfirmed && input.ready
+  const finished = [batteriesDone, weatherDone, droneDone].filter(Boolean).length
   const edited = input.source === measured ? measured : 'Số liệu mẫu, đã sửa'
   return (
     <form
       noValidate
-      className="space-y-6"
+      className="preflight"
       onSubmit={(event) => {
         event.preventDefault()
         send(
@@ -58,8 +68,10 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
       }}
     >
       <p className="text-body-md">Số đo dùng được trong {readingMinutes} phút, quá hạn thì phải đo lại.</p>
-      <fieldset>
-        <legend className="mb-3 text-sm font-semibold">Pin đang gắn trên {drone.name}</legend>
+      <fieldset className="preflight-part" data-done={batteriesDone || undefined}>
+        <PartTitle number={1} done={batteriesDone}>
+          Pin đang gắn trên {drone.name}
+        </PartTitle>
         <div className="grid gap-4 sm:grid-cols-2">
           {drone.batteries.map((name, index) => (
             <Field key={name} label={`Mức pin ${name}`} htmlFor={`battery-${index}`} required>
@@ -72,6 +84,7 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
                   change({ batteries: input.batteries.map((item, position) => (position === index ? value : item)) })
                 }
               />
+              <Meter value={input.batteries[index]} max={100} />
             </Field>
           ))}
           <Field label="Đo pin lúc" htmlFor="battery-at" required>
@@ -85,8 +98,10 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
           </Field>
         </div>
       </fieldset>
-      <fieldset>
-        <legend className="mb-3 text-sm font-semibold">Thời tiết tại ruộng</legend>
+      <fieldset className="preflight-part" data-done={weatherDone || undefined}>
+        <PartTitle number={2} done={weatherDone}>
+          Thời tiết tại ruộng
+        </PartTitle>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <Button
             type="button"
@@ -106,6 +121,7 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
               unit="m/s"
               onChange={(wind) => change({ wind, source: edited })}
             />
+            <Meter value={input.wind} max={drone.maxWindMs * 1.5} limit={drone.maxWindMs} />
           </Field>
           <Field label="Mưa" htmlFor="rain" required>
             <Segmented
@@ -148,8 +164,10 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
           </Field>
         </div>
       </fieldset>
-      <fieldset>
-        <legend className="mb-3 text-sm font-semibold">Tình trạng drone</legend>
+      <fieldset className="preflight-part" data-done={droneDone || undefined}>
+        <PartTitle number={3} done={droneDone}>
+          Tình trạng drone
+        </PartTitle>
         <div className="pick-list">
           <label>
             <input
@@ -185,7 +203,7 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
           {error}
         </Notice>
       )}
-      <div className="flex flex-wrap gap-3">
+      <div className="flight-actions">
         <Button type="submit" icon="fact_check" disabled={sending}>
           {sending ? 'Đang gửi…' : 'Lưu và đánh giá'}
         </Button>
@@ -194,7 +212,29 @@ export default function PreflightForm({ drone, current, onSave, onCancel }: Pref
             Giữ số đo cũ
           </Button>
         )}
+        <small>Đã xong {finished}/3 phần</small>
       </div>
     </form>
+  )
+}
+
+function PartTitle({ number, done, children }: { number: number; done: boolean; children: ReactNode }) {
+  return (
+    <legend>
+      <span aria-hidden="true">{done ? <Icon name="check" size={16} /> : number}</span>
+      {children}
+    </legend>
+  )
+}
+
+/** Thanh chạy theo số đang nhập. `limit` là giới hạn của drone, chạm tới thì thanh chuyển đỏ. */
+function Meter({ value, max, limit }: { value: string; max: number; limit?: number }) {
+  const number = Number(value.replace(',', '.')) || 0
+  const share = Math.min(100, Math.max(0, (number / max) * 100))
+  return (
+    <div className="preflight-meter" aria-hidden="true">
+      <i style={{ width: `${share}%` }} data-over={(limit !== undefined && number >= limit) || undefined} />
+      {limit !== undefined && <b style={{ left: `${(limit / max) * 100}%` }} />}
+    </div>
   )
 }

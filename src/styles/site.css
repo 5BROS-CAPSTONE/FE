@@ -8752,3 +8752,458 @@
   padding: 12px 20px;
   border-top: 1px solid var(--line);
 }
+/* Chuyến bay của tôi: hàng chuyến bay, đường bay, việc phải làm và drone của chuyến. */
+.flight-strip > li {
+  flex: 0 0 264px;
+  max-width: none;
+}
+.flight-strip b {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flight-strip a > i {
+  display: flex;
+  gap: 3px;
+  margin-top: 8px;
+}
+.flight-strip a > i > i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+.flight-strip a > i > [data-done] {
+  background: var(--forest);
+}
+.flight-strip a > i > [data-now] {
+  background: var(--warning);
+}
+.flight-view {
+  display: grid;
+  gap: 20px;
+  animation: field-card-in 0.4s var(--ease-out);
+}
+.flight-top {
+  display: grid;
+  align-items: center;
+  gap: 16px 32px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+.flight-top > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.workspace .flight-top h2 {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 600;
+}
+.flight-top p {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 14px;
+}
+.flight-route > div {
+  position: relative;
+  height: 92px;
+}
+.flight-route svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.flight-route path {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2px;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 0.5s ease;
+}
+.flight-route path[data-done] {
+  stroke: var(--forest);
+  stroke-dasharray: none;
+}
+.flight-route > div > i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.flight-route > div > i[data-done] {
+  border-color: var(--forest);
+  background: var(--forest);
+}
+.flight-route > div > span {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  background: var(--forest);
+  color: var(--lime);
+  transition:
+    left 0.9s var(--ease-out),
+    top 0.9s var(--ease-out);
+}
+.flight-route > div > [data-flying] {
+  animation: flight-hover 2.4s ease-in-out infinite;
+}
+@keyframes flight-hover {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.flight-route > ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+}
+.flight-route li[data-state='done'] {
+  color: var(--ink);
+}
+.flight-route li[data-state='current'] {
+  color: var(--forest);
+  font-weight: 600;
+}
+.flight-route small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.flight-columns {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+}
+@media (min-width: 1024px) {
+  .flight-top {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .flight-columns {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  }
+}
+.flight-drone .drone-canvas {
+  height: clamp(240px, 36vh, 340px);
+}
+.flight-clock {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+  pointer-events: none;
+}
+.flight-clock > strong {
+  display: block;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.flight-plan-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+.flight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.flight-actions > small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.reading-left p {
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.reading-left strong {
+  font-weight: 600;
+}
+.reading-left > div,
+.preflight-meter {
+  position: relative;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+}
+.preflight-meter {
+  margin-top: 6px;
+}
+.reading-left i,
+.preflight-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #1b8257;
+  transition:
+    width 0.4s var(--ease-out),
+    background-color 0.3s ease;
+}
+.preflight-meter > [data-over] {
+  background: var(--error);
+}
+.preflight-meter > b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+}
+.preflight {
+  display: grid;
+  gap: 16px;
+}
+.preflight-part {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: border-color 0.3s ease;
+}
+.preflight-part[data-done] {
+  border-color: var(--forest);
+}
+.preflight-part > legend {
+  display: flex;
+  float: left;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.preflight-part > legend + * {
+  clear: both;
+}
+.preflight-part > legend > span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  color: var(--forest);
+  font-size: 13px;
+  transition: background-color 0.3s ease;
+}
+.preflight-part[data-done] > legend > span {
+  background: var(--forest);
+  color: #fff;
+}
+@media (max-width: 639px) {
+  .flight-actions > button {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight-view,
+  .flight-route > div > [data-flying] {
+    animation: none;
+  }
+}
+/* Tổng quan của Operator */
+.next-flight {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+}
+.next-flight > div:not(.flight-route) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.next-flight > :first-child > div {
+  display: flex;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.workspace .next-flight h3 {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 600;
+}
+.next-flight > :first-child > div > p {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 14px;
+}
+.next-flight .flight-clock {
+  position: static;
+}
+.next-flight > :last-child {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.next-flight > :last-child > p {
+  flex: 1 1 240px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.next-flight > :last-child strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.flight-agenda {
+  --name: 84px;
+  padding: 14px 20px 18px;
+}
+.flight-agenda > p {
+  position: relative;
+  height: 18px;
+  margin-left: var(--name);
+  color: var(--muted);
+  font-size: 12px;
+}
+.flight-agenda > p > span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.flight-agenda > p > :first-child {
+  transform: none;
+}
+.flight-agenda > p > [data-end] {
+  transform: translateX(-100%);
+}
+.flight-agenda li {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr);
+  align-items: center;
+  min-height: 36px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.flight-agenda li > strong {
+  font-weight: 500;
+}
+.flight-agenda [data-today] > strong {
+  color: var(--forest);
+  font-weight: 600;
+}
+.flight-agenda li > div {
+  display: grid;
+  align-content: center;
+  height: 100%;
+  padding-block: 3px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--step));
+}
+.flight-agenda a {
+  position: relative;
+  display: block;
+  height: 30px;
+  color: var(--ink);
+}
+.flight-agenda i {
+  position: absolute;
+  top: 5px;
+  height: 20px;
+  border-radius: 6px;
+  animation: repair-grow 0.6s var(--ease-out) backwards;
+}
+.flight-agenda a > span {
+  position: absolute;
+  top: 5px;
+  padding-inline: 6px;
+  border-radius: 4px;
+  background: var(--paper);
+  line-height: 20px;
+  white-space: nowrap;
+}
+.flight-agenda a > span {
+  margin-inline: 4px;
+}
+.flight-agenda a:hover > span {
+  background: var(--lime);
+}
+.plan-bars {
+  display: grid;
+  gap: 4px;
+  padding: 12px 10px;
+}
+.plan-bars a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.plan-bars a:hover {
+  background: var(--surface-subtle);
+}
+.plan-bars strong {
+  font-weight: 600;
+}
+.plan-bars small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.plan-bars span > small {
+  margin-left: 8px;
+}
+.plan-bars div {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--surface-subtle);
+}
+.plan-bars i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  animation: repair-grow 0.6s var(--ease-out) backwards;
+}
+.plan-bars b {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -2px;
+  background: var(--ink);
+}
+@media (max-width: 639px) {
+  .next-flight .flight-clock {
+    text-align: left;
+  }
+}

@@ -56,9 +56,9 @@ export default function DroneStage({ id, pose, slots, selected = null, onPick, l
     <div className="drone-stage" data-pose={pose}>
       <div ref={host} className="drone-canvas" data-ready={!!model || undefined}>
         {model &&
-          slots.map(({ slot, filled, soh }) => {
-            const text = filled ? (soh == null ? 'Pin' : `${soh}%`) : 'Trống'
-            const name = `Vị trí ${slot}: ${filled ? `pin ${soh == null ? 'chưa có SoH' : `${soh}%`}` : 'chưa có pin'}`
+          slots.map(({ slot, filled, soh, note }) => {
+            const text = note ?? (filled ? (soh == null ? 'Pin' : `${soh}%`) : 'Trống')
+            const name = `Vị trí ${slot}: ${note ?? (filled ? `pin ${soh == null ? 'chưa có SoH' : `${soh}%`}` : 'chưa có pin')}`
             if (pose === 'retired') return null
             return onPick ? (
               <button

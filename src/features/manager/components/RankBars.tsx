@@ -1,6 +1,7 @@
 interface RankBarsProps {
   label: string
-  items: { label: string; value: number; note?: string }[]
+  /** `text` thay cho con số khi cần kèm đơn vị. */
+  items: { label: string; value: number; text?: string; note?: string }[]
   /** Dòng cần làm nổi, ví dụ chính người đang xem. */
   highlight?: string
 }
@@ -17,7 +18,7 @@ export default function RankBars({ label, items, highlight }: RankBarsProps) {
             {item.label === highlight && ' (bạn)'}
             {item.note && <small>{item.note}</small>}
           </span>
-          <strong>{item.value}</strong>
+          <strong>{item.text ?? item.value}</strong>
           <span className="rank-bars-track" aria-hidden="true">
             <i style={{ width: `${(item.value / widest) * 100}%` }} />
           </span>

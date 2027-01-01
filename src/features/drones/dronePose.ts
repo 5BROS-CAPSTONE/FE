@@ -10,6 +10,8 @@ export interface StageSlot {
   code?: string
   soh?: number | null
   expired?: boolean
+  /** Chữ trên nhãn khi không muốn hiện SoH. */
+  note?: string
 }
 
 export const poseLabels: Record<DronePose, string> = {
