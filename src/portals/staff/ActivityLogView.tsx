@@ -10,6 +10,8 @@ import Icon from '@/components/ui/Icon'
 import Notice from '@/components/ui/Notice'
 import PageHeading from '@/components/ui/PageHeading'
 import Segmented from '@/components/ui/Segmented'
+import Skeleton from '@/components/ui/Skeleton'
+import { pageIndex, useUrlFilter } from '@/hooks/useUrlFilter'
 import { inputClass } from '@/features/operations/OperationUi'
 import { RequestsContext } from '@/features/requests/requestsContext'
 import { FleetContext } from '@/store/fleetContext'
@@ -93,6 +95,17 @@ const stopActions = [
 ]
 
 const emptyPage: AuditPage = { items: [], totalElements: 0, totalPages: 0 }
+const noFilter = {
+  search: '',
+  entityType: '',
+  actionCode: '',
+  actorRole: '',
+  from: '',
+  to: '',
+  ticketId: '',
+  actorId: '',
+  trang: '1',
+}
 
 export interface QuickFilter {
   label: string
@@ -139,26 +152,30 @@ export default function ActivityLog({
   const mode = session?.mode ?? 'demo'
   const requests = useContext(RequestsContext)?.data
   const fleet = useContext(FleetContext)?.data
-  const [filter, setFilter] = useState<AuditFilter>(emptyAuditFilter)
-  const [person, setPerson] = useState('')
-  const [page, setPage] = useState(0)
-  const [result, setResult] = useState<AuditPage>(emptyPage)
-  const [loading, setLoading] = useState(true)
+  const [{ trang, ...filter }, setFilter] = useUrlFilter(noFilter)
+  const page = pageIndex(trang)
+  const [loaded, setLoaded] = useState({ key: '', ...emptyPage })
+  const [fetching, setLoading] = useState(true)
+  const [failedKey, setFailedKey] = useState('')
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [advanced, setAdvanced] = useState(false)
   const [opened, setOpened] = useState<string | null>(null)
   const suggestions = useId()
 
-  const found = useMissingNames(!!lookup && mode === 'api', token, result.items)
+  const found = useMissingNames(!!lookup && mode === 'api', token, loaded.items)
   const names = useMemo(() => {
-    const known = namesFrom(requests, fleet, result.items)
+    const known = namesFrom(requests, fleet, loaded.items)
     for (const [id, item] of found) if (!known.has(id)) known.set(id, item)
     for (const person of people ?? []) known.set(person.id, { name: person.name })
     return known
-  }, [requests, fleet, result.items, found, people])
+  }, [requests, fleet, loaded.items, found, people])
   // Chuỗi ổn định, để tên vừa tải về không làm trang hỏi lại máy chủ khi bộ lọc không đổi.
-  const query = JSON.stringify(resolveSearch(filter, names))
+  const query = JSON.stringify(resolveSearch(filter as AuditFilter, names))
+  const key = `${page} ${query}`
+  // Kết quả của bộ lọc khác thì không hiện, để không nhìn nhầm nhóm này ra nhóm kia.
+  const result = loaded.key === key ? loaded : emptyPage
+  const loading = fetching || (loaded.key !== key && failedKey !== key)
 
   useEffect(() => {
     let active = true
@@ -170,12 +187,15 @@ export default function ActivityLog({
             ? emptyPage
             : await listAuditRecords(mode, token, JSON.parse(query) as AuditFilter, page, pageSize)
         if (!active) return
-        setResult(next)
+        setLoaded({ ...next, key })
         setError('')
       } catch (failure) {
         if (!active) return
         if (failure instanceof ApiError && failure.status === 401) expire()
-        else setError(errorMessage(failure))
+        else {
+          setError(errorMessage(failure))
+          setFailedKey(key)
+        }
       } finally {
         if (active) setLoading(false)
       }
@@ -185,16 +205,15 @@ export default function ActivityLog({
       active = false
       window.clearTimeout(timer)
     }
-  }, [query, page, mode, token, reload, expire, demoRecords])
+  }, [query, page, key, mode, token, reload, expire, demoRecords])
 
-  const update = (patch: Partial<AuditFilter>) => {
-    setFilter((value) => ({ ...value, ...patch }))
-    setPage(0)
+  const update = (patch: Partial<typeof filter>) => {
+    setFilter({ ...patch, trang: '1' })
     setOpened(null)
   }
-  const clear = () => update({ ...emptyAuditFilter, ticketId: undefined, actorId: undefined })
+  const clear = () => setFilter(noFilter)
   const turn = (step: number) => {
-    setPage((value) => value + step)
+    setFilter({ trang: String(page + 1 + step) })
     setOpened(null)
     window.scrollTo({ top: 0 })
   }
@@ -211,7 +230,9 @@ export default function ActivityLog({
     filter.from && periodOf(filter, now) === null,
     filter.to,
   ].filter(Boolean).length
-  const filtered = JSON.stringify({ ...emptyAuditFilter, ...filter }) !== JSON.stringify(emptyAuditFilter)
+  const filtered = Object.values(filter).some(Boolean)
+  const doneBy = loaded.items.find((record) => record.actorId === filter.actorId)
+  const person = doneBy ? actorLabel(doneBy) : (names.get(filter.actorId)?.name ?? 'người đã chọn')
   const first = page * pageSize + 1
   const actionChips = quick.some((item) => item.actionCode)
 
@@ -366,14 +387,14 @@ export default function ActivityLog({
                 : 'Không có hoạt động'}
           </p>
           {filter.ticketId && (
-            <button type="button" className="activity-pick" onClick={() => update({ ticketId: undefined })}>
+            <button type="button" className="activity-pick" onClick={() => update({ ticketId: '' })}>
               Chỉ phiếu {ticketName || 'đã chọn'}
               <Icon name="close" size={16} />
               <span className="sr-only">Bỏ lọc phiếu</span>
             </button>
           )}
           {filter.actorId && (
-            <button type="button" className="activity-pick" onClick={() => update({ actorId: undefined })}>
+            <button type="button" className="activity-pick" onClick={() => update({ actorId: '' })}>
               Chỉ {person}
               <Icon name="close" size={16} />
               <span className="sr-only">Bỏ lọc người làm</span>
@@ -402,15 +423,12 @@ export default function ActivityLog({
                       onToggle={() => setOpened((value) => (value === record.id ? null : record.id))}
                       onTicket={
                         record.ticketId && !filter.ticketId
-                          ? () => update({ ...emptyAuditFilter, actorId: undefined, ticketId: record.ticketId! })
+                          ? () => update({ ...noFilter, ticketId: record.ticketId! })
                           : undefined
                       }
                       onPerson={
                         record.actorId && !filter.actorId
-                          ? () => {
-                              setPerson(actorLabel(record))
-                              update({ ...emptyAuditFilter, ticketId: undefined, actorId: record.actorId! })
-                            }
+                          ? () => update({ ...noFilter, actorId: record.actorId! })
                           : undefined
                       }
                     />
@@ -419,8 +437,10 @@ export default function ActivityLog({
               </section>
             ))}
           </div>
-        ) : loading ? (
+        ) : loading && !loaded.key ? (
           <Loading>Đang tải nhật ký</Loading>
+        ) : loading ? (
+          <Skeleton>Đang tải nhật ký</Skeleton>
         ) : (
           !error && (
             <EmptyState icon="history" title={filtered ? 'Không có hoạt động nào khớp' : 'Chưa có hoạt động nào'}>

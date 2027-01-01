@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Loading from '@/components/ui/Loading'
+import Skeleton from '@/components/ui/Skeleton'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/auth/authContext'
 import Icon from '@/components/ui/Icon'
@@ -119,7 +119,7 @@ export default function HomeWeather({ fields, page = customerWeatherPath }: Home
           {error}
         </p>
       ) : (
-        <Loading>Đang lấy thời tiết</Loading>
+        <Skeleton rows={3}>Đang lấy thời tiết</Skeleton>
       )}
       <div className="weather-card-foot">
         {weather && (

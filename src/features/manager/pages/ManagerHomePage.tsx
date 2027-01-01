@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useUrlChoice } from '@/hooks/useUrlFilter'
 import { useAuth } from '@/auth/authContext'
 import EmptyState from '@/components/ui/EmptyState'
 import Icon from '@/components/ui/Icon'
@@ -114,7 +115,11 @@ export default function ManagerHomePage({ activity }: { activity?: ReactNode }) 
   const { can } = useAuth()
   const { drones } = useFleetWork()
   const now = useNow(60_000)
-  const [range, setRange] = useState<Range>('14')
+  const [range, setRange] = useUrlChoice<Range>(
+    'ngay',
+    ranges.map((item) => item.value),
+    '14',
+  )
   useFreshFleet()
 
   const items = staffItems(data, userName)

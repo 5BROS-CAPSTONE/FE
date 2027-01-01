@@ -161,6 +161,11 @@ export default function AccountDetailPage() {
   const roleRecord = role ? rolesState.roles.find((item) => item.name === role) : undefined
   const permissions = roleRecord?.permissions ?? []
 
+  const open = (next: Dialog) => {
+    setError('')
+    setDialog(next)
+  }
+
   const copyId = async () => {
     try {
       await navigator.clipboard.writeText(user.id)
@@ -195,10 +200,10 @@ export default function AccountDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" icon="edit" onClick={() => setDialog({ kind: 'edit' })}>
+            <Button variant="outline" icon="edit" onClick={() => open({ kind: 'edit' })}>
               Sửa
             </Button>
-            <Button variant="outline" icon="verified_user" onClick={() => setDialog({ kind: 'roles' })}>
+            <Button variant="outline" icon="verified_user" onClick={() => open({ kind: 'roles' })}>
               Vai trò
             </Button>
             {customer ? (
@@ -216,7 +221,7 @@ export default function AccountDetailPage() {
                 {user.activationPending ? 'Link kích hoạt' : 'Link đặt lại mật khẩu'}
               </Button>
             ) : (
-              <Button variant="danger-outline" icon="key" onClick={() => setDialog({ kind: 'password' })}>
+              <Button variant="danger-outline" icon="key" onClick={() => open({ kind: 'password' })}>
                 Mật khẩu
               </Button>
             )}
@@ -225,7 +230,7 @@ export default function AccountDetailPage() {
               icon={active ? 'lock' : 'lock_open'}
               disabled={busy || self}
               title={self ? 'Không tự khóa tài khoản đang đăng nhập' : undefined}
-              onClick={() => setDialog({ kind: 'lock' })}
+              onClick={() => open({ kind: 'lock' })}
             >
               {active ? 'Khóa' : 'Mở khóa'}
             </Button>
@@ -233,7 +238,7 @@ export default function AccountDetailPage() {
         </div>
       </section>
 
-      {(error || done) && <Notice tone={error ? 'error' : 'info'}>{error || done}</Notice>}
+      {((error && !dialog) || done) && <Notice tone={error ? 'error' : 'info'}>{error || done}</Notice>}
 
       <div className="mb-5 grid gap-5 xl:grid-cols-[3fr_2fr]">
         <Panel title="Thông tin tài khoản">
@@ -373,6 +378,7 @@ export default function AccountDetailPage() {
         <EditAccountDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onSubmit={(edit: AccountEdit) =>
             run(async () => {
@@ -386,6 +392,7 @@ export default function AccountDetailPage() {
         <RolesDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onSubmit={(roles) =>
             run(
@@ -399,6 +406,7 @@ export default function AccountDetailPage() {
         <PasswordDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onSubmit={(password) =>
             run(
@@ -412,6 +420,7 @@ export default function AccountDetailPage() {
         <LockAccountDialog
           user={user}
           busy={busy}
+          error={error}
           onClose={() => setDialog(null)}
           onConfirm={(reason) =>
             run(

@@ -73,7 +73,7 @@ describe('Chuyển hướng sau đăng nhập theo state.from', () => {
     await user.type(screen.getByLabelText('Mật khẩu'), demoPassword)
     await user.click(screen.getByRole('button', { name: /Đăng nhập/i }))
 
-    expect(await screen.findByRole('heading', { name: 'Không gian quản trị' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Cần chú ý' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/admin')
   })
 

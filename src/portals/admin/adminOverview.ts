@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { AppRole, AuthUser } from '@/auth/model'
 import { backendRoles } from './accountsApi'
 
@@ -6,6 +6,7 @@ const day = 24 * 3600 * 1000
 
 /** Chu kỳ tự làm mới màn Tổng quan. Đủ nhanh để thấy thay đổi, đủ chậm để không dồn tải lên BE. */
 export const refreshIntervalMs = 30_000
+const keptLatencies = 20
 
 export interface DailyCount {
   /** Ngày theo giờ máy, dạng YYYY-MM-DD. */
@@ -113,6 +114,8 @@ export interface LiveState<T> {
   updatedAt: number | null
   /** Thời gian phản hồi của lần lấy gần nhất (ms). */
   latency: number | null
+  /** Thời gian phản hồi của các lần lấy gần đây, cũ trước mới sau. */
+  latencies: number[]
   refreshing: boolean
   paused: boolean
   refresh: () => void
@@ -127,19 +130,20 @@ export function useLiveData<T>(load: () => Promise<T>, intervalMs: number): Live
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
-  const [latency, setLatency] = useState<number | null>(null)
+  const [latencies, setLatencies] = useState<number[]>([])
   const [refreshing, setRefreshing] = useState(false)
   const [paused, setPaused] = useState(false)
   const [tick, setTick] = useState(0)
-  const running = useRef(false)
 
   const refresh = useCallback(() => setTick((value) => value + 1), [])
 
   useEffect(() => {
     let active = true
+    // Riêng cho từng cách lấy: đổi khoảng ngày giữa chừng thì lần lấy mới không phải chờ lần cũ.
+    let running = false
     const run = async () => {
-      if (running.current) return
-      running.current = true
+      if (running) return
+      running = true
       setRefreshing(true)
       const started = performance.now()
       try {
@@ -148,11 +152,12 @@ export function useLiveData<T>(load: () => Promise<T>, intervalMs: number): Live
         setData(next)
         setError(null)
         setUpdatedAt(Date.now())
-        setLatency(Math.round(performance.now() - started))
+        const took = Math.round(performance.now() - started)
+        setLatencies((values) => [...values, took].slice(-keptLatencies))
       } catch (failure) {
         if (active) setError(failure)
       } finally {
-        running.current = false
+        running = false
         if (active) setRefreshing(false)
       }
     }
@@ -174,7 +179,17 @@ export function useLiveData<T>(load: () => Promise<T>, intervalMs: number): Live
     }
   }, [load, intervalMs, paused, tick])
 
-  return { data, error, updatedAt, latency, refreshing, paused, refresh, setPaused }
+  return {
+    data,
+    error,
+    updatedAt,
+    latency: latencies.at(-1) ?? null,
+    latencies,
+    refreshing,
+    paused,
+    refresh,
+    setPaused,
+  }
 }
 
 /** Đồng hồ chạy theo giây, dùng cho "cập nhật x giây trước" và giờ hiện tại. */

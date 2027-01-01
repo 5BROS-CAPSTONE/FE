@@ -883,6 +883,73 @@ button.ui-metric[aria-pressed='true'] {
     overflow-wrap: anywhere;
   }
 }
+/* Khung giữ chỗ khi chuyển tab nhỏ: vệt sáng chạy ngang các ô xám. */
+.skeleton i {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--line) 35%, var(--surface-subtle) 50%, var(--line) 65%);
+  background-size: 300% 100%;
+  animation: skeleton-sweep 1.5s linear infinite;
+}
+.skeleton-rows > div {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 16px;
+  min-height: 68px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+.skeleton-rows > div > i:first-child {
+  height: 40px;
+  border-radius: 10px;
+}
+.skeleton-rows > div > i:last-child {
+  height: 12px;
+}
+.skeleton-rows span {
+  display: grid;
+  gap: 8px;
+}
+.skeleton-rows span > i {
+  width: 46%;
+  height: 14px;
+}
+.skeleton-rows span > i + i {
+  width: 28%;
+  height: 11px;
+}
+.skeleton-rows > div:nth-child(even) span > i {
+  width: 58%;
+}
+.skeleton-rows > div:nth-child(even) span > i + i {
+  width: 36%;
+}
+.skeleton-rows[data-boxed] {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+.skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.skeleton-cards > i {
+  height: 96px;
+  border-radius: var(--radius-md);
+}
+@keyframes skeleton-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
 /* Màn chờ: cánh quạt của logo quay, gió lan ra bên dưới. Hiện trễ một chút để trang tải nhanh không bị nháy. */
 .loading {
   display: flex;

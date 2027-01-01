@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useUrlFilter } from '@/hooks/useUrlFilter'
 import DataTable from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import { Select } from '@/components/ui/FormFields'
@@ -17,8 +17,7 @@ const optionsOf = (labels: Record<string, string>) => Object.entries(labels).map
 const models = [...new Set(dssGroups.map((group) => group.model))].toSorted()
 
 export default function DssReportPage() {
-  const [filter, setFilter] = useState<DssFilter>({ type: '', model: '', phase: '', from: '', to: '' })
-  const change = (patch: Partial<DssFilter>) => setFilter((current) => ({ ...current, ...patch }))
+  const [filter, change] = useUrlFilter<DssFilter>({ type: '', model: '', phase: '', from: '', to: '' })
   const report = dssReport(dssInRange(dssGroups, filter, new Date()))
   const { matrix } = report
   return (

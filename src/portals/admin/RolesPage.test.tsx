@@ -83,6 +83,18 @@ describe('màn Vai trò và quyền', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Khôi phục mặc định' }).disabled).toBe(true)
   })
 
+  it('bảng cho biết số quyền của từng vai trò, đổi theo ô vừa bấm', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<RolesPage />))
+    const cell = (await box('Quản lý vận hành – Pin: Xem')).closest('td') as HTMLElement
+    const head = screen.getByRole('columnheader', { name: /Quản lý vận hành/ })
+    expect(head.textContent).toContain('9 quyền')
+    await user.click(cell.querySelector('label')!)
+    expect(head.textContent).toContain('10 quyền')
+    expect(cell.hasAttribute('data-changed')).toBe(true)
+    expect(screen.getByText('1 thay đổi chưa lưu')).toBeTruthy()
+  })
+
   it('hai Admin cùng sửa: người lưu sau bị báo và không ghi đè', async () => {
     const save = (permissions: string[]) =>
       updateRolePermissions('demo', undefined, 'Admin', [{ role: 'OPERATOR', permissions, version: 0 }], 'Thử')

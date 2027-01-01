@@ -10,6 +10,8 @@ interface DayColumnsProps {
   stacked?: boolean
   /** Vẽ thành đường, cho số lượng còn lại ở cuối mỗi ngày. Chỉ dùng với một loại số liệu. */
   line?: boolean
+  /** Nằm ở cột hẹp nên ghi ít ngày hơn. */
+  narrow?: boolean
   today: string
 }
 
@@ -23,15 +25,14 @@ const weekday = (day: string) =>
 const shortDay = (day: string) => day.split('-').reverse().slice(0, 2).join('/')
 
 /** Cột theo ngày với hai loại số liệu. Rê chuột, chạm hoặc bấm mũi tên trái phải để xem từng ngày. */
-export default function DayColumns({ label, days, series, stacked, line, today }: DayColumnsProps) {
+export default function DayColumns({ label, days, series, stacked, line, narrow = line, today }: DayColumnsProps) {
   const [active, setActive] = useState<number | null>(null)
   const top = Math.max(
     ...days.map(({ values }) => (stacked ? values.reduce((sum, value) => sum + value, 0) : Math.max(...values))),
   )
   const ticks = axisTicks(top)
   const max = ticks.at(-1)!
-  // Biểu đồ đường nằm ở cột hẹp nên ghi ít ngày hơn.
-  const every = Math.ceil(days.length / (line ? 4 : 7))
+  const every = Math.ceil(days.length / (narrow ? 4 : 7))
   const picked = active === null ? undefined : days[active]
   const points = days.map(({ values }, index) => ({
     x: ((index + 0.5) / days.length) * 100,

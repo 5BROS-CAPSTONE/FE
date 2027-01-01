@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Loading from '@/components/ui/Loading'
+import Skeleton from '@/components/ui/Skeleton'
 import { useSearchParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '@/auth/api'
 import { useAuth } from '@/auth/authContext'
@@ -216,7 +217,7 @@ export default function WeatherPage() {
               {error}
             </Notice>
           ) : (
-            <Loading>Đang lấy thời tiết</Loading>
+            <Skeleton variant="cards">Đang lấy thời tiết</Skeleton>
           )}
           {customer && field?.hasLocation && (
             <Button

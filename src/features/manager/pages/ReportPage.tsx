@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useUrlFilter } from '@/hooks/useUrlFilter'
 import { Badge } from '@/components/ui/Badge'
 import DataTable from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
@@ -35,23 +36,21 @@ const decimal = (value: number) => value.toLocaleString('vi-VN', { maximumFracti
 
 export default function ReportPage() {
   const { data } = useRequests()
-  const [filter, setFilter] = useState<MissionFilter>(() => ({
+  const [today] = useState(() => vnDate(new Date()))
+  const [{ xem: picked, ...filter }, patch] = useUrlFilter<MissionFilter & { xem: string }>({
+    xem: '',
     type: '',
     customerId: '',
     fieldId: '',
     operator: '',
     droneId: '',
     from: vnDate(new Date(), -defaultDays),
-    to: vnDate(new Date()),
-  }))
+    to: today,
+  })
   const listRef = useRef<HTMLDivElement>(null)
   const drones = useDroneResources()
-  const [picked, setPicked] = useState('')
   const now = new Date()
-  const change = (patch: Partial<MissionFilter>) => {
-    setFilter((current) => ({ ...current, ...patch }))
-    setPicked('')
-  }
+  const change = (next: Partial<MissionFilter>) => patch({ ...next, xem: '' })
   const tickets = reportMissions(data, filter)
   const summary = missionSummary(data, tickets)
   const byStatus = countByStatus(tickets, ticketStatuses).filter((item) => item.count)
@@ -94,7 +93,7 @@ export default function ReportPage() {
         : ''
   const droneName = (id: string) => drones.find((drone) => drone.id === id)?.name ?? id
   const pick = (key: string) => {
-    setPicked((current) => (current === key ? '' : key))
+    patch({ xem: picked === key ? '' : key })
     // Danh sách nằm dưới biểu đồ, cuộn tới sau khi vẽ xong.
     requestAnimationFrame(() => listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }))
   }

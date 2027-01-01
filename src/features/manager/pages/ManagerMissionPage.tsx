@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useUrlChoice } from '@/hooks/useUrlFilter'
 import Button from '@/components/ui/Button'
 import DataTable from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
@@ -72,7 +73,7 @@ type Dialog =
   | 'cancel'
   | 'approveCancel'
   | 'declineCancel'
-type Tab = 'info' | 'logs' | 'supplement' | 'changes' | 'results' | 'messages'
+const tabs = ['info', 'logs', 'supplement', 'changes', 'results', 'messages'] as const
 
 const cancelLabels = { PENDING: 'chờ duyệt', APPROVED: 'đã duyệt', REJECTED: 'không duyệt' } as const
 
@@ -89,7 +90,11 @@ function MissionDetail({ ticket }: { ticket: MissionTicket }) {
   const navigate = useNavigate()
   const drones = useDroneResources()
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [tab, setTab] = useState<Tab>('info')
+  const [tab, setTab] = useUrlChoice(
+    'phan',
+    tabs.filter((item) => item !== 'supplement' || ticket.requested),
+    'info',
+  )
   const actions = managerMissionActions(ticket, userName)
   const step = managerMissionStep(ticket, userName)
   const field = data.fields.find((item) => item.id === ticket.terms.fieldId)

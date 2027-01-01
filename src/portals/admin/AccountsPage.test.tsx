@@ -1,8 +1,12 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
+import BackTrailProvider from '@/app/BackTrailProvider'
+import BackButton from '@/components/ui/BackButton'
 import { installMatchMedia, renderWorkspace } from '@/test/dom'
-import { resetDemoStore } from './accountsApi'
+import { demoAccounts } from '@/auth/demoAccounts'
+import { createAccount, resetDemoStore } from './accountsApi'
 import AccountsPage from './AccountsPage'
 
 const openCreateDialog = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -189,5 +193,91 @@ describe('AccountsPage', () => {
 
     expect(await screen.findByText(/đã được cấp cho một tài khoản khác/)).toBeTruthy()
     expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('ô vai trò cho biết số người và lọc danh sách, bỏ lọc được một lần', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    await screen.findByText('admin@5bros.demo')
+    const roles = within(screen.getByRole('group', { name: 'Lọc theo vai trò' }))
+    expect(await roles.findByRole('button', { name: /6\s*Tất cả vai trò/ })).toBeTruthy()
+    const operator = roles.getByRole('button', { name: /1\s*Điều khiển drone/ })
+    await user.click(operator)
+    expect(operator.getAttribute('aria-pressed')).toBe('true')
+    await waitFor(() => expect(screen.queryByText('admin@5bros.demo')).toBeNull())
+    // Đang tải thì hiện khung giữ chỗ, không hiện dòng của nhóm cũ và không báo trống.
+    expect(screen.getByText('Đang tải tài khoản').closest('.skeleton')).toBeTruthy()
+    expect(screen.queryByText('Không có tài khoản phù hợp')).toBeNull()
+    expect(await screen.findByText('operator@5bros.demo')).toBeTruthy()
+    expect(screen.getByText('1 tài khoản')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Xoá hết bộ lọc' }))
+    expect(await screen.findByText('admin@5bros.demo')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Xoá hết bộ lọc' })).toBeNull()
+  })
+
+  it('lọc được khách chưa kích hoạt', async () => {
+    const user = userEvent.setup()
+    const created = await createAccount('demo', undefined, {
+      email: 'moi@5bros.local',
+      fullName: 'Lê Khách Mới',
+      password: '',
+      roles: ['CUSTOMER'],
+      customerProfile: { displayName: 'HTX Mới', phone: '' },
+    })
+    expect(created.activationPending).toBe(true)
+    render(renderWorkspace(<AccountsPage />))
+    await screen.findByText('admin@5bros.demo')
+    await user.click(screen.getByRole('radio', { name: 'Chờ kích hoạt' }))
+    await waitFor(() => expect(screen.queryByText('admin@5bros.demo')).toBeNull())
+    expect(await screen.findByText('moi@5bros.local')).toBeTruthy()
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm tài khoản' }), 'không ai tên này')
+    expect(await screen.findByText('Không có tài khoản phù hợp')).toBeTruthy()
+  })
+
+  it('lỗi khi lưu hiện ngay trong hộp thoại, mở lại thì hết', async () => {
+    const user = userEvent.setup()
+    render(renderWorkspace(<AccountsPage />))
+    await screen.findByText('admin@5bros.demo')
+    const dialog = await openCreateDialog(user)
+    await user.type(within(dialog).getByLabelText('Email'), 'admin@5bros.demo')
+    await user.type(within(dialog).getByLabelText('Họ và tên'), 'Trùng Email')
+    await user.type(within(dialog).getByLabelText('Mật khẩu'), 'MatKhau@123')
+    await user.click(within(dialog).getByLabelText('Quản lý vận hành'))
+    await user.click(within(dialog).getByRole('button', { name: 'Cấp tài khoản' }))
+    expect(await within(dialog).findByText(/một tài khoản khác/)).toBeTruthy()
+    await user.click(within(dialog).getByRole('button', { name: 'Huỷ' }))
+    expect(within(await openCreateDialog(user)).queryByText(/một tài khoản khác/)).toBeNull()
+  })
+
+  it('không tự khóa được tài khoản đang đăng nhập', async () => {
+    render(renderWorkspace(<AccountsPage />, { user: { id: demoAccounts[0].id } }))
+    const row = (await screen.findByText(demoAccounts[0].email)).closest('tr') as HTMLElement
+    expect(within(row).getByText('Bạn')).toBeTruthy()
+    expect((within(row).getByRole('button', { name: 'Khóa' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('mở chi tiết rồi Quay lại thì vẫn ở nhóm vai trò và trạng thái đang xem', async () => {
+    const user = userEvent.setup()
+    render(
+      renderWorkspace(
+        <BackTrailProvider>
+          <Routes>
+            <Route path="/admin/tai-khoan" element={<AccountsPage />} />
+            <Route path="/admin/tai-khoan/:id" element={<BackButton to="/admin/tai-khoan" />} />
+          </Routes>
+        </BackTrailProvider>,
+        { route: '/admin/tai-khoan' },
+      ),
+    )
+    await screen.findByText('admin@5bros.demo')
+    await user.click(screen.getByRole('button', { name: /Quản lý vận hành/ }))
+    await user.click(screen.getByRole('radio', { name: 'Hoạt động' }))
+    const row = (await screen.findByText('manager@5bros.demo')).closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'Xem' }))
+    await user.click(await screen.findByRole('button', { name: 'Quay lại trang trước' }))
+    expect((await screen.findByRole('button', { name: /Quản lý vận hành/ })).getAttribute('aria-pressed')).toBe('true')
+    expect((screen.getByRole('radio', { name: 'Hoạt động' }) as HTMLInputElement).checked).toBe(true)
+    expect(await screen.findByText('manager@5bros.demo')).toBeTruthy()
+    expect(screen.queryByText('admin@5bros.demo')).toBeNull()
   })
 })

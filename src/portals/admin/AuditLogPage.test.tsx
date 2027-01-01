@@ -183,6 +183,31 @@ describe('Nhật ký hoạt động của Admin', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('mở sẵn đúng bộ lọc trên địa chỉ, như khi Quay lại từ trang tài khoản', async () => {
+    render(
+      renderWorkspace(<AuditLogPage />, {
+        portal: 'admin',
+        route: '/admin/nhat-ky?actionCode=LOGIN&trang=2',
+        user: { roles: ['ADMIN'] },
+        permissions: ['audit:read'],
+        mode: 'api',
+      }),
+    )
+    await waitFor(() => expect(lastUrl()).toMatch(/actionCode=LOGIN/))
+    expect(lastUrl()).toContain('page=1')
+    expect(screen.getByRole('button', { name: 'Đăng nhập' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('chuyển nhóm thì hiện khung giữ chỗ, không để lại dòng của nhóm cũ', async () => {
+    const user = await open()
+    await user.click(screen.getByRole('button', { name: 'Tài khoản' }))
+    expect(screen.getByText('Đang tải nhật ký').closest('.skeleton')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Trần Quản Trị đăng nhập/ })).toBeNull()
+    expect(screen.queryByText('Không có hoạt động nào khớp')).toBeNull()
+    expect(await screen.findByRole('button', { name: /Trần Quản Trị đăng nhập/ })).toBeTruthy()
+    expect(document.querySelector('.skeleton')).toBeNull()
+  })
+
   it('menu của Admin mang tên mới', () => {
     const items = flattenNavigation(navigationFor('admin', makeSession('admin', { user: { roles: ['ADMIN'] } })))
     expect(items.find((item) => item.to === '/admin/nhat-ky')?.label).toBe('Nhật ký hoạt động')
