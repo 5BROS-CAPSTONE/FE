@@ -6,7 +6,13 @@ import Icon from '@/components/ui/Icon'
 import Notice from '@/components/ui/Notice'
 import Skeleton from '@/components/ui/Skeleton'
 import { DroneBadge, MaintenanceBadge } from '@/features/fleet/components/FleetBadges'
-import { freeSlots, maintenanceProblem, openTicket, profileLabel } from '@/features/fleet/fleetRules'
+import {
+  compareMaintenance,
+  freeSlots,
+  maintenanceProblem,
+  openTicket,
+  profileLabel,
+} from '@/features/fleet/fleetRules'
 import { droneStatusLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -53,7 +59,7 @@ function DroneView({ drone }: { drone: Drone }) {
   const editable = can('drone:update') && drone.status !== 'retired'
   const batteryEditable = can('battery:update') && drone.status !== 'retired'
   const manager = !!session?.user.roles.includes('MANAGER')
-  const tickets = fleet.maintenance.filter((ticket) => ticket.droneId === drone.id)
+  const tickets = fleet.maintenance.filter((ticket) => ticket.droneId === drone.id).sort(compareMaintenance)
   const open = openTicket(fleet, drone.id)
   // Mở từ thông báo hay từ tab Pin thì cuộn thẳng tới phần cần xem.
   useEffect(() => {
@@ -79,7 +85,10 @@ function DroneView({ drone }: { drone: Drone }) {
       >
         <header>
           <h2>{drone.name}</h2>
-          <DroneBadge drone={drone} detailed />
+          <DroneBadge
+            drone={drone}
+            detailed={drone.unavailableKind !== 'NO_BATTERY' || freeSlots(fleet, drone).length > 0}
+          />
           <p>{profile && `${profile.manufacturer} ${profile.model}`}</p>
         </header>
         {place >= 0 && rows.length > 1 && (
@@ -186,6 +195,7 @@ function DroneView({ drone }: { drone: Drone }) {
                         </small>
                         <small>
                           Mở: {ticket.openedBy}
+                          {ticket.recordedAt && ' · ' + formatMoment(ticket.recordedAt)}
                           {ticket.closedBy && ` · Đóng: ${ticket.closedBy}`}
                         </small>
                       </div>
@@ -220,6 +230,11 @@ function NextStep({ drone, editable, batteryEditable, onAction }: NextStepProps)
   if (drone.status !== 'unavailable') return null
   const open = openTicket(fleet, drone.id)
   const missing = freeSlots(fleet, drone).length
+  const title = open
+    ? 'Đang bảo trì'
+    : !missing && drone.unavailableKind === 'NO_BATTERY'
+      ? 'Chờ mở lại'
+      : drone.unavailableReason
   const viewerHint =
     open || drone.unavailableKind === 'MAINTENANCE'
       ? 'Drone chưa thể dùng cho nhiệm vụ. Vui lòng chờ Kỹ thuật viên ghi kết quả bảo trì.'
@@ -234,7 +249,7 @@ function NextStep({ drone, editable, batteryEditable, onAction }: NextStepProps)
         : `Còn thiếu ${missing} pin. Bạn không có quyền gắn pin, hãy nhờ người phụ trách pin.`
       : 'Pin đã đủ. Xử lý xong thì mở lại để Manager chọn được drone.'
   return (
-    <Notice tone="warning" title={drone.unavailableReason ?? 'Không khả dụng'} className="mx-4 mb-4 first:mt-4">
+    <Notice tone="warning" title={title ?? 'Không khả dụng'} className="mx-4 mb-4 first:mt-4">
       <span className="mt-1 block">{editable ? editorHint : viewerHint}</span>
       {editable && (open || !missing) && (
         <span className="mt-3 block">

@@ -5,10 +5,12 @@ import type { RequestsData } from '@/features/requests/types'
 import { seedFleet } from '@/mocks/data'
 import { seedRequests } from '@/mocks/requests'
 import type { Drone, ProfileSpecs } from '@/types'
+import { compareProfiles, fleetOrder } from './fleetOrder'
 import { plannedFlights, releaseFlights, reviewFlights } from './flightImpact'
 import {
   addBattery,
   attachBattery,
+  compareMaintenance,
   createDrone,
   createProfile,
   currentSoh,
@@ -43,6 +45,33 @@ const outcome = { result: 'DONE' as const, endDate: today, reason: '', note: '',
 
 beforeEach(() => {
   data = seedFleet(now, actor.name)
+})
+
+it('xếp model, tên drone và mã pin theo giá trị số, thiết bị đã ngưng luôn sau cùng', () => {
+  const [profile, other] = data.profiles
+  const two = { ...profile, model: 'T2' }
+  const ten = { ...other, model: 'T10' }
+  const retired = { ...profile, id: 'old', model: 'A1', status: 'retired' as const }
+  const profiles = [retired, ten, two]
+  expect(profiles.toSorted(compareProfiles)).toEqual([two, ten, retired])
+
+  const order = fleetOrder(profiles)
+  const base = drone('d-t20p-1')
+  const fleet = [
+    { ...base, name: 'A', profileId: ten.id },
+    { ...base, name: 'T2(10)' },
+    { ...base, name: 'T2(2)' },
+  ]
+  expect(fleet.sort(order.drones).map((d) => d.name)).toEqual(['T2(2)', 'T2(10)', 'A'])
+
+  const cell = battery('PIN-T20P-01')
+  const cells = [
+    { ...cell, code: 'A', retired: true },
+    { ...cell, code: 'B', profileId: ten.id },
+    { ...cell, code: 'P10' },
+    { ...cell, code: 'P2', droneId: null },
+  ]
+  expect(cells.sort(order.batteries).map((b) => b.code)).toEqual(['P2', 'P10', 'B', 'A'])
 })
 
 describe('UAV Profile', () => {
@@ -175,6 +204,14 @@ describe('pin', () => {
 })
 
 describe('bảo trì', () => {
+  it('ưu tiên phiếu mở rồi đến giờ mở gần nhất dù cùng ngày bảo trì', () => {
+    const base = data.maintenance[0]
+    const older = { ...base, result: 'DONE' as const, recordedAt: '2026-12-30T02:00:00Z' }
+    const newer = { ...older, recordedAt: '2026-12-30T03:00:00Z' }
+    const open = { ...older, result: null, endDate: null, recordedAt: '2026-12-29T02:00:00Z' }
+    expect([older, newer, open].sort(compareMaintenance)).toEqual([open, newer, older])
+  })
+
   it('mỗi drone chỉ một phiếu mở; hoàn thành và đủ pin thì về Sẵn sàng', () => {
     const start = { content: 'Kiểm tra', startDate: today }
     expect(() => startMaintenance(data, actor, 'd-t25-2', start)).toThrow('chưa đóng')

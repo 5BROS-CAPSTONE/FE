@@ -64,6 +64,13 @@ export const activeDrones = (
   data.profiles?.find((profile) => profile.id === profileId)?.using ??
   data.drones.filter((drone) => drone.profileId === profileId && drone.status !== 'retired')
 
+export function compareMaintenance(a: MaintenanceTicket, b: MaintenanceTicket) {
+  return (
+    Number(!!a.result) - Number(!!b.result) ||
+    Date.parse(b.recordedAt ?? b.startDate) - Date.parse(a.recordedAt ?? a.startDate)
+  )
+}
+
 export const openTicket = (data: Pick<FleetData, 'maintenance'>, droneId: string) =>
   data.maintenance.find((ticket) => ticket.droneId === droneId && !ticket.result)
 
@@ -498,6 +505,7 @@ export function startMaintenance(
     droneId,
     content,
     startDate,
+    recordedAt: actor.now,
     endDate: null,
     openedBy: actor.name,
     closedBy: '',

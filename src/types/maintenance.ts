@@ -13,6 +13,7 @@ export interface MaintenanceTicket {
   droneId: string
   content: string
   /** YYYY-MM-DD */
+  recordedAt?: string
   startDate: string
   endDate: string | null
   openedBy: string

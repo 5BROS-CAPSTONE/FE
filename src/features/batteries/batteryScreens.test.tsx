@@ -41,12 +41,21 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-it('lưới hiện cả đội pin, pin cần đo lại đứng đầu; bấm thì mở khung, đóng thì về lưới', async () => {
+it('lưới xếp pin theo dòng rồi mã, giữ cảnh báo cần đo lại; bấm thì mở khung, đóng thì về lưới', async () => {
   const user = open('')
   expect(screen.queryByRole('article')).toBeNull()
   const tiles = list().getAllByRole('link')
   expect(tiles).toHaveLength(7)
-  expect(tiles[0].textContent).toBe('88%PIN-T25-01T25(2) · vị trí 1Agras T25Cần đo lại')
+  expect(tiles.map((tile) => tile.querySelector('strong')?.textContent)).toEqual([
+    'PIN-T20P-01',
+    'PIN-T20P-02',
+    'PIN-T20P-03',
+    'PIN-T20P-04',
+    'PIN-T25-01',
+    'PIN-T25-02',
+    'PIN-T30-04',
+  ])
+  expect(tiles[4].textContent).toBe('88%PIN-T25-01T25(2) · vị trí 1Agras T25Cần đo lại')
   await user.click(list().getByRole('link', { name: /PIN-T20P-03/ }))
   const sheet = screen.getByRole('article', { name: 'PIN-T20P-03' }).textContent
   expect(sheet).toContain('Chưa gắn')

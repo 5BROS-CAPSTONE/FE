@@ -5,6 +5,7 @@ import { useRoutes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { demoAccounts } from '@/auth/demoAccounts'
 import type { Permission } from '@/auth/model'
+import { formatDay, vnDate } from '@/features/requests/dates'
 import { staffRoute } from '@/portals/staff/routes'
 import { FleetProvider } from '@/store/FleetProvider'
 import { installLocalStorage, installMatchMedia, renderWorkspace } from '@/test/dom'
@@ -62,6 +63,7 @@ it('thêm drone, thêm pin, gắn pin rồi mở lại', async () => {
   const again = open('/staff/drones/d-1581f6t30a0002?muc=pin')
   await click(again, 'Gắn pin')
   await confirm(again, 'Gắn pin')
+  expect(text()).toContain('Chờ mở lại')
   await click(again, 'Mở lại drone')
   await confirm(again, 'Mở lại')
   expect(screen.queryByRole('button', { name: 'Mở lại drone' })).toBeNull()
@@ -94,6 +96,19 @@ it('bảo trì từ lúc mở tới lúc đóng phiếu, có linh kiện', async
   await user.type(screen.getByLabelText(/Nội dung/), 'Thay cánh quạt')
   await click(user, 'Bắt đầu bảo trì')
   await click(user, 'Ghi kết quả bảo trì')
+  await user.click(screen.getByRole('radio', { name: 'Chưa hoàn thành' }))
+  const end = screen.getByLabelText(/Ngày kết thúc/)
+  await user.clear(end)
+  await user.type(end, '2000-01-01')
+  await click(user, 'Lưu và đóng phiếu')
+  expect(screen.getByText('Vui lòng nhập lý do chưa hoàn thành')).toBeTruthy()
+  expect(screen.getByText('Ngày kết thúc không được trước ngày bắt đầu')).toBeTruthy()
+  await user.clear(end)
+  await user.type(end, '2099-01-01')
+  await click(user, 'Lưu và đóng phiếu')
+  expect(screen.getByText('Ngày kết thúc không được ở tương lai')).toBeTruthy()
+  await user.clear(end)
+  await user.type(end, vnDate(new Date()))
   await user.click(screen.getByRole('radio', { name: 'Hoàn thành' }))
   await click(user, 'Thêm linh kiện')
   await user.type(screen.getByLabelText(/Tên linh kiện/), 'Cánh quạt CW')
@@ -247,7 +262,14 @@ it('tạo UAV Profile không điền sẵn, đếm đủ 12 trường bắt bu�
 it('chi tiết drone có thông tin chung, lịch sử trạng thái và lịch sử thay đổi', async () => {
   const user = open('/staff/drones/d-t20p-2')
   const sheet = () => screen.getByRole('article', { name: 'T20P(2)' }).textContent
-  for (const part of ['1581F6T20P0002', 'Agras T20P – v2', 'PIN-T20P-02', 'Vị trí 1 · 13 Ah', 'Gắn 19/06/2026', '96%'])
+  for (const part of [
+    '1581F6T20P0002',
+    'Agras T20P – v2',
+    'PIN-T20P-02',
+    'Vị trí 1 · 13 Ah',
+    `Gắn ${formatDay(vnDate(new Date(), -196))}`,
+    '96%',
+  ])
     expect(sheet()).toContain(part)
   const more = screen.queryByRole('button', { name: /^Xem cả \d+ lần$/ })
   if (more) await user.click(more)

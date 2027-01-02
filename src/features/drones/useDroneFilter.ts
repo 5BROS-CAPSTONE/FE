@@ -1,13 +1,10 @@
+import { fleetOrder } from '@/features/fleet/fleetOrder'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
 import { useListParams } from '@/features/fleet/useListParams'
-import type { DroneStatus } from '@/types'
-
-/** Drone chưa bay được cần xử lý nên đứng đầu, drone đã ngưng xuống cuối. */
-const order: DroneStatus[] = ['unavailable', 'in-mission', 'available', 'retired']
 
 /** Bộ lọc drone trên địa chỉ: `matching` chưa xét trạng thái, `rows` là danh sách cuối. */
 export function useDroneFilter() {
-  const { drones } = useFleetWork()
+  const { drones, fleet } = useFleetWork()
   const { get } = useListParams()
   const [status, profileId, search] = [get('tinhTrang'), get('profile'), get('tim')]
   const keyword = search.trim().toLowerCase()
@@ -24,8 +21,6 @@ export function useDroneFilter() {
     search,
     query: kept && `?${kept}`,
     matching,
-    rows: matching
-      .filter((drone) => !status || drone.status === status)
-      .toSorted((a, b) => order.indexOf(a.status) - order.indexOf(b.status)),
+    rows: matching.filter((drone) => !status || drone.status === status).sort(fleetOrder(fleet.profiles).drones),
   }
 }

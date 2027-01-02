@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import Icon from '@/components/ui/Icon'
 import Skeleton from '@/components/ui/Skeleton'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
+import { compareProfiles } from '@/features/fleet/fleetOrder'
 import { activeDrones } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -30,7 +31,7 @@ export default function UavProfilePage() {
   const { id } = useParams()
   const { fleet, refreshing, getProfile } = useFleetWork()
   if (!id) {
-    const first = fleet.profiles.find((profile) => profile.status === 'active') ?? fleet.profiles[0]
+    const first = fleet.profiles.toSorted(compareProfiles)[0]
     if (first) return <Navigate to={fleetPaths.profile(first.id)} replace />
     return (
       <ProfileWorkspace>

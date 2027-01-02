@@ -1,5 +1,6 @@
 import { apiRequest } from '@/auth/api'
 import type { Permission } from '@/auth/model'
+import { compareMaintenance } from './fleetRules'
 import type { Battery, Drone, MaintenanceTicket, ProfileSpecs, UavProfile } from '@/types'
 import type { FleetData } from './fleetRules'
 import { droneStatusLabels, unavailableLabels } from './labels'
@@ -115,6 +116,7 @@ interface MaintenanceDto {
   droneId: string
   status: string
   description: string
+  recordedAt?: string
   startedOn: string
   endedOn: string | null
   openedByName?: string | null
@@ -222,7 +224,7 @@ function batteryView(b: BatteryDto, details?: BatteryDetails): Battery {
     to: i.removedAt,
     by: i.installedByName || '—',
     removedBy: i.removedBy ? i.removedByName || '—' : '',
-    reason: i.reason ?? '',
+    reason: i.reason === 'DRONE_RETIRED' ? 'Drone ngưng sử dụng' : (i.reason ?? ''),
   }))
   return {
     id: b.id,
@@ -253,6 +255,7 @@ function ticketView(t: MaintenanceDto): MaintenanceTicket {
     id: t.id,
     droneId: t.droneId,
     content: t.description,
+    recordedAt: t.recordedAt,
     startDate: t.startedOn,
     endDate: t.endedOn,
     openedBy: t.openedByName || '—',
@@ -417,9 +420,7 @@ export async function loadFleet(
     profiles,
     drones: details.map((x) => x.drone),
     batteries,
-    maintenance: details
-      .flatMap((x) => x.tickets.map(ticketView))
-      .sort((a, b) => b.startDate.localeCompare(a.startDate)),
+    maintenance: details.flatMap((x) => x.tickets.map(ticketView)).sort(compareMaintenance),
     profileRecords: new Map(models.map((p) => [p.id, p])),
     droneRecords: new Map(devices.map((d) => [d.id, d])),
     batteryRecords: new Map(cells.map((b) => [b.serial, b])),
