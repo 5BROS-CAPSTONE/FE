@@ -3,7 +3,7 @@ import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import { batteryCount } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
-import { formatDay, vnDate } from '@/features/requests/dates'
+import { formatDay, formatMoment, vnDate } from '@/features/requests/dates'
 import type { Drone, MaintenanceTicket } from '@/types'
 import { poseOf, slotsOf } from '../dronePose'
 import { daysBetween } from '../repairCalendar'
@@ -59,7 +59,10 @@ function RepairSteps({ ticket }: { ticket: MaintenanceTicket }) {
       <li data-done>
         <b>Mở phiếu</b>
         <small>{formatDay(ticket.startDate)}</small>
-        <small>{ticket.openedBy}</small>
+        <small>
+          {ticket.openedBy}
+          {ticket.recordedAt && ' · ' + formatMoment(ticket.recordedAt)}
+        </small>
       </li>
       <li data-done={!!ticket.result || undefined} data-now={!ticket.result || undefined}>
         <b>{ticket.result ? 'Thời gian làm' : 'Đang bảo trì'}</b>

@@ -38,15 +38,20 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-it('drone cần xử lý đứng đầu và được mở sẵn, drone đã ngưng đứng cuối', () => {
+it('mở drone đầu theo dòng và tên, drone ngưng sử dụng đứng cuối', () => {
   open()
-  const cards = list()
-    .getAllByRole('link')
-    .map((card) => card.textContent)
-  expect(cards[0]).toContain('Không khả dụng')
-  expect(cards[1]).toContain('Không khả dụng')
-  expect(cards.at(-1)).toContain('Ngưng sử dụng')
-  expect(screen.getByRole('article', { name: 'T25(2)' })).toBeTruthy()
+  const cards = list().getAllByRole('link')
+  expect(cards.map((card) => card.querySelector('strong')?.textContent)).toEqual([
+    'T20P(1)',
+    'T20P(2)',
+    'T20P(3)',
+    'T25(1)',
+    'T25(2)',
+    'T30(1)',
+    'T25(3)',
+  ])
+  expect(cards.at(-1)?.textContent).toContain('Ngưng sử dụng')
+  expect(screen.getByRole('article', { name: 'T20P(1)' })).toBeTruthy()
 })
 
 it('đổi drone bằng thẻ hoặc mũi tên, bộ lọc vẫn giữ', async () => {

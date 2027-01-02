@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { Select } from '@/components/ui/FormFields'
 import PageHeading from '@/components/ui/PageHeading'
 import ListFilters from '@/features/fleet/components/ListFilters'
+import { fleetOrder } from '@/features/fleet/fleetOrder'
 import { batteryStatus, currentSoh } from '@/features/fleet/fleetRules'
 import { batteryStatusLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
@@ -23,7 +24,6 @@ interface BatteryWorkspaceProps {
 }
 
 const statuses = Object.keys(batteryStatusLabels) as BatteryStatus[]
-const order = (battery: Battery) => (needsReading(battery) ? -1 : statuses.indexOf(batteryStatus(battery)))
 
 /** Cả đội pin trên một lưới, mức đầy theo SoH. Bấm một pin thì khung chi tiết mở bên phải. */
 export default function BatteryWorkspace({ current, editing = false, children }: BatteryWorkspaceProps) {
@@ -121,29 +121,27 @@ export default function BatteryWorkspace({ current, editing = false, children }:
           )}
           {rows.length ? (
             <ul className="pin-grid">
-              {rows
-                .toSorted((a, b) => order(a) - order(b))
-                .map((battery, index) => (
-                  <li
-                    key={battery.code}
-                    data-current={battery.code === current || undefined}
-                    data-expired={needsReading(battery) || undefined}
-                    data-off={batteryStatus(battery) === 'retired' || undefined}
-                    style={{ '--order': Math.min(index, 12) } as CSSProperties}
-                  >
-                    {editing ? (
-                      <div>{content(battery)}</div>
-                    ) : (
-                      <Link
-                        preventScrollReset
-                        to={{ pathname: fleetPaths.battery(battery.code), search: query }}
-                        aria-current={battery.code === current || undefined}
-                      >
-                        {content(battery)}
-                      </Link>
-                    )}
-                  </li>
-                ))}
+              {rows.toSorted(fleetOrder(fleet.profiles).batteries).map((battery, index) => (
+                <li
+                  key={battery.code}
+                  data-current={battery.code === current || undefined}
+                  data-expired={needsReading(battery) || undefined}
+                  data-off={batteryStatus(battery) === 'retired' || undefined}
+                  style={{ '--order': Math.min(index, 12) } as CSSProperties}
+                >
+                  {editing ? (
+                    <div>{content(battery)}</div>
+                  ) : (
+                    <Link
+                      preventScrollReset
+                      to={{ pathname: fleetPaths.battery(battery.code), search: query }}
+                      aria-current={battery.code === current || undefined}
+                    >
+                      {content(battery)}
+                    </Link>
+                  )}
+                </li>
+              ))}
             </ul>
           ) : (
             <EmptyState icon="battery_charging_full" title={query ? 'Không có pin nào khớp' : 'Chưa có pin nào'}>

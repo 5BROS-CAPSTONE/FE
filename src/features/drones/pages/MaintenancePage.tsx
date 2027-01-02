@@ -4,7 +4,7 @@ import Button from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
 import PageHeading from '@/components/ui/PageHeading'
 import ListFilters from '@/features/fleet/components/ListFilters'
-import { maintenanceProblem } from '@/features/fleet/fleetRules'
+import { compareMaintenance, maintenanceProblem } from '@/features/fleet/fleetRules'
 import { maintenanceState } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -41,7 +41,7 @@ export default function MaintenancePage() {
   const nameOf = (id: string) => getDrone(id)?.name ?? id
   const matching = fleet.maintenance
     .filter((ticket) => `${ticket.content} ${nameOf(ticket.droneId)}`.toLocaleLowerCase('vi').includes(keyword))
-    .toSorted((a, b) => Number(!!a.result) - Number(!!b.result) || b.startDate.localeCompare(a.startDate))
+    .toSorted(compareMaintenance)
   const chosen = states.find((item) => item.value === state)
   const tickets = matching.filter((ticket) => !chosen || ticket.result === chosen.result)
   const filtered = !!chosen || !!keyword

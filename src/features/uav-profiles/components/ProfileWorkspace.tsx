@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button'
 import Icon from '@/components/ui/Icon'
 import { inputClass } from '@/components/ui/inputClass'
 import PageHeading from '@/components/ui/PageHeading'
+import { compareProfiles } from '@/features/fleet/fleetOrder'
 import { activeDrones } from '@/features/fleet/fleetRules'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -25,9 +26,9 @@ export default function ProfileWorkspace({ current, editing = false, children }:
   const { fleet } = useFleetWork()
   const { get, set } = useListParams()
   const search = get('tim')
-  const matching = fleet.profiles.filter((profile) =>
-    `${profile.manufacturer} ${profile.model}`.toLowerCase().includes(search.trim().toLowerCase()),
-  )
+  const matching = fleet.profiles
+    .filter((profile) => `${profile.manufacturer} ${profile.model}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort(compareProfiles)
   const groups = [
     { title: '', items: matching.filter((profile) => profile.status === 'active') },
     { title: 'Ngưng sử dụng', items: matching.filter((profile) => profile.status === 'retired') },

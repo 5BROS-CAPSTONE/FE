@@ -88,6 +88,7 @@ function mockFleet(cell: typeof battery & { deactivatedAt?: string; createdByNam
               droneId: drone.id,
               slot: 1,
               installedByName: 'Kỹ thuật 1',
+              reason: 'DRONE_RETIRED',
               removedBy: 'actor-id',
               removedByName: 'Kỹ thuật 3',
               removedAt: battery.sohMeasuredAt,
@@ -99,6 +100,7 @@ function mockFleet(cell: typeof battery & { deactivatedAt?: string; createdByNam
           group([
             {
               id: 'period-uuid',
+              recordedAt: '2026-01-01T09:12:00Z',
               droneId: drone.id,
               description: 'Kiểm tra cánh quạt',
               startedOn: '2026-01-01',
@@ -161,11 +163,15 @@ it('đọc tên người thao tác và thời điểm ngưng pin từ API', asyn
     retiredAt: deactivatedAt,
     addedBy: 'Người thêm',
     soh: [{ by: 'Kỹ thuật 2' }],
-    mounts: [{ by: 'Kỹ thuật 1', removedBy: 'Kỹ thuật 3' }],
+    mounts: [{ by: 'Kỹ thuật 1', removedBy: 'Kỹ thuật 3', reason: 'Drone ngưng sử dụng' }],
   })
   const device = await loadFleet('tech', [...access], route)
   expect(device.drones[0].history[0].by).toBe('Người cập nhật')
-  expect(device.maintenance[0]).toMatchObject({ openedBy: 'Người mở phiếu', closedBy: 'Người đóng phiếu' })
+  expect(device.maintenance[0]).toMatchObject({
+    recordedAt: '2026-01-01T09:12:00Z',
+    openedBy: 'Người mở phiếu',
+    closedBy: 'Người đóng phiếu',
+  })
 })
 
 it('hiển thị ngày ngưng và người thêm ở chi tiết pin', async () => {

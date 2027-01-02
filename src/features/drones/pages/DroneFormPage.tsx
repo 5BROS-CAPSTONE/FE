@@ -230,7 +230,7 @@ function DroneForm({ drone }: { drone?: Drone }) {
           {profileChanged && (
             <>
               <FlightImpact target={'/drones/' + drone.id} flights={plannedFlights(requests, [drone.id])} showEmpty />
-              <Notice className="">Drone giữ trạng thái Không khả dụng · Chưa gắn pin.</Notice>
+              <Notice className="">Drone giữ trạng thái Không khả dụng · {drone.unavailableReason || 'Khác'}.</Notice>
             </>
           )}
         </ActionDialog>

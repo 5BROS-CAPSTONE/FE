@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/FormFields'
 import PageHeading from '@/components/ui/PageHeading'
 import { DroneBadge } from '@/features/fleet/components/FleetBadges'
 import ListFilters from '@/features/fleet/components/ListFilters'
-import { attachedTo, batteryCount, currentSoh } from '@/features/fleet/fleetRules'
+import { attachedTo, batteryCount, currentSoh, freeSlots } from '@/features/fleet/fleetRules'
 import { droneStatusLabels, unavailableLabels } from '@/features/fleet/labels'
 import { fleetPaths } from '@/features/fleet/paths'
 import { useFleetWork } from '@/features/fleet/useFleetWork'
@@ -137,9 +137,11 @@ function DroneCard({ drone }: { drone: Drone }) {
           </small>
           {drone.status === 'unavailable' ? (
             <em>
-              {drone.unavailableKind === 'OTHER'
-                ? drone.unavailableReason
-                : unavailableLabels[drone.unavailableKind ?? 'OTHER']}
+              {drone.unavailableKind === 'NO_BATTERY' && !freeSlots(fleet, drone).length
+                ? 'Chờ mở lại'
+                : drone.unavailableKind === 'OTHER'
+                  ? drone.unavailableReason
+                  : unavailableLabels[drone.unavailableKind ?? 'OTHER']}
             </em>
           ) : (
             <small>{flights.length ? `${flights[0].code} · Lần ${flights[0].number}` : 'Chưa có nhiệm vụ'}</small>

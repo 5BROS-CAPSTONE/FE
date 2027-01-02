@@ -38,6 +38,16 @@ export default function MaintenanceResultForm({ drone, ticket, onDirty, onClose 
   }))
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const reasonError =
+    form.result === 'NOT_DONE' && !form.reason.trim() ? 'Vui lòng nhập lý do chưa hoàn thành' : undefined
+  const today = vnDate(new Date())
+  const dateError = !form.endDate
+    ? 'Vui lòng chọn ngày kết thúc'
+    : form.endDate < ticket.startDate
+      ? 'Ngày kết thúc không được trước ngày bắt đầu'
+      : form.endDate > today
+        ? 'Ngày kết thúc không được ở tương lai'
+        : undefined
   const partErrors = form.parts.map(({ name, quantity }) => ({
     name: name.trim() ? undefined : 'Vui lòng nhập tên linh kiện',
     quantity:
@@ -89,7 +99,7 @@ export default function MaintenanceResultForm({ drone, ticket, onDirty, onClose 
         event.preventDefault()
         setSubmitted(true)
         setError('')
-        if (partErrors.some((part) => part.name || part.quantity)) {
+        if (reasonError || dateError || partErrors.some((part) => part.name || part.quantity)) {
           event.currentTarget.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus()
           return
         }
@@ -122,23 +132,30 @@ export default function MaintenanceResultForm({ drone, ticket, onDirty, onClose 
           />
         </div>
         {form.result === 'NOT_DONE' && (
-          <Field label="Lý do chưa hoàn thành" htmlFor="maintenance-reason" required>
+          <Field
+            label="Lý do chưa hoàn thành"
+            htmlFor="maintenance-reason"
+            required
+            error={submitted ? reasonError : undefined}
+          >
             <textarea
               id="maintenance-reason"
-              className={inputClass()}
+              aria-invalid={submitted && !!reasonError}
+              className={inputClass(submitted ? reasonError : undefined)}
               maxLength={500}
               value={form.reason}
               onChange={(event) => set({ reason: event.target.value })}
             />
           </Field>
         )}
-        <Field label="Ngày kết thúc" htmlFor="maintenance-end" required>
+        <Field label="Ngày kết thúc" htmlFor="maintenance-end" required error={submitted ? dateError : undefined}>
           <input
             id="maintenance-end"
             type="date"
-            className={inputClass()}
+            aria-invalid={submitted && !!dateError}
+            className={inputClass(submitted ? dateError : undefined)}
             min={ticket.startDate}
-            max={vnDate(new Date())}
+            max={today}
             value={form.endDate}
             onChange={(event) => set({ endDate: event.target.value })}
           />

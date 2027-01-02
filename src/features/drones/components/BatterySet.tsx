@@ -273,6 +273,7 @@ function ReplaceDialog({ drone, battery, onClose }: { drone: Drone; battery: Bat
       title={`Thay pin ở vị trí ${battery.slot}`}
       description="Pin cũ sẽ về trạng thái Chưa gán."
       confirm="Thay pin"
+      disabled={!code}
       onClose={onClose}
       onConfirm={() =>
         act(
